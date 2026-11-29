@@ -15,7 +15,7 @@ from business.service import AuthService
 from business.exceptions import AuthenticationError
 from data.repository import RefreshTokenRepository, UserRepository
 
-router = APIRouter(prefix="/auth", tags=["auth"])
+router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 #region Dependencies

@@ -4,7 +4,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api import proxy
+from api import proxy, ws
 from config import Settings, load_settings
 
 
@@ -20,6 +20,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
 
     app = FastAPI(title="RPM Gateway", lifespan=lifespan)
     app.state.settings = settings
+    app.state.ws_manager = ws.ConnectionManager()
 
     app.add_middleware(
         CORSMiddleware,
@@ -34,6 +35,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(proxy.router)
+    app.include_router(ws.router)
     return app
 
 
