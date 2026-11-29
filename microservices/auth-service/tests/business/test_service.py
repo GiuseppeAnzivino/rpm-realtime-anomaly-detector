@@ -1,10 +1,11 @@
 """
-TEST SUITE (AUTHENTICATION SERVICE TESTS)
-    Description: Validates the authentication service login, refresh and logout workflows, credential verification, account status checks, refresh token rotation and password hash upgrades.
-    Responsibility: Ensures successful authentication produces valid access and refresh tokens, invalid credentials and disabled accounts are rejected, refresh tokens are stored hashed, rotated and revoked correctly, and outdated password hashes are upgraded transparently.
-    Independence: Isolated service-level tests using an in-memory SQLite database, mocked time, and controlled password hashes to validate authentication behavior without external services.
+TEST SUITE (AUTHENTICATION AND ACCOUNT SERVICE TESTS)
+    Description: Validates the authentication service login, refresh and logout workflows, credential verification, account status checks, refresh token rotation and password hash upgrades, and the clinician account service (creation, listing, update and revocation).
+    Responsibility: Ensures successful authentication produces valid access and refresh tokens, invalid credentials and disabled accounts are rejected, refresh tokens are stored hashed, rotated and revoked correctly, outdated password hashes are upgraded transparently, clinician accounts are created with a hashed password, updated partially, protected when revoked or administrators, and revoked together with all their refresh tokens.
+    Independence: Isolated service-level tests using an in-memory SQLite database, mocked time, and controlled password hashes to validate authentication and account behavior without external services.
 """
 
+import uuid
 from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock
 
@@ -13,11 +14,14 @@ from argon2 import PasswordHasher
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from business.service import AuthService, _ensure_utc
+from business.service import AuthService, ClinicianService, _ensure_utc
 from business.exceptions import (
+    AccountRevokedError,
     AuthenticationError,
+    DuplicateEmailError,
     InvalidCredentialsError,
     InvalidTokenError,
+    UserNotFoundError,
 )
 from business.security import hash_password, verify_password
 from business.tokens import (
@@ -34,6 +38,7 @@ from data.repository import RefreshTokenRepository, UserRepository
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
 SETTINGS = TokenSettings(jwt_secret="a" * MIN_SECRET_LENGTH)
 PASSWORD = "correct-password-1"
+NEW_PASSWORD = "another-long-password"
 
 # Generate a valid Argon2 hash with weaker parameters to simulate an outdated hash.
 # The reduced parameters ensure that needs_rehash() detects it during authentication.
@@ -113,6 +118,45 @@ def fixture_service(repository, refresh_repository, clock, user):
             user: Persisted user fixture required for the service setup.
     """
     return AuthService(repository, refresh_repository, SETTINGS, clock=clock)
+
+
+@pytest.fixture(name="clinician_service")
+def fixture_clinician_service(repository, refresh_repository, clock):
+    """Provide a clinician account service with a deterministic clock.
+
+        Args:
+            repository: User repository used by the clinician service.
+            refresh_repository: Refresh token repository used by the clinician service.
+            clock: Controllable clock injected into the service.
+    """
+    return ClinicianService(repository, refresh_repository, clock=clock)
+
+
+@pytest.fixture(name="clinician")
+def fixture_clinician(clinician_service):
+    """Create a clinician account through the clinician service.
+
+        Args:
+            clinician_service: Service used to create the account.
+    """
+    return clinician_service.create("rossi@example.com", "Mario Rossi", PASSWORD)
+
+
+@pytest.fixture(name="admin")
+def fixture_admin(repository):
+    """Create an administrator account that clinician operations must never reach.
+
+        Args:
+            repository: User repository fixture used to persist the test account.
+    """
+    return repository.add(
+        User(
+            email="admin@example.com",
+            password_hash="not-a-real-hash",
+            full_name="Admin",
+            role=UserRole.ADMIN,
+        )
+    )
 
 #endregion
 
@@ -376,5 +420,193 @@ def test_login_keeps_an_up_to_date_hash(service, repository, user):
     service.login("mario@example.com", PASSWORD)
 
     assert repository.get_by_id(user.user_id).password_hash == original
+
+#endregion
+
+
+#region Clinician Creation Tests
+def test_create_stores_an_active_clinician_with_a_hashed_password(clinician):
+    """Verify that a created account is an active clinician whose password is stored only as a verifiable hash."""
+    assert clinician.role is UserRole.CLINICIAN
+    assert clinician.is_active is True
+    assert clinician.revoked_at is None
+    assert clinician.password_hash != PASSWORD
+    assert verify_password(PASSWORD, clinician.password_hash)
+
+
+def test_create_normalises_the_email(clinician_service):
+    """Verify that the email is trimmed and lowercased when the account is created."""
+    created = clinician_service.create("  Bianchi@Example.COM ", "Anna Bianchi", PASSWORD)
+
+    assert created.email == "bianchi@example.com"
+
+
+def test_create_rejects_a_duplicate_email(clinician_service, clinician):
+    """Verify that an already registered email cannot be used again, ignoring case."""
+    with pytest.raises(DuplicateEmailError):
+        clinician_service.create("ROSSI@example.com", "Another Rossi", PASSWORD)
+
+#endregion
+
+
+#region Clinician Listing Tests
+def test_list_returns_only_clinicians_ordered_by_name(clinician_service, admin):
+    """Verify that the list excludes administrators and sorts clinicians by full name."""
+    clinician_service.create("b@example.com", "Bianchi", PASSWORD)
+    clinician_service.create("a@example.com", "Alberti", PASSWORD)
+
+    result = clinician_service.list_clinicians()
+
+    assert [account.full_name for account in result] == ["Alberti", "Bianchi"]
+
+
+def test_list_includes_revoked_clinicians(clinician_service, clinician):
+    """Verify that revoked clinicians stay visible to administrators."""
+    clinician_service.revoke(clinician.user_id)
+
+    assert clinician_service.list_clinicians() == [clinician]
+
+#endregion
+
+
+#region Clinician Update Tests
+def test_update_changes_all_the_given_fields(clinician_service, clinician):
+    """Verify that email, name and password can be changed together.
+
+        The new password must verify while the old one must not.
+    """
+    updated = clinician_service.update(
+        clinician.user_id,
+        email="New.Rossi@Example.com",
+        full_name="Mario Rossi Jr",
+        password=NEW_PASSWORD,
+    )
+
+    assert updated.email == "new.rossi@example.com"
+    assert updated.full_name == "Mario Rossi Jr"
+    assert verify_password(NEW_PASSWORD, updated.password_hash)
+    assert not verify_password(PASSWORD, updated.password_hash)
+
+
+def test_update_leaves_omitted_fields_untouched(clinician_service, clinician):
+    """Verify that fields that are not provided keep their current value."""
+    updated = clinician_service.update(clinician.user_id, full_name="Mario R.")
+
+    assert updated.full_name == "Mario R."
+    assert updated.email == "rossi@example.com"
+    assert verify_password(PASSWORD, updated.password_hash)
+
+
+def test_update_rejects_an_email_used_by_another_user(clinician_service, clinician):
+    """Verify that a duplicate email is reported before any other field is modified."""
+    clinician_service.create("bianchi@example.com", "Bianchi", PASSWORD)
+
+    with pytest.raises(DuplicateEmailError):
+        clinician_service.update(
+            clinician.user_id, email="bianchi@example.com", full_name="Changed"
+        )
+
+    assert clinician.full_name == "Mario Rossi"
+
+
+def test_update_raises_for_an_unknown_user(clinician_service):
+    """Verify that updating a nonexistent account is reported as not found."""
+    with pytest.raises(UserNotFoundError):
+        clinician_service.update(uuid.uuid4(), full_name="Nobody")
+
+
+def test_update_raises_for_an_administrator(clinician_service, admin):
+    """Verify that an administrator cannot be modified through the clinician operations."""
+    with pytest.raises(UserNotFoundError):
+        clinician_service.update(admin.user_id, full_name="Hacked")
+
+    assert admin.full_name == "Admin"
+
+
+def test_update_rejects_a_revoked_account(clinician_service, clinician):
+    """Verify that a revoked clinician can no longer be modified."""
+    clinician_service.revoke(clinician.user_id)
+
+    with pytest.raises(AccountRevokedError):
+        clinician_service.update(clinician.user_id, full_name="Changed")
+
+    assert clinician.full_name == "Mario Rossi"
+
+#endregion
+
+
+#region Clinician Revocation Tests
+def test_revoke_disables_the_account_and_stores_the_time(clinician_service, clinician):
+    """Verify that revoking a clinician disables the account and records the clock's time."""
+    clinician_service.revoke(clinician.user_id)
+
+    assert clinician.is_active is False
+    assert _ensure_utc(clinician.revoked_at) == NOW
+
+
+def test_revoke_revokes_all_the_refresh_tokens_of_the_user(
+    clinician_service, repository, refresh_repository, clinician
+):
+    """Verify that every open refresh token of the revoked clinician is invalidated.
+
+        The token of another user must stay open.
+    """
+    other = repository.add(
+        User(
+            email="other@example.com",
+            password_hash="not-a-real-hash",
+            full_name="Other",
+            role=UserRole.CLINICIAN,
+        )
+    )
+    expires = NOW + timedelta(days=7)
+    for token_hash, owner in (("a" * 64, clinician), ("b" * 64, clinician), ("c" * 64, other)):
+        refresh_repository.add(
+            RefreshToken(user_id=owner.user_id, token_hash=token_hash, expires_at=expires)
+        )
+
+    clinician_service.revoke(clinician.user_id)
+
+    assert refresh_repository.get_by_hash("a" * 64).revoked_at is not None
+    assert refresh_repository.get_by_hash("b" * 64).revoked_at is not None
+    assert refresh_repository.get_by_hash("c" * 64).revoked_at is None
+
+
+def test_revoke_twice_keeps_the_first_revocation_time(clinician_service, clock, clinician):
+    """Verify that revoking an already revoked account does not restart the purge period."""
+    clinician_service.revoke(clinician.user_id)
+    clock.return_value = NOW + timedelta(days=5)
+
+    clinician_service.revoke(clinician.user_id)
+
+    assert _ensure_utc(clinician.revoked_at) == NOW
+
+
+def test_revoke_raises_for_an_unknown_user(clinician_service):
+    """Verify that revoking a nonexistent account is reported as not found."""
+    with pytest.raises(UserNotFoundError):
+        clinician_service.revoke(uuid.uuid4())
+
+
+def test_revoke_raises_for_an_administrator(clinician_service, admin):
+    """Verify that an administrator can never be revoked through the clinician operations."""
+    with pytest.raises(UserNotFoundError):
+        clinician_service.revoke(admin.user_id)
+
+    assert admin.is_active is True
+
+
+def test_revoked_clinician_can_no_longer_login_or_refresh(
+    service, clinician_service, clinician
+):
+    """Verify that revocation closes both the login and the refresh of an existing session."""
+    session_tokens = service.login("rossi@example.com", PASSWORD)
+
+    clinician_service.revoke(clinician.user_id)
+
+    with pytest.raises(InvalidCredentialsError):
+        service.login("rossi@example.com", PASSWORD)
+    with pytest.raises(InvalidTokenError):
+        service.refresh(session_tokens.refresh_token)
 
 #endregion
