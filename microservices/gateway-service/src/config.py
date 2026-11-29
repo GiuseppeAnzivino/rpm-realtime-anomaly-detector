@@ -2,13 +2,19 @@
 import os
 from dataclasses import dataclass, field
 
+MIN_SECRET_LENGTH = 32
+JWT_ALGORITHM = "HS256"
+
 
 @dataclass(frozen=True)
 class Settings:
     cors_origins: list[str]
+    # Secret shared with the auth-service: the gateway only verifies signatures
+    jwt_secret: str
     # Routing table: path prefix -> base URL of the downstream service
     routes: dict[str, str] = field(default_factory=dict)
     timeout: float = 10.0
+    jwt_algorithm: str = JWT_ALGORITHM
 
 
 def parse_routes(raw: str) -> dict[str, str]:
@@ -29,6 +35,13 @@ def parse_routes(raw: str) -> dict[str, str]:
 
 def load_settings(env=None) -> Settings:
     env = os.environ if env is None else env
+    secret = env.get("JWT_SECRET", "")
+    if not secret:
+        raise RuntimeError("JWT_SECRET is not set")
+    if len(secret) < MIN_SECRET_LENGTH:
+        raise RuntimeError(
+            f"JWT_SECRET must be at least {MIN_SECRET_LENGTH} characters long"
+        )
     origins = [
         o.strip()
         for o in env.get("CORS_ORIGINS", "http://localhost:5173").split(",")
@@ -36,6 +49,7 @@ def load_settings(env=None) -> Settings:
     ]
     return Settings(
         cors_origins=origins,
+        jwt_secret=secret,
         routes=parse_routes(env.get("UPSTREAM_ROUTES", "")),
         timeout=float(env.get("UPSTREAM_TIMEOUT", "10")),
     )

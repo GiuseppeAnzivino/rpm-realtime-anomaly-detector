@@ -1,7 +1,7 @@
 """
 TEST SUITE (UNIT TESTS)
 Description: Contains unit tests for validating the SQLAlchemy ORM models of the Auth-Service microservice.
-Responsibility: Verifies user entity initialization, explicit field assignment, automatic column defaults, password hash protection in string representations, role constraints, and correct enum value persistence.
+Responsibility: Verifies user entity initialization, explicit field assignment, automatic column defaults, password hash protection in string representations, role constraints, correct enum value persistence, the revocation time and runtime settings.
 Independence: Uses pytest and an isolated in-memory SQLite database to validate ORM behavior without requiring an external database instance or other application services.
 """
 
@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from data.models import Base, User, UserRole
+from data.models import AppSetting, Base, User, UserRole
 
 
 #region Test Fixtures
@@ -199,6 +199,118 @@ def test_role_is_stored_as_enum_value(session):
     raw_role = session.execute(text("SELECT role FROM users")).scalar_one()
 
     assert raw_role == "admin"
+
+
+#endregion
+
+
+#region Revocation Tests
+
+def test_user_revoked_at_is_empty_by_default(session):
+    """
+        Verify that a new account has no revocation time.
+
+        Args:
+            session: The SQLAlchemy session connected to the in-memory test database.
+
+        Asserts:
+            The persisted user has revoked_at set to None.
+    """
+    user = User(
+        email="clinician@example.com",
+        password_hash="$2b$12$fakehashvalue",
+        full_name="Mario Rossi",
+        role=UserRole.CLINICIAN,
+    )
+    session.add(user)
+    session.commit()
+
+    assert session.get(User, user.user_id).revoked_at is None
+
+
+def test_user_revoked_at_is_persisted(session):
+    """
+        Verify that the revocation time is stored together with the disabled flag.
+
+        Args:
+            session: The SQLAlchemy session connected to the in-memory test database.
+
+        Asserts:
+            The stored user is inactive and has the revocation time that was set.
+            SQLite returns naive datetimes, so the comparison ignores the time zone.
+    """
+    revoked_at = datetime(2026, 11, 29, 10, 0, 0)
+    user = User(
+        email="clinician@example.com",
+        password_hash="$2b$12$fakehashvalue",
+        full_name="Mario Rossi",
+        role=UserRole.CLINICIAN,
+        is_active=False,
+        revoked_at=revoked_at,
+    )
+    session.add(user)
+    session.commit()
+
+    stored = session.get(User, user.user_id)
+
+    assert stored.is_active is False
+    assert stored.revoked_at.replace(tzinfo=None) == revoked_at
+
+
+#endregion
+
+
+#region Application Setting Tests
+
+def test_app_setting_is_persisted(session):
+    """
+        Verify that a runtime setting can be stored and read back as text.
+
+        Args:
+            session: The SQLAlchemy session connected to the in-memory test database.
+
+        Asserts:
+            The stored setting keeps its value.
+    """
+    session.add(AppSetting(key="revoked_retention_days", value="30"))
+    session.commit()
+
+    assert session.get(AppSetting, "revoked_retention_days").value == "30"
+
+
+def test_app_setting_key_is_unique(session):
+    """
+        Verify that two settings cannot share the same key.
+
+        Args:
+            session: The SQLAlchemy session connected to the in-memory test database.
+
+        Asserts:
+            Committing a duplicate key raises IntegrityError.
+    """
+    session.add(AppSetting(key="same", value="1"))
+    session.commit()
+    session.add(AppSetting(key="same", value="2"))
+
+    with pytest.raises(IntegrityError):
+        session.commit()
+
+
+def test_app_setting_value_is_required(session):
+    """
+        Verify that a setting without a value is rejected.
+
+        Args:
+            session: The SQLAlchemy session connected to the in-memory test database.
+
+        Asserts:
+            Committing a setting with no value raises IntegrityError because
+            the value column is non-nullable.
+    """
+    session.add(AppSetting(key="empty"))
+
+    with pytest.raises(IntegrityError):
+        session.commit()
 
 
 #endregion

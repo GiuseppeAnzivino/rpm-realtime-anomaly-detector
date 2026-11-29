@@ -1,8 +1,10 @@
-"""REST forwarding to the downstream services."""
+"""REST forwarding to the downstream services, behind token validation."""
 import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
+from business.auth import InvalidTokenError, validate_access_token
+from business.policy import is_allowed, is_public
 from business.routing import find_upstream
 
 router = APIRouter()
@@ -23,13 +25,33 @@ def _error(status: int, detail: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"detail": detail})
 
 
+def _bearer_token(request: Request) -> str | None:
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    token = token.strip()
+    return token if scheme.lower() == "bearer" and token else None
+
+
 @router.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 async def forward(request: Request):
-    upstream = find_upstream(request.url.path, request.app.state.settings.routes)
+    path = request.url.path
+    settings = request.app.state.settings
+
+    if not is_public(request.method, path):
+        token = _bearer_token(request)
+        if token is None:
+            return _error(401, "Missing access token")
+        try:
+            caller = validate_access_token(token, settings.jwt_secret, settings.jwt_algorithm)
+        except InvalidTokenError:
+            return _error(401, "Invalid or expired access token")
+        if not is_allowed(caller.role, path):
+            return _error(403, "Insufficient permissions")
+
+    upstream = find_upstream(path, settings.routes)
     if upstream is None:
         return _error(404, "No route configured for this path")
 
-    url = upstream + request.url.path
+    url = upstream + path
     if request.url.query:
         url += "?" + request.url.query
 

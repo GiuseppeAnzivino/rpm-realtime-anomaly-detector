@@ -21,7 +21,7 @@ def test_unknown_path_returns_404():
 
 
 def test_cors_allows_configured_origin():
-    settings = Settings(cors_origins=["http://localhost:5173"])
+    settings = Settings(cors_origins=["http://localhost:5173"], jwt_secret="x" * 32)
     client = TestClient(create_app(settings))
     response = client.options(
         "/health",
@@ -35,7 +35,7 @@ def test_cors_allows_configured_origin():
 
 
 def test_cors_rejects_unknown_origin():
-    settings = Settings(cors_origins=["http://localhost:5173"])
+    settings = Settings(cors_origins=["http://localhost:5173"], jwt_secret="x" * 32)
     client = TestClient(create_app(settings))
     response = client.options(
         "/health",

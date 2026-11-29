@@ -1,7 +1,7 @@
 """
 DATA ACCESS LAYER (ORM MODELS)
 Description: Defines the SQLAlchemy ORM models and the persistent data structure of the Auth-Service microservice.
-Responsibility: Maps application entities to database tables, defining column types, constraints, default values, and the set of supported user roles.
+Responsibility: Maps application entities (users, refresh tokens, runtime settings) to database tables, defining column types, constraints, default values, and the set of supported user roles.
 Independence: Provides the structural data representation consumed by the repository and business logic layers, without implementing persistence operations or application-level business rules.
 """
 
@@ -102,6 +102,11 @@ class User(Base):
         nullable=False,
         default=True,
     )
+    # Set when an administrator revokes the account; used to decide when it can be purged
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
 
     #endregion
 
@@ -184,5 +189,22 @@ class RefreshToken(Base):
         nullable=False,
         default=lambda: datetime.now(timezone.utc),
     )
+
+#endregion
+
+
+#region Application Setting ORM Model
+
+class AppSetting(Base):
+    """
+    ORM model for a runtime setting changed by administrators (key/value).
+
+    Values are stored as text and converted by the business layer.
+    """
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(String(255), nullable=False)
 
 #endregion
