@@ -1,7 +1,7 @@
 """
 BUSINESS LAYER (AUTHENTICATION AND ACCOUNT SERVICE)
 Description: Login, refresh and logout logic and clinician account management of the Auth-Service microservice.
-Responsibility: Verifies the credentials of a user, issues JWT access tokens together with stored refresh tokens, rotates refresh tokens and revokes them on logout; creates, lists, updates and revokes clinician accounts.
+Responsibility: Verifies the credentials of a user, issues JWT access tokens together with stored refresh tokens, rotates refresh tokens and revokes them on logout; creates, lists, updates and revokes clinician accounts, manages the retention period of revoked accounts and purges the ones that expired.
 Independence: Uses only the repositories, the password module and the token module; it knows nothing about HTTP.
 """
 
@@ -24,7 +24,11 @@ from business.tokens import (
     hash_refresh_token,
 )
 from data.models import RefreshToken, User, UserRole
-from data.repository import RefreshTokenRepository, UserRepository
+from data.repository import RefreshTokenRepository, SettingsRepository, UserRepository
+
+# Name of the runtime setting holding the retention period of revoked accounts.
+# The setting is absent when the purge is disabled.
+RETENTION_SETTING_KEY = "revoked_retention_days"
 
 # Verified when the user does not exist, so that "unknown email" and
 # "wrong password" take the same time and the response does not reveal
@@ -235,13 +239,14 @@ class ClinicianService:
 
         Only accounts with the clinician role are reachable: an administrator
         referenced by one of these operations is reported as not found. The
-        clock is injectable so that tests control the revocation time.
+        clock is injectable so that tests control the revocation and purge times.
     """
 
     def __init__(
         self,
         users: UserRepository,
         refresh_tokens: RefreshTokenRepository,
+        settings: SettingsRepository,
         clock: Callable[[], datetime] = _utc_now,
     ) -> None:
         """
@@ -250,13 +255,15 @@ class ClinicianService:
             Args:
                 users: The repository used to store and look up users.
                 refresh_tokens: The repository used to revoke refresh tokens.
+                settings: The repository holding the retention period.
                 clock: A function returning the current UTC time.
         """
         self._users = users
         self._refresh_tokens = refresh_tokens
+        self._settings = settings
         self._clock = clock
 
-    #region Use Cases
+    #region Account Use Cases
 
     def create(self, email: str, full_name: str, password: str) -> User:
         """
@@ -356,6 +363,68 @@ class ClinicianService:
         now = self._clock()
         self._users.set_revoked(user.user_id, now)
         self._refresh_tokens.revoke_all_for_user(user.user_id, now)
+
+    #endregion
+
+    #region Retention and Purge Use Cases
+
+    def get_retention_days(self) -> int | None:
+        """
+            Return how many days revoked accounts are kept before being purged.
+
+            A missing setting, or a stored value that is not a valid number of
+            days, means the purge is disabled: a corrupted value must never
+            cause accounts to be deleted.
+
+            Returns:
+                The retention period in days, or ``None`` if the purge is disabled.
+        """
+        stored = self._settings.get(RETENTION_SETTING_KEY)
+        if stored is None:
+            return None
+        try:
+            days = int(stored)
+        except ValueError:
+            return None
+        return days if days >= 1 else None
+
+    def set_retention_days(self, days: int | None) -> int | None:
+        """
+            Set the retention period of revoked accounts, or disable the purge.
+
+            Args:
+                days: The number of days to keep revoked accounts (at least 1),
+                    or ``None`` to disable the purge.
+
+            Returns:
+                The retention period now in effect (``None`` if disabled).
+
+            Raises:
+                ValueError: If ``days`` is lower than 1.
+        """
+        if days is None:
+            self._settings.delete(RETENTION_SETTING_KEY)
+            return None
+        if days < 1:
+            raise ValueError("The retention period must be at least 1 day")
+        self._settings.set(RETENTION_SETTING_KEY, str(days))
+        return days
+
+    def purge(self) -> int:
+        """
+            Delete the revoked clinicians whose retention period has expired.
+
+            Does nothing when the purge is disabled. Only clinicians revoked
+            more than the retention period ago are deleted, together with their
+            refresh tokens; administrators and active accounts are never touched.
+
+            Returns:
+                The number of deleted accounts.
+        """
+        days = self.get_retention_days()
+        if days is None:
+            return 0
+        return self._users.purge_revoked_clinicians(self._clock() - timedelta(days=days))
 
     #endregion
 

@@ -1,7 +1,7 @@
 """
 TEST SUITE (AUTHENTICATION AND ACCOUNT SERVICE TESTS)
-    Description: Validates the authentication service login, refresh and logout workflows, credential verification, account status checks, refresh token rotation and password hash upgrades, and the clinician account service (creation, listing, update and revocation).
-    Responsibility: Ensures successful authentication produces valid access and refresh tokens, invalid credentials and disabled accounts are rejected, refresh tokens are stored hashed, rotated and revoked correctly, outdated password hashes are upgraded transparently, clinician accounts are created with a hashed password, updated partially, protected when revoked or administrators, and revoked together with all their refresh tokens.
+    Description: Validates the authentication service login, refresh and logout workflows, credential verification, account status checks, refresh token rotation and password hash upgrades, and the clinician account service (creation, listing, update, revocation, retention period and purge).
+    Responsibility: Ensures successful authentication produces valid access and refresh tokens, invalid credentials and disabled accounts are rejected, refresh tokens are stored hashed, rotated and revoked correctly, outdated password hashes are upgraded transparently, clinician accounts are created with a hashed password, updated partially, protected when revoked or administrators, revoked together with all their refresh tokens, and purged only after the configured retention period.
     Independence: Isolated service-level tests using an in-memory SQLite database, mocked time, and controlled password hashes to validate authentication and account behavior without external services.
 """
 
@@ -14,7 +14,12 @@ from argon2 import PasswordHasher
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from business.service import AuthService, ClinicianService, _ensure_utc
+from business.service import (
+    RETENTION_SETTING_KEY,
+    AuthService,
+    ClinicianService,
+    _ensure_utc,
+)
 from business.exceptions import (
     AccountRevokedError,
     AuthenticationError,
@@ -31,7 +36,7 @@ from business.tokens import (
     hash_refresh_token,
 )
 from data.models import Base, RefreshToken, User, UserRole
-from data.repository import RefreshTokenRepository, UserRepository
+from data.repository import RefreshTokenRepository, SettingsRepository, UserRepository
 
 
 #region Test Configuration
@@ -81,6 +86,16 @@ def fixture_refresh_repository(session):
     return RefreshTokenRepository(session)
 
 
+@pytest.fixture(name="settings_repository")
+def fixture_settings_repository(session):
+    """Provide a settings repository backed by the test database.
+
+        Args:
+            session: SQLAlchemy session fixture used for database operations.
+    """
+    return SettingsRepository(session)
+
+
 @pytest.fixture(name="user")
 def fixture_user(repository):
     """Create a clinician account with a valid password hash for authentication tests.
@@ -121,15 +136,16 @@ def fixture_service(repository, refresh_repository, clock, user):
 
 
 @pytest.fixture(name="clinician_service")
-def fixture_clinician_service(repository, refresh_repository, clock):
+def fixture_clinician_service(repository, refresh_repository, settings_repository, clock):
     """Provide a clinician account service with a deterministic clock.
 
         Args:
             repository: User repository used by the clinician service.
             refresh_repository: Refresh token repository used by the clinician service.
+            settings_repository: Settings repository used by the clinician service.
             clock: Controllable clock injected into the service.
     """
-    return ClinicianService(repository, refresh_repository, clock=clock)
+    return ClinicianService(repository, refresh_repository, settings_repository, clock=clock)
 
 
 @pytest.fixture(name="clinician")
@@ -608,5 +624,117 @@ def test_revoked_clinician_can_no_longer_login_or_refresh(
         service.login("rossi@example.com", PASSWORD)
     with pytest.raises(InvalidTokenError):
         service.refresh(session_tokens.refresh_token)
+
+#endregion
+
+
+#region Retention Period Tests
+def test_retention_is_disabled_by_default(clinician_service):
+    """Verify that no retention period is configured until an administrator sets one."""
+    assert clinician_service.get_retention_days() is None
+
+
+def test_set_retention_days_stores_the_value(clinician_service):
+    """Verify that a new retention period is returned and read back."""
+    assert clinician_service.set_retention_days(30) == 30
+    assert clinician_service.get_retention_days() == 30
+
+
+def test_set_retention_days_replaces_the_previous_value(clinician_service):
+    """Verify that setting the retention period again overwrites the previous one."""
+    clinician_service.set_retention_days(30)
+
+    clinician_service.set_retention_days(60)
+
+    assert clinician_service.get_retention_days() == 60
+
+
+def test_set_retention_days_to_none_disables_the_purge(clinician_service, settings_repository):
+    """Verify that passing None disables the purge and removes the stored setting."""
+    clinician_service.set_retention_days(30)
+
+    assert clinician_service.set_retention_days(None) is None
+
+    assert clinician_service.get_retention_days() is None
+    assert settings_repository.get(RETENTION_SETTING_KEY) is None
+
+
+@pytest.mark.parametrize("days", [0, -5])
+def test_set_retention_days_rejects_values_below_one(clinician_service, days):
+    """Verify that a period shorter than one day is rejected and nothing is stored."""
+    with pytest.raises(ValueError):
+        clinician_service.set_retention_days(days)
+
+    assert clinician_service.get_retention_days() is None
+
+
+@pytest.mark.parametrize("stored", ["abc", "", "0", "-3"])
+def test_get_retention_days_treats_an_invalid_stored_value_as_disabled(
+    clinician_service, settings_repository, stored
+):
+    """Verify that a corrupted stored value disables the purge instead of raising or purging."""
+    settings_repository.set(RETENTION_SETTING_KEY, stored)
+
+    assert clinician_service.get_retention_days() is None
+
+#endregion
+
+
+#region Purge Tests
+def test_purge_does_nothing_when_retention_is_disabled(
+    clinician_service, clock, repository, clinician
+):
+    """Verify that nothing is deleted while the purge is disabled, however old the revocation is."""
+    clinician_service.revoke(clinician.user_id)
+    clock.return_value = NOW + timedelta(days=1000)
+
+    assert clinician_service.purge() == 0
+    assert repository.get_by_email("rossi@example.com") is not None
+
+
+def test_purge_deletes_clinicians_revoked_longer_ago_than_the_retention(
+    clinician_service, clock, repository, refresh_repository, clinician
+):
+    """Verify that an expired revoked clinician is deleted together with its refresh tokens."""
+    refresh_repository.add(
+        RefreshToken(
+            user_id=clinician.user_id,
+            token_hash="a" * 64,
+            expires_at=NOW + timedelta(days=7),
+        )
+    )
+    clinician_service.set_retention_days(30)
+    clinician_service.revoke(clinician.user_id)
+    clock.return_value = NOW + timedelta(days=31)
+
+    deleted = clinician_service.purge()
+
+    assert deleted == 1
+    assert repository.get_by_email("rossi@example.com") is None
+    assert refresh_repository.get_by_hash("a" * 64) is None
+
+
+def test_purge_keeps_clinicians_revoked_within_the_retention(
+    clinician_service, clock, repository, clinician
+):
+    """Verify that a revoked clinician is kept until the retention period has elapsed."""
+    clinician_service.set_retention_days(30)
+    clinician_service.revoke(clinician.user_id)
+    clock.return_value = NOW + timedelta(days=29)
+
+    assert clinician_service.purge() == 0
+    assert repository.get_by_email("rossi@example.com") is not None
+
+
+def test_purge_never_deletes_active_clinicians_or_administrators(
+    clinician_service, clock, repository, clinician, admin
+):
+    """Verify that active accounts and administrators survive a purge, however much time passes."""
+    clinician_service.set_retention_days(1)
+    clock.return_value = NOW + timedelta(days=1000)
+
+    assert clinician_service.purge() == 0
+    assert repository.get_by_email("rossi@example.com") is not None
+    assert repository.get_by_email("admin@example.com") is not None
 
 #endregion
