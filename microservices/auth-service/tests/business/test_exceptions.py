@@ -1,18 +1,26 @@
 """
 TEST SUITE (UNIT TESTS)
 Description: Contains unit tests for verifying the application exception hierarchy of the Auth-Service microservice.
-Responsibility: Ensures that specific exceptions correctly inherit from DataLayerError, that DataLayerError derives from the built-in Exception class, and that custom exception messages are preserved.
+Responsibility: Ensures that specific exceptions correctly inherit from DataLayerError, that DataLayerError derives from the built-in Exception class, and that custom exception messages are preserved, including the one raised for revoked accounts.
 Independence: Uses pytest to validate exception behavior without requiring database interactions or dependencies on other application components.
 """
 
 import pytest
 
-from business.exceptions import DataLayerError, DuplicateEmailError, UserNotFoundError
+from business.exceptions import (
+    AccountRevokedError,
+    DataLayerError,
+    DuplicateEmailError,
+    UserNotFoundError,
+)
 
 
 #region Exception Hierarchy Tests
 
-@pytest.mark.parametrize("error_class", [DuplicateEmailError, UserNotFoundError])
+@pytest.mark.parametrize(
+    "error_class",
+    [DuplicateEmailError, UserNotFoundError, AccountRevokedError],
+)
 def test_specific_errors_are_data_layer_errors(error_class):
     """
         Verify that specific persistence exceptions inherit from DataLayerError.
@@ -52,6 +60,19 @@ def test_errors_keep_their_message():
     error = UserNotFoundError("No user with id 42")
 
     assert str(error) == "No user with id 42"
+
+
+def test_account_revoked_error_keeps_its_message():
+    """
+        Verify that the message of AccountRevokedError is preserved upon instantiation.
+
+        Asserts:
+            The string representation of AccountRevokedError matches the
+            message provided during instantiation.
+    """
+    error = AccountRevokedError("The account has been revoked")
+
+    assert str(error) == "The account has been revoked"
 
 
 #endregion

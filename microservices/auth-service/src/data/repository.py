@@ -1,7 +1,7 @@
 """
 DATA ACCESS LAYER (REPOSITORIES)
-Description: Implements the Repository pattern for the persistent entities of the Auth-Service microservice: user accounts and refresh tokens.
-Responsibility: Handles persistence operations on User and RefreshToken entities through SQLAlchemy, including creation, retrieval, updates, deletion and token revocation.
+Description: Implements the Repository pattern for the persistent entities of the Auth-Service microservice: user accounts, refresh tokens and runtime settings.
+Responsibility: Handles persistence operations on User, RefreshToken and AppSetting entities through SQLAlchemy, including creation, retrieval, updates, deletion, revocation and purge of revoked accounts.
 Independence: Encapsulates database access and translates data integrity violations into application-level exceptions, preventing the business logic layer from depending directly on persistence details.
 """
 
@@ -9,12 +9,12 @@ import uuid
 from datetime import datetime
 from typing import cast
 
-from sqlalchemy import CursorResult, select, update
+from sqlalchemy import CursorResult, delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from business.exceptions import DuplicateEmailError, UserNotFoundError
-from data.models import RefreshToken, User, UserRole
+from data.models import AppSetting, RefreshToken, User, UserRole
 
 
 #region Email Normalization
@@ -103,6 +103,38 @@ class UserRepository:
         self._session.delete(user)
         self._session.commit()
 
+    def purge_revoked_clinicians(self, cutoff: datetime) -> int:
+        """
+            Permanently delete revoked clinicians whose revocation is older than ``cutoff``.
+
+            Only disabled clinician accounts with a revocation time are eligible:
+            admins and active accounts are never touched. Their refresh tokens are
+            deleted explicitly, so the result does not depend on the database
+            enforcing foreign-key cascades.
+
+            Args:
+                cutoff: Accounts revoked before this instant are deleted.
+
+            Returns:
+                The number of deleted accounts.
+        """
+        ids = list(
+            self._session.scalars(
+                select(User.user_id).where(
+                    User.role == UserRole.CLINICIAN,
+                    User.is_active.is_(False),
+                    User.revoked_at.is_not(None),
+                    User.revoked_at < cutoff,
+                )
+            )
+        )
+        if not ids:
+            return 0
+        self._session.execute(delete(RefreshToken).where(RefreshToken.user_id.in_(ids)))
+        self._session.execute(delete(User).where(User.user_id.in_(ids)))
+        self._session.commit()
+        return len(ids)
+
     #endregion
 
     #region User Retrieval
@@ -134,6 +166,19 @@ class UserRepository:
         """
         statement = select(User).where(User.email == normalise_email(email))
         return self._session.scalar(statement)
+
+    def list_by_role(self, role: UserRole) -> list[User]:
+        """
+            Retrieve all users with the given role, ordered by full name.
+
+            Args:
+                role: The role to filter by.
+
+            Returns:
+                The matching users (possibly empty).
+        """
+        statement = select(User).where(User.role == role).order_by(User.full_name)
+        return list(self._session.scalars(statement))
 
     #endregion
 
@@ -213,6 +258,26 @@ class UserRepository:
                 IntegrityError: If a database constraint is violated.
         """
         return self._set_attribute(user_id, "is_active", is_active)
+
+    def set_revoked(self, user_id: uuid.UUID, revoked_at: datetime) -> User:
+        """
+            Disable an account and record when it was revoked, in one commit.
+
+            Args:
+                user_id: The unique identifier of the user to revoke.
+                revoked_at: The revocation time to store.
+
+            Returns:
+                The updated user.
+
+            Raises:
+                UserNotFoundError: If the user does not exist.
+        """
+        user = self._require(user_id)
+        user.is_active = False
+        user.revoked_at = revoked_at
+        self._commit()
+        return user
 
     def set_password_hash(self, user_id: uuid.UUID, password_hash: str) -> User:
         """
@@ -402,6 +467,85 @@ class RefreshTokenRepository:
         self._session.commit()
         return result.rowcount == 1
 
+    def revoke_all_for_user(self, user_id: uuid.UUID, revoked_at: datetime) -> int:
+        """
+            Revoke every refresh token of a user that is not yet revoked.
+
+            Args:
+                user_id: The unique identifier of the user.
+                revoked_at: The revocation time to store.
+
+            Returns:
+                The number of tokens revoked.
+        """
+        statement = (
+            update(RefreshToken)
+            .where(
+                RefreshToken.user_id == user_id,
+                RefreshToken.revoked_at.is_(None),
+            )
+            .values(revoked_at=revoked_at)
+        )
+        result = cast(CursorResult, self._session.execute(statement))
+        self._session.commit()
+        return result.rowcount
+
     #endregion
+
+#endregion
+
+
+#region Settings Repository
+
+class SettingsRepository:
+    """
+        Encapsulates persistence of runtime settings stored as key/value text.
+    """
+
+    def __init__(self, session: Session) -> None:
+        """
+            Initialize the repository with a SQLAlchemy session.
+
+            Args:
+                session: The database session used for persistence operations.
+        """
+        self._session = session
+
+    def get(self, key: str) -> str | None:
+        """
+            Return the stored value of a setting, or ``None`` if it is not set.
+
+            Args:
+                key: The name of the setting.
+        """
+        setting = self._session.get(AppSetting, key)
+        return setting.value if setting is not None else None
+
+    def set(self, key: str, value: str) -> None:
+        """
+            Create or replace a setting.
+
+            Args:
+                key: The name of the setting.
+                value: The value to store, as text.
+        """
+        setting = self._session.get(AppSetting, key)
+        if setting is None:
+            self._session.add(AppSetting(key=key, value=value))
+        else:
+            setting.value = value
+        self._session.commit()
+
+    def delete(self, key: str) -> None:
+        """
+            Remove a setting; removing a missing one is not an error.
+
+            Args:
+                key: The name of the setting.
+        """
+        setting = self._session.get(AppSetting, key)
+        if setting is not None:
+            self._session.delete(setting)
+            self._session.commit()
 
 #endregion
