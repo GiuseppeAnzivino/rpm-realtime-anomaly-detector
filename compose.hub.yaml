@@ -1,0 +1,83 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: rpm-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rpm_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+      POSTGRES_DB: ${POSTGRES_DB:-rpm_auth_db}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rpm_user} -d ${POSTGRES_DB:-rpm_auth_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  auth-service:
+    image: giuseppefabrizioanzivino/rpm-auth-service:latest
+    container_name: rpm-auth-service
+    env_file:
+      - ./microservices/auth-service/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rpm_user}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}@postgres:5432/${POSTGRES_DB:-rpm_auth_db}
+    ports:
+      - "8001:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  gateway-service:
+    image: giuseppefabrizioanzivino/rpm-gateway-service:latest
+    container_name: rpm-gateway-service
+    environment:
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      UPSTREAM_ROUTES: ${UPSTREAM_ROUTES:-/api/auth=http://auth-service:8000}
+    ports:
+      - "8000:8000"
+    depends_on:
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    image: giuseppefabrizioanzivino/rpm-frontend:latest
+    container_name: rpm-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      gateway-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:80/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  proxy:
+    image: caddy:2
+    container_name: rpm-proxy
+    profiles: ["tls"]
+    ports:
+      - "8443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      auth-service:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  caddy_data:
