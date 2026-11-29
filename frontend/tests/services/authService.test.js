@@ -1,8 +1,25 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AuthError, login, logout, refresh } from "../../src/services/authService";
+import {
+  AuthError,
+  listClinicians,
+  login,
+  logout,
+  refresh,
+} from "../../src/services/authService";
 
 const TOKENS = { access_token: "a1", refresh_token: "r1", expires_in: 900 };
+
+const CLINICIANS = [
+  {
+    user_id: "11111111-aaaa-bbbb-cccc-000000000001",
+    email: "ada@example.com",
+    full_name: "Ada Lovelace",
+    role: "clinician",
+    is_active: true,
+    revoked_at: null,
+  },
+];
 
 function mockFetch(response) {
   const fn = vi.fn().mockResolvedValue(response);
@@ -35,6 +52,16 @@ describe("login", () => {
       password: "secret",
     });
     expect(result).toEqual(TOKENS);
+  });
+
+  it("sends JSON and no Authorization header", async () => {
+    const fetchMock = mockFetch(jsonResponse(200, TOKENS));
+
+    await login("admin@example.com", "secret");
+
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options.headers["Content-Type"]).toBe("application/json");
+    expect(options.headers.Authorization).toBeUndefined();
   });
 
   it("throws an AuthError with the backend message on 401", async () => {
@@ -95,5 +122,37 @@ describe("logout", () => {
     expect(url.endsWith("/api/auth/logout")).toBe(true);
     expect(JSON.parse(options.body)).toEqual({ refresh_token: "r1" });
     expect(result).toBeNull();
+  });
+});
+
+describe("listClinicians", () => {
+  it("gets the list with the bearer token and no body", async () => {
+    const fetchMock = mockFetch(jsonResponse(200, CLINICIANS));
+
+    const result = await listClinicians("tok");
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url.endsWith("/api/auth/clinicians")).toBe(true);
+    expect(options.method).toBe("GET");
+    expect(options.headers.Authorization).toBe("Bearer tok");
+    expect(options.headers["Content-Type"]).toBeUndefined();
+    expect(options.body).toBeUndefined();
+    expect(result).toEqual(CLINICIANS);
+  });
+
+  it("throws an AuthError with the status on 403", async () => {
+    mockFetch(jsonResponse(403, { detail: "Administrator role required" }));
+
+    const error = await listClinicians("tok").catch((e) => e);
+
+    expect(error).toBeInstanceOf(AuthError);
+    expect(error.status).toBe(403);
+    expect(error.message).toBe("Administrator role required");
+  });
+
+  it("reports status 0 when the gateway is unreachable", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("failed")));
+
+    await expect(listClinicians("tok")).rejects.toMatchObject({ status: 0 });
   });
 });

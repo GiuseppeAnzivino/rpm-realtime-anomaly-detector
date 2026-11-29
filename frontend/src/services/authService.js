@@ -9,14 +9,17 @@ export class AuthError extends Error {
   }
 }
 
-async function post(path, body) {
+async function request(method, path, { body, token } = {}) {
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const init = { method, headers };
+  if (body !== undefined) init.body = JSON.stringify(body);
+
   let response;
   try {
-    response = await fetch(`${API_URL}/api/auth${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    response = await fetch(`${API_URL}/api/auth${path}`, init);
   } catch {
     throw new AuthError("Unable to reach the server", 0);
   }
@@ -37,13 +40,17 @@ async function post(path, body) {
 }
 
 export function login(email, password) {
-  return post("/login", { email, password });
+  return request("POST", "/login", { body: { email, password } });
 }
 
 export function refresh(refreshToken) {
-  return post("/refresh", { refresh_token: refreshToken });
+  return request("POST", "/refresh", { body: { refresh_token: refreshToken } });
 }
 
 export function logout(refreshToken) {
-  return post("/logout", { refresh_token: refreshToken });
+  return request("POST", "/logout", { body: { refresh_token: refreshToken } });
+}
+
+export function listClinicians(accessToken) {
+  return request("GET", "/clinicians", { token: accessToken });
 }

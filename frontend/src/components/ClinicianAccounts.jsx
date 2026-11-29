@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+import { useAuth } from "../context/AuthContext.jsx";
+import { listClinicians } from "../services/authService.js";
 
 /**
  * Contenuto della sezione "Clinician Management": a sinistra la tabella dei clinician
  * (scorrevole in verticale), a destra una scheda con il form di ogni operazione.
- * I form non sono ancora collegati al backend.
+ * La tabella è collegata al backend; i form non lo sono ancora.
  */
 
 function statusOf(clinician) {
@@ -13,6 +16,13 @@ function statusOf(clinician) {
 
 function formatDate(value) {
   return value ? new Date(value).toLocaleString() : "—";
+}
+
+function listErrorMessage(error) {
+  if (error.status === 401) return "Your session has expired. Sign in again.";
+  if (error.status === 403) return "You do not have permission to view clinicians.";
+  if (error.status === 0) return "Unable to reach the server.";
+  return "Unable to load clinicians.";
 }
 
 function ignoreSubmit(event) {
@@ -70,9 +80,81 @@ function PasswordField({ id, label }) {
   );
 }
 
-export default function ClinicianAccounts({ clinicians = [] }) {
+export default function ClinicianAccounts() {
+  const { accessToken } = useAuth();
+  const [clinicians, setClinicians] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
   const selected = clinicians.find((clinician) => clinician.user_id === selectedId);
+
+  useEffect(() => {
+    let cancelled = false;
+    listClinicians(accessToken)
+      .then((data) => {
+        if (cancelled) return;
+        setClinicians(data);
+        setLoading(false);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setLoadError(listErrorMessage(error));
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken, reloadKey]);
+
+  function reload() {
+    setLoading(true);
+    setLoadError("");
+    setReloadKey((key) => key + 1);
+  }
+
+  let tableBody;
+  if (loading) {
+    tableBody = (
+      <tr>
+        <td colSpan={6} className="empty">Loading clinicians...</td>
+      </tr>
+    );
+  } else if (loadError) {
+    tableBody = (
+      <tr>
+        <td colSpan={6} className="empty">
+          <p role="alert" className="error">{loadError}</p>
+          <button type="button" className="btn btn-neutral" onClick={reload}>Retry</button>
+        </td>
+      </tr>
+    );
+  } else if (clinicians.length === 0) {
+    tableBody = (
+      <tr>
+        <td colSpan={6} className="empty">No clinicians yet.</td>
+      </tr>
+    );
+  } else {
+    tableBody = clinicians.map((clinician) => (
+      <tr
+        key={clinician.user_id}
+        className={clinician.user_id === selectedId ? "selected" : undefined}
+        onClick={() => setSelectedId(clinician.user_id)}
+      >
+        <td>{clinician.full_name}</td>
+        <td>{clinician.email}</td>
+        <td title={clinician.user_id}>{clinician.user_id.slice(0, 8)}</td>
+        <td>
+          <span className={`badge badge-${statusOf(clinician)}`}>
+            {statusOf(clinician)}
+          </span>
+        </td>
+        <td>{formatDate(clinician.created_at)}</td>
+        <td>{formatDate(clinician.revoked_at)}</td>
+      </tr>
+    ));
+  }
 
   return (
     <div className="accounts-layout">
@@ -90,32 +172,7 @@ export default function ClinicianAccounts({ clinicians = [] }) {
                 <th scope="col">Revoked</th>
               </tr>
             </thead>
-            <tbody>
-              {clinicians.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="empty">No clinicians yet.</td>
-                </tr>
-              ) : (
-                clinicians.map((clinician) => (
-                  <tr
-                    key={clinician.user_id}
-                    className={clinician.user_id === selectedId ? "selected" : undefined}
-                    onClick={() => setSelectedId(clinician.user_id)}
-                  >
-                    <td>{clinician.full_name}</td>
-                    <td>{clinician.email}</td>
-                    <td title={clinician.user_id}>{clinician.user_id.slice(0, 8)}</td>
-                    <td>
-                      <span className={`badge badge-${statusOf(clinician)}`}>
-                        {statusOf(clinician)}
-                      </span>
-                    </td>
-                    <td>{formatDate(clinician.created_at)}</td>
-                    <td>{formatDate(clinician.revoked_at)}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
+            <tbody>{tableBody}</tbody>
           </table>
         </div>
       </aside>
