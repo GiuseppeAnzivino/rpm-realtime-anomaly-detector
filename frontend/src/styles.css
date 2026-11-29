@@ -91,6 +91,19 @@ a { color: var(--signal-dark); }
   box-shadow: 0 0 0 3px rgb(14 124 107 / .18);
 }
 .login .btn { margin-top: 1rem; }
+/* campo password con occhio dentro l'input */
+.password-field { position: relative; display: grid; }
+.login .password-field input { padding-right: 2.75rem; }
+.password-field input::-ms-reveal { display: none; }
+.toggle-password {
+  position: absolute; top: 50%; right: .4rem; transform: translateY(-50%);
+  width: 2rem; height: 2rem; padding: 0; display: grid; place-items: center;
+  background: transparent; border: 0; border-radius: 4px;
+  color: var(--muted); cursor: pointer;
+  transition: color .2s, background .2s;
+}
+.toggle-password:hover { color: var(--signal-dark); background: var(--paper); }
+.toggle-password[aria-pressed="true"] { color: var(--signal-dark); }
 .temp { font-size: .8rem; color: var(--muted); margin: .75rem 0 0; }
 
 /* ingresso a cascata degli elementi interni (aggiorna i delay se cambi il numero di figli) */
