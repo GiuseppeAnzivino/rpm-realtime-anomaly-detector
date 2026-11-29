@@ -105,7 +105,7 @@ def test_admin_can_log_in_after_startup(database_url, admin_env, token_env):
     """
     with TestClient(app) as client:
         response = client.post(
-            "/auth/login",
+            "/api/auth/login",
             json={"email": "admin@example.com", "password": "a-very-strong-password"},
         )
 

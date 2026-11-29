@@ -77,7 +77,7 @@ def fixture_login_body(client):
             client: FastAPI test client used to submit the login request.
     """
     response = client.post(
-        "/auth/login", json={"email": "mario@example.com", "password": PASSWORD}
+        "/api/auth/login", json={"email": "mario@example.com", "password": PASSWORD}
     )
     return response.json()
 
@@ -88,7 +88,7 @@ def fixture_login_body(client):
 def test_login_returns_a_valid_access_token(client):
     """Verify that successful login returns a valid bearer token and expected response fields."""
     response = client.post(
-        "/auth/login", json={"email": "mario@example.com", "password": PASSWORD}
+        "/api/auth/login", json={"email": "mario@example.com", "password": PASSWORD}
     )
 
     assert response.status_code == 200
@@ -110,7 +110,7 @@ def test_login_returns_a_refresh_token(login_body):
 def test_login_email_is_case_insensitive(client):
     """Verify that the login endpoint accepts email addresses with different casing."""
     response = client.post(
-        "/auth/login", json={"email": "MARIO@example.com", "password": PASSWORD}
+        "/api/auth/login", json={"email": "MARIO@example.com", "password": PASSWORD}
     )
     assert response.status_code == 200
 
@@ -131,7 +131,7 @@ def test_login_with_invalid_credentials_returns_401(client, email, password):
             email: Email address supplied in the login request.
             password: Password supplied in the login request.
     """
-    response = client.post("/auth/login", json={"email": email, "password": password})
+    response = client.post("/api/auth/login", json={"email": email, "password": password})
     assert response.status_code == 401
 
 
@@ -142,17 +142,17 @@ def test_wrong_password_and_unknown_email_give_the_same_answer(client):
         is associated with a registered account.
     """
     wrong_password = client.post(
-        "/auth/login", json={"email": "mario@example.com", "password": "wrong-password"}
+        "/api/auth/login", json={"email": "mario@example.com", "password": "wrong-password"}
     )
     unknown_email = client.post(
-        "/auth/login", json={"email": "nobody@example.com", "password": PASSWORD}
+        "/api/auth/login", json={"email": "nobody@example.com", "password": PASSWORD}
     )
     assert wrong_password.json() == unknown_email.json()
 
 
 def test_login_with_invalid_body_returns_422(client):
     """Verify that requests missing required login fields are rejected with HTTP 422."""
-    response = client.post("/auth/login", json={"email": "mario@example.com"})
+    response = client.post("/api/auth/login", json={"email": "mario@example.com"})
     assert response.status_code == 422
 
 #endregion
@@ -167,7 +167,7 @@ def test_refresh_returns_a_new_token_pair(client, login_body):
             login_body: JSON body returned by a successful login.
     """
     response = client.post(
-        "/auth/refresh", json={"refresh_token": login_body["refresh_token"]}
+        "/api/auth/refresh", json={"refresh_token": login_body["refresh_token"]}
     )
 
     assert response.status_code == 200
@@ -185,10 +185,10 @@ def test_refresh_with_a_reused_token_returns_401(client, login_body):
             client: FastAPI test client used to submit the refresh requests.
             login_body: JSON body returned by a successful login.
     """
-    client.post("/auth/refresh", json={"refresh_token": login_body["refresh_token"]})
+    client.post("/api/auth/refresh", json={"refresh_token": login_body["refresh_token"]})
 
     response = client.post(
-        "/auth/refresh", json={"refresh_token": login_body["refresh_token"]}
+        "/api/auth/refresh", json={"refresh_token": login_body["refresh_token"]}
     )
 
     assert response.status_code == 401
@@ -197,7 +197,7 @@ def test_refresh_with_a_reused_token_returns_401(client, login_body):
 
 def test_refresh_with_an_unknown_token_returns_401(client):
     """Verify that a refresh token that was never issued is rejected with HTTP 401."""
-    response = client.post("/auth/refresh", json={"refresh_token": "unknown"})
+    response = client.post("/api/auth/refresh", json={"refresh_token": "unknown"})
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid refresh token"
@@ -205,7 +205,7 @@ def test_refresh_with_an_unknown_token_returns_401(client):
 
 def test_refresh_without_a_token_returns_422(client):
     """Verify that a refresh request without a token is rejected with HTTP 422."""
-    assert client.post("/auth/refresh", json={}).status_code == 422
+    assert client.post("/api/auth/refresh", json={}).status_code == 422
 
 #endregion
 
@@ -220,8 +220,8 @@ def test_logout_returns_204_and_revokes_the_refresh_token(client, login_body):
     """
     token = login_body["refresh_token"]
 
-    logout = client.post("/auth/logout", json={"refresh_token": token})
-    refresh = client.post("/auth/refresh", json={"refresh_token": token})
+    logout = client.post("/api/auth/logout", json={"refresh_token": token})
+    refresh = client.post("/api/auth/refresh", json={"refresh_token": token})
 
     assert logout.status_code == 204
     assert refresh.status_code == 401
@@ -236,8 +236,8 @@ def test_logout_twice_returns_204_both_times(client, login_body):
     """
     token = login_body["refresh_token"]
 
-    first = client.post("/auth/logout", json={"refresh_token": token})
-    second = client.post("/auth/logout", json={"refresh_token": token})
+    first = client.post("/api/auth/logout", json={"refresh_token": token})
+    second = client.post("/api/auth/logout", json={"refresh_token": token})
 
     assert first.status_code == 204
     assert second.status_code == 204
@@ -245,12 +245,12 @@ def test_logout_twice_returns_204_both_times(client, login_body):
 
 def test_logout_with_an_unknown_token_returns_204(client):
     """Verify that logging out with an unknown token still returns HTTP 204."""
-    response = client.post("/auth/logout", json={"refresh_token": "unknown"})
+    response = client.post("/api/auth/logout", json={"refresh_token": "unknown"})
     assert response.status_code == 204
 
 
 def test_logout_without_a_token_returns_422(client):
     """Verify that a logout request without a token is rejected with HTTP 422."""
-    assert client.post("/auth/logout", json={}).status_code == 422
+    assert client.post("/api/auth/logout", json={}).status_code == 422
 
 #endregion
