@@ -61,3 +61,11 @@ export function createClinician(accessToken, { email, fullName, password }) {
     body: { email, full_name: fullName, password },
   });
 }
+
+export function updateClinician(accessToken, userId, { email, fullName, password }) {
+  const body = {};
+  if (email !== undefined) body.email = email;
+  if (fullName !== undefined) body.full_name = fullName;
+  if (password !== undefined) body.password = password;
+  return request("PATCH", `/clinicians/${userId}`, { token: accessToken, body });
+}

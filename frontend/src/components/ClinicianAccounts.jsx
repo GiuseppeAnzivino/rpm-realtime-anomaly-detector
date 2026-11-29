@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 
 import { useAuth } from "../context/AuthContext.jsx";
-import { createClinician, listClinicians } from "../services/authService.js";
+import {
+  createClinician,
+  listClinicians,
+  updateClinician,
+} from "../services/authService.js";
 import { generatePassword } from "../utils/password.js";
 
 /**
  * Contenuto della sezione "Clinician Management": a sinistra la tabella dei clinician
  * (scorrevole in verticale), a destra una scheda con il form di ogni operazione.
- * Collegati al backend: lista e creazione. Gli altri form non lo sono ancora.
+ * Collegati al backend: lista, creazione e modifica. Gli altri form non lo sono ancora.
  */
 
 function statusOf(clinician) {
@@ -33,6 +37,18 @@ function createErrorMessage(error) {
   if (error.status === 422) return "Check the name and the email, then try again.";
   if (error.status === 0) return "Unable to reach the server.";
   return "Unable to create the clinician.";
+}
+
+function updateErrorMessage(error) {
+  if (error.status === 401) return "Your session has expired. Sign in again.";
+  if (error.status === 403) return "You do not have permission to edit clinicians.";
+  if (error.status === 404) return "Clinician not found.";
+  if (error.status === 409) {
+    return error.message || "The change conflicts with an existing account.";
+  }
+  if (error.status === 422) return "Check the name, the email and the password, then try again.";
+  if (error.status === 0) return "Unable to reach the server.";
+  return "Unable to save the changes.";
 }
 
 function ignoreSubmit(event) {
@@ -61,7 +77,7 @@ function GenerateIcon() {
 
 /**
  * Campo password di sola lettura con pulsante a icona per generarla.
- * Senza `onGenerate` il pulsante è disabilitato (generazione non ancora collegata).
+ * Senza `onGenerate` il pulsante è disabilitato.
  */
 function PasswordField({ id, label, value = "", onGenerate }) {
   return (
@@ -100,6 +116,7 @@ export default function ClinicianAccounts() {
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
   const selected = clinicians.find((clinician) => clinician.user_id === selectedId);
+  const canEdit = Boolean(selected) && !selected.revoked_at;
 
   const [createName, setCreateName] = useState("");
   const [createEmail, setCreateEmail] = useState("");
@@ -107,6 +124,13 @@ export default function ClinicianAccounts() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
   const [created, setCreated] = useState(null);
+
+  const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editPassword, setEditPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [updateError, setUpdateError] = useState("");
+  const [updated, setUpdated] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,6 +154,16 @@ export default function ClinicianAccounts() {
     setLoading(true);
     setLoadError("");
     setReloadKey((key) => key + 1);
+  }
+
+  // selecting a row also fills the edit form with that clinician's data
+  function handleSelect(clinician) {
+    setSelectedId(clinician.user_id);
+    setEditName(clinician.full_name);
+    setEditEmail(clinician.email);
+    setEditPassword("");
+    setUpdateError("");
+    setUpdated(null);
   }
 
   async function handleCreate(event) {
@@ -160,6 +194,37 @@ export default function ClinicianAccounts() {
     }
   }
 
+  async function handleUpdate(event) {
+    event.preventDefault();
+    setUpdateError("");
+    setUpdated(null);
+
+    // send only what changed
+    const name = editName.trim();
+    const changes = {};
+    if (name !== selected.full_name) changes.fullName = name;
+    if (editEmail !== selected.email) changes.email = editEmail;
+    if (editPassword) changes.password = editPassword;
+    if (Object.keys(changes).length === 0) {
+      setUpdateError("Nothing to change.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await updateClinician(accessToken, selected.user_id, changes);
+      // keep a new password on screen: it cannot be read again later
+      setUpdated({ email: editEmail, password: changes.password ?? null });
+      setEditName(name);
+      setEditPassword("");
+      reload();
+    } catch (error) {
+      setUpdateError(updateErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   let tableBody;
   if (loading) {
     tableBody = (
@@ -187,7 +252,7 @@ export default function ClinicianAccounts() {
       <tr
         key={clinician.user_id}
         className={clinician.user_id === selectedId ? "selected" : undefined}
-        onClick={() => setSelectedId(clinician.user_id)}
+        onClick={() => handleSelect(clinician)}
       >
         <td>{clinician.full_name}</td>
         <td>{clinician.email}</td>
@@ -271,14 +336,57 @@ export default function ClinicianAccounts() {
 
         <section className="card op-card" aria-labelledby="op-update-title">
           <h3 id="op-update-title">Edit clinician</h3>
-          <form className="op-form" onSubmit={ignoreSubmit}>
+          <form className="op-form" onSubmit={handleUpdate}>
             <p className="hint">
               {selected ? `Selected: ${selected.full_name}` : "Select a clinician in the table."}
             </p>
-            <label>Full name<input name="full_name" type="text" autoComplete="off" /></label>
-            <label>Email<input name="email" type="email" autoComplete="off" /></label>
-            <PasswordField id="update-password" label="New password" />
-            <button type="submit" className="btn btn-edit" disabled={!selected}>Save changes</button>
+            {selected && !canEdit && (
+              <p className="hint">A revoked account cannot be modified.</p>
+            )}
+            <label>
+              Full name
+              <input
+                name="full_name"
+                type="text"
+                autoComplete="off"
+                value={editName}
+                onChange={(event) => setEditName(event.target.value)}
+                disabled={!canEdit}
+                required
+              />
+            </label>
+            <label>
+              Email
+              <input
+                name="email"
+                type="email"
+                autoComplete="off"
+                value={editEmail}
+                onChange={(event) => setEditEmail(event.target.value)}
+                disabled={!canEdit}
+                required
+              />
+            </label>
+            <PasswordField
+              id="update-password"
+              label="New password"
+              value={editPassword}
+              onGenerate={canEdit ? () => setEditPassword(generatePassword()) : undefined}
+            />
+            {updateError && <p role="alert" className="error">{updateError}</p>}
+            {updated && (
+              <p role="status" className="hint">
+                Clinician {updated.email} updated.
+                {updated.password && (
+                  <>
+                    {" "}New password, shown only now: <code>{updated.password}</code>
+                  </>
+                )}
+              </p>
+            )}
+            <button type="submit" className="btn btn-edit" disabled={!canEdit || saving}>
+              {saving ? "Saving..." : "Save changes"}
+            </button>
           </form>
         </section>
 

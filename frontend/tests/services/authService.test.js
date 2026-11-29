@@ -7,6 +7,7 @@ import {
   login,
   logout,
   refresh,
+  updateClinician,
 } from "../../src/services/authService";
 
 const TOKENS = { access_token: "a1", refresh_token: "r1", expires_in: 900 };
@@ -200,5 +201,58 @@ describe("createClinician", () => {
 
     expect(error.status).toBe(422);
     expect(error.message).toBe("Request failed");
+  });
+});
+
+describe("updateClinician", () => {
+  const USER_ID = "11111111-aaaa-bbbb-cccc-000000000001";
+
+  it("patches only the given fields with the bearer token", async () => {
+    const fetchMock = mockFetch(jsonResponse(200, CLINICIANS[0]));
+
+    const result = await updateClinician("tok", USER_ID, { fullName: "Ada King" });
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url.endsWith(`/api/auth/clinicians/${USER_ID}`)).toBe(true);
+    expect(options.method).toBe("PATCH");
+    expect(options.headers.Authorization).toBe("Bearer tok");
+    expect(options.headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(options.body)).toEqual({ full_name: "Ada King" });
+    expect(result).toEqual(CLINICIANS[0]);
+  });
+
+  it("maps every field to the backend names", async () => {
+    const fetchMock = mockFetch(jsonResponse(200, CLINICIANS[0]));
+
+    await updateClinician("tok", USER_ID, {
+      email: "new@example.com",
+      fullName: "Ada King",
+      password: "Generated-Pass-16",
+    });
+
+    const [, options] = fetchMock.mock.calls[0];
+    expect(JSON.parse(options.body)).toEqual({
+      email: "new@example.com",
+      full_name: "Ada King",
+      password: "Generated-Pass-16",
+    });
+  });
+
+  it("throws an AuthError with the backend message on 409", async () => {
+    mockFetch(jsonResponse(409, { detail: "A revoked account cannot be modified" }));
+
+    const error = await updateClinician("tok", USER_ID, { email: "a@b.c" }).catch((e) => e);
+
+    expect(error).toBeInstanceOf(AuthError);
+    expect(error.status).toBe(409);
+    expect(error.message).toBe("A revoked account cannot be modified");
+  });
+
+  it("reports 404 for an unknown clinician", async () => {
+    mockFetch(jsonResponse(404, { detail: "Clinician not found" }));
+
+    await expect(
+      updateClinician("tok", USER_ID, { fullName: "X" }),
+    ).rejects.toMatchObject({ status: 404 });
   });
 });
