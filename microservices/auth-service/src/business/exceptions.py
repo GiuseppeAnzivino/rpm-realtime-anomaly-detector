@@ -40,6 +40,13 @@ class UserNotFoundError(DataLayerError):
     """
 
 
+class AccountRevokedError(DataLayerError):
+    """
+        Raised when an operation is not allowed because the account was revoked.
+
+        A revoked account is waiting to be purged, so it can no longer be edited.
+    """
+
 #endregion
 
 

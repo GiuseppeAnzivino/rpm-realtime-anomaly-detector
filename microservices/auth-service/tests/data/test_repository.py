@@ -1,7 +1,7 @@
 """
 TEST SUITE (UNIT TESTS)
-Description: Contains unit tests for validating the UserRepository and RefreshTokenRepository implementations and the email normalization utility of the Auth-Service microservice.
-Responsibility: Verifies user creation, retrieval, updates, deletion, email normalization, duplicate email handling, transaction rollback, database integrity constraints, behavior when requested users do not exist, and refresh token creation, lookup and atomic revocation.
+Description: Contains unit tests for validating the UserRepository, RefreshTokenRepository and SettingsRepository implementations and the email normalization utility of the Auth-Service microservice.
+Responsibility: Verifies user creation, retrieval, updates, deletion, email normalization, duplicate email handling, transaction rollback, database integrity constraints, behavior when requested users do not exist, refresh token creation, lookup and atomic revocation, revocation of all the tokens of a user, listing by role, account revocation, purge of old revoked clinicians and runtime settings.
 Independence: Uses pytest, SQLAlchemy, and an isolated in-memory SQLite database to test repository operations without requiring an external database instance or other application services.
 """
 
@@ -15,8 +15,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from business.exceptions import DuplicateEmailError, UserNotFoundError
-from data.models import Base, RefreshToken, User, UserRole
-from data.repository import RefreshTokenRepository, UserRepository, normalise_email
+from data.models import AppSetting, Base, RefreshToken, User, UserRole
+from data.repository import RefreshTokenRepository, UserRepository,SettingsRepository, normalise_email
 
 
 #region Test Configuration
@@ -126,6 +126,20 @@ def fixture_stored_token(refresh_repository, created_user):
             expires_at=NOW + timedelta(days=7),
         )
     )
+
+
+@pytest.fixture(name="settings_repository")
+def fixture_settings_repository(session):
+    """
+        Provide a SettingsRepository instance using the test database session.
+
+        Args:
+            session: The SQLAlchemy session connected to the in-memory test database.
+
+        Returns:
+            SettingsRepository: The repository configured for the current test.
+    """
+    return SettingsRepository(session)
 
 
 #endregion
@@ -668,6 +682,318 @@ def test_revoke_unknown_hash_returns_false(refresh_repository):
             The operation returns False and raises nothing.
     """
     assert refresh_repository.revoke("b" * 64, NOW) is False
+
+
+#endregion
+
+#region User Listing Tests
+
+def test_list_by_role_returns_only_that_role_ordered_by_name(repository, make_user):
+    """
+        Verify that only users with the requested role are returned, sorted by full name.
+
+        Args:
+            repository: The repository used to list the accounts.
+            make_user: The partially configured User constructor.
+
+        Asserts:
+            The administrator is excluded and the clinicians are in alphabetical order.
+    """
+    repository.add(make_user(email="b@example.com", full_name="Bianchi"))
+    repository.add(make_user(email="a@example.com", full_name="Alberti"))
+    repository.add(make_user(email="admin@example.com", full_name="Admin", role=UserRole.ADMIN))
+
+    result = repository.list_by_role(UserRole.CLINICIAN)
+
+    assert [user.full_name for user in result] == ["Alberti", "Bianchi"]
+
+
+def test_list_by_role_returns_an_empty_list_when_none_match(repository):
+    """
+        Verify that an empty list is returned when no user has the role.
+
+        Args:
+            repository: The repository used to list the accounts.
+
+        Asserts:
+            The result is an empty list.
+    """
+    assert repository.list_by_role(UserRole.CLINICIAN) == []
+
+
+#endregion
+
+
+#region Account Revocation Tests
+
+def test_set_revoked_disables_the_account_and_stores_the_time(repository, created_user):
+    """
+        Verify that revoking an account sets both the disabled flag and the revocation time.
+
+        Args:
+            repository: The repository used to revoke the account.
+            created_user: The existing persisted user.
+
+        Asserts:
+            The account is inactive and carries the revocation time.
+    """
+    updated = repository.set_revoked(created_user.user_id, NOW)
+
+    assert updated.is_active is False
+    assert updated.revoked_at.replace(tzinfo=timezone.utc) == NOW
+
+
+def test_set_revoked_raises_for_unknown_user(repository):
+    """
+        Verify that revoking a nonexistent user raises an application error.
+
+        Args:
+            repository: The repository used to perform the revocation.
+
+        Asserts:
+            UserNotFoundError is raised.
+    """
+    with pytest.raises(UserNotFoundError):
+        repository.set_revoked(uuid.uuid4(), NOW)
+
+
+#endregion
+
+
+#region Revoked Account Purge Tests
+
+def test_purge_deletes_old_revoked_clinicians_and_their_tokens(
+    repository, refresh_repository, make_user
+):
+    """
+        Verify that a clinician revoked before the cutoff is deleted with its refresh tokens.
+
+        Args:
+            repository: The repository used to purge the accounts.
+            refresh_repository: The repository used to inspect the tokens.
+            make_user: The partially configured User constructor.
+
+        Asserts:
+            One account is deleted and neither the account nor its token remain.
+    """
+    old = repository.add(
+        make_user(email="old@example.com", is_active=False, revoked_at=NOW - timedelta(days=40))
+    )
+    refresh_repository.add(
+        RefreshToken(user_id=old.user_id, token_hash=TOKEN_HASH, expires_at=NOW + timedelta(days=7))
+    )
+
+    deleted = repository.purge_revoked_clinicians(NOW - timedelta(days=30))
+
+    assert deleted == 1
+    assert repository.get_by_email("old@example.com") is None
+    assert refresh_repository.get_by_hash(TOKEN_HASH) is None
+
+
+def test_purge_keeps_recent_active_and_admin_accounts(repository, make_user):
+    """
+        Verify that only old revoked clinicians are eligible for deletion.
+
+        Args:
+            repository: The repository used to purge the accounts.
+            make_user: The partially configured User constructor.
+
+        Asserts:
+            Nothing is deleted when the accounts are recently revoked, active,
+            or administrators, even if the administrator was revoked long ago.
+    """
+    repository.add(
+        make_user(email="recent@example.com", is_active=False, revoked_at=NOW - timedelta(days=5))
+    )
+    repository.add(make_user(email="active@example.com"))
+    repository.add(
+        make_user(
+            email="admin@example.com",
+            role=UserRole.ADMIN,
+            is_active=False,
+            revoked_at=NOW - timedelta(days=400),
+        )
+    )
+
+    deleted = repository.purge_revoked_clinicians(NOW - timedelta(days=30))
+
+    assert deleted == 0
+    for email in ("recent@example.com", "active@example.com", "admin@example.com"):
+        assert repository.get_by_email(email) is not None
+
+
+def test_purge_ignores_disabled_accounts_without_a_revocation_time(repository, make_user):
+    """
+        Verify that a disabled clinician with no revocation time is never purged.
+
+        Args:
+            repository: The repository used to purge the accounts.
+            make_user: The partially configured User constructor.
+
+        Asserts:
+            Nothing is deleted and the account is still present.
+    """
+    repository.add(make_user(email="legacy@example.com", is_active=False))
+
+    assert repository.purge_revoked_clinicians(NOW) == 0
+    assert repository.get_by_email("legacy@example.com") is not None
+
+
+def test_purge_returns_zero_when_there_is_nothing_to_delete(repository):
+    """
+        Verify that purging an empty database deletes nothing.
+
+        Args:
+            repository: The repository used to purge the accounts.
+
+        Asserts:
+            The operation returns zero.
+    """
+    assert repository.purge_revoked_clinicians(NOW) == 0
+
+
+#endregion
+
+
+#region Refresh Token Bulk Revocation Tests
+
+def test_revoke_all_for_user_revokes_only_that_users_open_tokens(
+    repository, refresh_repository, make_user, created_user
+):
+    """
+        Verify that only the unrevoked tokens of the given user are revoked.
+
+        Args:
+            repository: The repository used to create a second user.
+            refresh_repository: The repository used to revoke and inspect the tokens.
+            make_user: The partially configured User constructor.
+            created_user: The user whose tokens are revoked.
+
+        Asserts:
+            Two open tokens are revoked, the already revoked one is left untouched
+            and the token of the other user stays open.
+    """
+    other = repository.add(make_user(email="other@example.com"))
+    expires = NOW + timedelta(days=7)
+    earlier = NOW - timedelta(days=1)
+    for token_hash, owner, revoked_at in (
+        ("a" * 64, created_user, None),
+        ("b" * 64, created_user, None),
+        ("c" * 64, created_user, earlier),
+        ("d" * 64, other, None),
+    ):
+        refresh_repository.add(
+            RefreshToken(
+                user_id=owner.user_id,
+                token_hash=token_hash,
+                expires_at=expires,
+                revoked_at=revoked_at,
+            )
+        )
+
+    count = refresh_repository.revoke_all_for_user(created_user.user_id, NOW)
+
+    assert count == 2
+    assert refresh_repository.get_by_hash("a" * 64).revoked_at is not None
+    assert refresh_repository.get_by_hash("b" * 64).revoked_at is not None
+    assert refresh_repository.get_by_hash("c" * 64).revoked_at.replace(tzinfo=timezone.utc) == earlier
+    assert refresh_repository.get_by_hash("d" * 64).revoked_at is None
+
+
+def test_revoke_all_for_user_returns_zero_without_open_tokens(refresh_repository, created_user):
+    """
+        Verify that a user with no open tokens yields a count of zero.
+
+        Args:
+            refresh_repository: The repository used to revoke the tokens.
+            created_user: The existing persisted user, without tokens.
+
+        Asserts:
+            The operation returns zero.
+    """
+    assert refresh_repository.revoke_all_for_user(created_user.user_id, NOW) == 0
+
+
+#endregion
+
+
+#region Settings Repository Tests
+
+def test_setting_is_none_when_not_set(settings_repository):
+    """
+        Verify that reading an unknown setting returns None.
+
+        Args:
+            settings_repository: The repository used to read the setting.
+
+        Asserts:
+            The lookup returns None.
+    """
+    assert settings_repository.get("missing") is None
+
+
+def test_setting_can_be_created_and_read(settings_repository):
+    """
+        Verify that a new setting is stored and read back.
+
+        Args:
+            settings_repository: The repository used to store the setting.
+
+        Asserts:
+            The stored value is returned.
+    """
+    settings_repository.set("revoked_retention_days", "30")
+
+    assert settings_repository.get("revoked_retention_days") == "30"
+
+
+def test_setting_set_replaces_an_existing_value(settings_repository, session):
+    """
+        Verify that setting an existing key overwrites it without creating a duplicate.
+
+        Args:
+            settings_repository: The repository used to store the setting.
+            session: The SQLAlchemy session used to inspect database contents.
+
+        Asserts:
+            The new value is returned and only one row exists.
+    """
+    settings_repository.set("k", "1")
+
+    settings_repository.set("k", "2")
+
+    assert settings_repository.get("k") == "2"
+    assert session.scalar(select(func.count()).select_from(AppSetting)) == 1
+
+
+def test_setting_delete_removes_it(settings_repository):
+    """
+        Verify that a deleted setting is no longer returned.
+
+        Args:
+            settings_repository: The repository used to store and delete the setting.
+
+        Asserts:
+            The lookup returns None after the deletion.
+    """
+    settings_repository.set("k", "1")
+
+    settings_repository.delete("k")
+
+    assert settings_repository.get("k") is None
+
+
+def test_setting_delete_of_a_missing_key_is_not_an_error(settings_repository):
+    """
+        Verify that deleting an unknown key does nothing.
+
+        Args:
+            settings_repository: The repository used to delete the setting.
+
+        Asserts:
+            No exception is raised.
+    """
+    settings_repository.delete("missing")
 
 
 #endregion
