@@ -1,30 +1,57 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import {beforeEach, test, expect } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
+
 import AdminPage from "../../src/pages/AdminPage.jsx";
 
-import { vi } from "vitest";
-import { useAuth } from "../../src/context/AuthContext.jsx";
+vi.mock("../../src/context/AuthContext.jsx", () => ({
+  useAuth: () => ({ logout: vi.fn() }),
+}));
 
-vi.mock("../../src/context/AuthContext.jsx");
-
-beforeEach(() => {
-  useAuth.mockReturnValue({ logout: vi.fn() });
-});
-
-test("renders the administrator area and its sections", () => {
-  render(
+function renderPage(entry = "/admin") {
+  return render(
     <MemoryRouter
-      future={{
-        v7_startTransition: true,
-        v7_relativeSplatPath: true,
-      }}
+      initialEntries={[entry]}
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
       <AdminPage />
-    </MemoryRouter>
+    </MemoryRouter>,
   );
+}
 
-  expect(screen.getByText("Administrator Area")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "#overview");
-  expect(screen.getByRole("link", { name: "Clinician accounts" })).toHaveAttribute("href", "#accounts");
+afterEach(cleanup);
+
+test("shows the administrator area title", () => {
+  renderPage();
+
+  expect(screen.getByText("Administrator Area")).toBeTruthy();
+});
+
+test("offers the three administration sections", () => {
+  renderPage();
+
+  const links = screen.getAllByRole("link");
+  expect(links.map((link) => link.textContent)).toEqual([
+    "Clinician Management",
+    "Ingestion Management",
+    "Analytic Overview",
+  ]);
+});
+
+test("opens on Clinician Management with its operations", () => {
+  renderPage();
+
+  expect(screen.getByRole("heading", { level: 2, name: "Clinician Management" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Create clinician" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { level: 2, name: "Ingestion Management" })).toBeNull();
+});
+
+test.each([
+  ["#ingestion", "Ingestion Management"],
+  ["#analytics", "Analytic Overview"],
+])("the hash %s shows only that section", (hash, label) => {
+  renderPage(`/admin${hash}`);
+
+  expect(screen.getByRole("heading", { level: 2, name: label })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Create clinician" })).toBeNull();
 });

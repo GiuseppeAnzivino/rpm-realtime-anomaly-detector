@@ -93,3 +93,45 @@ test("rejects a role the app does not know", async () => {
     expect(screen.getByRole("alert")).toHaveTextContent("no access"),
   );
 });
+
+test("hides the password by default", () => {
+  renderPage();
+
+  expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
+  const toggle = screen.getByRole("button", { name: "Show password" });
+  expect(toggle).toHaveAttribute("aria-pressed", "false");
+});
+
+test("toggles the password visibility", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await user.type(screen.getByLabelText("Password"), "secret");
+
+  await user.click(screen.getByRole("button", { name: "Show password" }));
+
+  expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
+  expect(screen.getByLabelText("Password")).toHaveValue("secret");
+  expect(screen.getByRole("button", { name: "Hide password" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await user.click(screen.getByRole("button", { name: "Hide password" }));
+
+  expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
+  expect(screen.getByRole("button", { name: "Show password" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+});
+
+test("the visibility toggle does not submit the form", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await user.type(screen.getByLabelText("Email"), "a@b.c");
+  await user.type(screen.getByLabelText("Password"), "secret");
+
+  await user.click(screen.getByRole("button", { name: "Show password" }));
+
+  expect(login).not.toHaveBeenCalled();
+});

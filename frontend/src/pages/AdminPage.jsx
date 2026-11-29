@@ -1,8 +1,10 @@
 import AppLayout from "../components/AppLayout.jsx";
+import ClinicianAccounts from "../components/ClinicianAccounts.jsx";
 
 const SECTIONS = [
-  { id: "overview", label: "Overview" },
-  { id: "accounts", label: "Clinician accounts" },
+  { id: "clinicians", label: "Clinician Management", content: <ClinicianAccounts /> },
+  { id: "ingestion", label: "Ingestion Management" },
+  { id: "analytics", label: "Analytic Overview" },
 ];
 
 export default function AdminPage() {

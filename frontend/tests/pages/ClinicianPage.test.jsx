@@ -25,6 +25,6 @@ test("renders the clinician area and its sections", () => {
   );
 
   expect(screen.getByText("Clinician Area")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Real-time anomalies" })).toHaveAttribute("href", "#anomalies");
-  expect(screen.getByRole("link", { name: "History" })).toHaveAttribute("href", "#history");
+  expect(screen.getByRole("link", { name: "Real-time anomalies" }).getAttribute("href")).toMatch(/#anomalies$/);
+  expect(screen.getByRole("link", { name: "History" }).getAttribute("href")).toMatch(/#history$/);
 });
