@@ -1,7 +1,16 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { test, expect } from "vitest";
+import { beforeEach, test, expect } from "vitest";
 import ClinicianPage from "../../src/pages/ClinicianPage.jsx";
+
+import { vi } from "vitest";
+import { useAuth } from "../../src/context/AuthContext.jsx";
+
+vi.mock("../../src/context/AuthContext.jsx");
+
+beforeEach(() => {
+  useAuth.mockReturnValue({ logout: vi.fn() });
+});
 
 test("renders the clinician area and its sections", () => {
   render(
