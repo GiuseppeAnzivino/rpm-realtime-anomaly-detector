@@ -46,6 +46,8 @@ services:
       context: ./microservices/gateway-service
       dockerfile: Dockerfile
     container_name: rpm-gateway-service
+    env_file:
+      - ./microservices/auth-service/.env
     environment:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       UPSTREAM_ROUTES: ${UPSTREAM_ROUTES:-/api/auth=http://auth-service:8000}

@@ -13,7 +13,7 @@ def fixture_client_with():
     clients = []
 
     def make(handler, routes=ROUTES):
-        settings = Settings(cors_origins=["http://localhost:5173"], routes=routes)
+        settings = Settings(cors_origins=["http://localhost:5173"], routes=routes, jwt_secret="x" * 32)
         client = TestClient(create_app(settings, httpx.MockTransport(handler)))
         client.__enter__()  # starts the lifespan, which creates the httpx client
         clients.append(client)
