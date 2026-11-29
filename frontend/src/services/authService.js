@@ -35,7 +35,7 @@ async function request(method, path, { body, token } = {}) {
     throw new AuthError(detail, response.status);
   }
 
-  // logout answers 204 with no body
+  // logout and revoke answer 204 with no body
   return response.status === 204 ? null : response.json();
 }
 
@@ -62,10 +62,37 @@ export function createClinician(accessToken, { email, fullName, password }) {
   });
 }
 
+/**
+ * Update a clinician. Only the fields that are present are sent,
+ * so an omitted field is left unchanged by the backend.
+ */
 export function updateClinician(accessToken, userId, { email, fullName, password }) {
   const body = {};
   if (email !== undefined) body.email = email;
   if (fullName !== undefined) body.full_name = fullName;
   if (password !== undefined) body.password = password;
   return request("PATCH", `/clinicians/${userId}`, { token: accessToken, body });
+}
+
+/** Revoke a clinician account (idempotent, answers 204). */
+export function revokeClinician(accessToken, userId) {
+  return request("POST", `/clinicians/${userId}/revoke`, { token: accessToken });
+}
+
+/** Delete the revoked clinicians whose retention period has expired: {deleted: n}. */
+export function purgeClinicians(accessToken) {
+  return request("POST", "/clinicians/purge", { token: accessToken });
+}
+
+/** Days revoked accounts are kept: {revoked_retention_days: n | null}, null = disabled. */
+export function getRetention(accessToken) {
+  return request("GET", "/settings/retention", { token: accessToken });
+}
+
+/** Set the retention period in days, or null to disable the automatic purge. */
+export function setRetention(accessToken, days) {
+  return request("PUT", "/settings/retention", {
+    token: accessToken,
+    body: { revoked_retention_days: days },
+  });
 }

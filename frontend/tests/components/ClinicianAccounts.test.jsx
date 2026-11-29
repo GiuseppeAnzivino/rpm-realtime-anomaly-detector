@@ -1,11 +1,15 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import ClinicianAccounts from "../../src/components/ClinicianAccounts.jsx";
 import { useAuth } from "../../src/context/AuthContext.jsx";
 import {
   createClinician,
+  getRetention,
   listClinicians,
+  purgeClinicians,
+  revokeClinician,
+  setRetention,
   updateClinician,
 } from "../../src/services/authService.js";
 import { generatePassword } from "../../src/utils/password.js";
@@ -36,6 +40,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   useAuth.mockReturnValue({ accessToken: "tok" });
   generatePassword.mockReturnValue("Generated-Pass-16");
+  getRetention.mockResolvedValue({ revoked_retention_days: null });
 });
 
 function createCard() {
@@ -44,6 +49,18 @@ function createCard() {
 
 function editCard() {
   return within(screen.getByRole("region", { name: "Edit clinician" }));
+}
+
+function revokeCard() {
+  return within(screen.getByRole("region", { name: "Revoke clinician" }));
+}
+
+function retentionCard() {
+  return within(screen.getByRole("region", { name: "Retention period" }));
+}
+
+function purgeCard() {
+  return within(screen.getByRole("region", { name: "Purge now" }));
 }
 
 async function fillCreateForm(user, { generate = true } = {}) {
@@ -61,6 +78,18 @@ async function renderAndSelectAda(user) {
   render(<ClinicianAccounts />);
   await user.click(await screen.findByText("Ada Lovelace"));
   return editCard();
+}
+
+// renders the page and waits until the retention form is usable
+async function renderWithRetention(days) {
+  listClinicians.mockResolvedValue([]);
+  getRetention.mockResolvedValue({ revoked_retention_days: days });
+  render(<ClinicianAccounts />);
+  const card = retentionCard();
+  await waitFor(() =>
+    expect(card.getByLabelText("Days to keep revoked accounts")).toBeEnabled(),
+  );
+  return card;
 }
 
 test("shows a loading message and then the clinicians", async () => {
@@ -375,4 +404,333 @@ test("selecting another row replaces the edit form data", async () => {
   expect(editCard().getByLabelText("Full name")).toHaveValue("Grace Hopper");
   expect(editCard().getByLabelText("Email")).toHaveValue("grace@example.com");
   expect(editCard().getByLabelText("New password")).toHaveValue("");
+});
+
+test("revoking asks for confirmation before calling the backend", async () => {
+  const user = userEvent.setup();
+  await renderAndSelectAda(user);
+
+  await user.click(revokeCard().getByRole("button", { name: "Revoke" }));
+
+  expect(revokeCard().getByText("Revoke Ada Lovelace? This cannot be undone.")).toBeInTheDocument();
+  expect(revokeCard().getByRole("button", { name: "Confirm revoke" })).toBeEnabled();
+  expect(revokeCard().queryByRole("button", { name: "Revoke" })).not.toBeInTheDocument();
+  expect(revokeClinician).not.toHaveBeenCalled();
+});
+
+test("cancelling the confirmation does not revoke", async () => {
+  const user = userEvent.setup();
+  await renderAndSelectAda(user);
+  await user.click(revokeCard().getByRole("button", { name: "Revoke" }));
+
+  await user.click(revokeCard().getByRole("button", { name: "Cancel" }));
+
+  expect(revokeCard().getByRole("button", { name: "Revoke" })).toBeEnabled();
+  expect(revokeCard().queryByRole("button", { name: "Confirm revoke" })).not.toBeInTheDocument();
+  expect(revokeClinician).not.toHaveBeenCalled();
+});
+
+test("confirming revokes the clinician and reloads the list", async () => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValueOnce([ADA]).mockResolvedValueOnce([
+    { ...ADA, is_active: false, revoked_at: "2026-11-29T10:00:00Z" },
+  ]);
+  revokeClinician.mockResolvedValue(null);
+  render(<ClinicianAccounts />);
+  await user.click(await screen.findByText("Ada Lovelace"));
+  await user.click(revokeCard().getByRole("button", { name: "Revoke" }));
+
+  await user.click(revokeCard().getByRole("button", { name: "Confirm revoke" }));
+
+  expect(revokeClinician).toHaveBeenCalledWith("tok", ADA.user_id);
+  expect(await screen.findByText("revoked")).toBeInTheDocument();
+  expect(listClinicians).toHaveBeenCalledTimes(2);
+  expect(revokeCard().getByRole("status")).toHaveTextContent("Clinician Ada Lovelace revoked.");
+  expect(revokeCard().getByRole("button", { name: "Revoke" })).toBeDisabled();
+  expect(editCard().getByLabelText("Full name")).toBeDisabled();
+});
+
+test("a revoked clinician cannot be revoked again", async () => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValue([GRACE]);
+  render(<ClinicianAccounts />);
+
+  await user.click(await screen.findByText("Grace Hopper"));
+
+  expect(revokeCard().getByText("This account is already revoked.")).toBeInTheDocument();
+  expect(revokeCard().getByRole("button", { name: "Revoke" })).toBeDisabled();
+});
+
+test.each([
+  [401, "Your session has expired"],
+  [403, "do not have permission to revoke"],
+  [404, "Clinician not found"],
+  [0, "Unable to reach the server"],
+  [500, "Unable to revoke the clinician"],
+])("shows a revoke error for status %i", async (status, text) => {
+  const user = userEvent.setup();
+  revokeClinician.mockRejectedValue({ status });
+  await renderAndSelectAda(user);
+  await user.click(revokeCard().getByRole("button", { name: "Revoke" }));
+
+  await user.click(revokeCard().getByRole("button", { name: "Confirm revoke" }));
+
+  expect(await revokeCard().findByRole("alert")).toHaveTextContent(text);
+  expect(revokeCard().getByRole("button", { name: "Revoke" })).toBeEnabled();
+  expect(listClinicians).toHaveBeenCalledTimes(1);
+});
+
+test("disables the revoke buttons while the request is in progress", async () => {
+  const user = userEvent.setup();
+  let finish;
+  revokeClinician.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  await renderAndSelectAda(user);
+  await user.click(revokeCard().getByRole("button", { name: "Revoke" }));
+
+  await user.click(revokeCard().getByRole("button", { name: "Confirm revoke" }));
+
+  expect(revokeCard().getByRole("button", { name: "Revoking..." })).toBeDisabled();
+  expect(revokeCard().getByRole("button", { name: "Cancel" })).toBeDisabled();
+  finish(null);
+  expect(await revokeCard().findByRole("status")).toBeInTheDocument();
+});
+
+test("selecting another row closes the revoke confirmation", async () => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValue([ADA, { ...GRACE, revoked_at: null, is_active: true }]);
+  render(<ClinicianAccounts />);
+  await user.click(await screen.findByText("Ada Lovelace"));
+  await user.click(revokeCard().getByRole("button", { name: "Revoke" }));
+
+  await user.click(screen.getByText("Grace Hopper"));
+
+  expect(revokeCard().queryByRole("button", { name: "Confirm revoke" })).not.toBeInTheDocument();
+  expect(revokeCard().getByRole("button", { name: "Revoke" })).toBeEnabled();
+});
+
+test("loads the current retention period", async () => {
+  const card = await renderWithRetention(30);
+
+  expect(getRetention).toHaveBeenCalledWith("tok");
+  expect(card.getByLabelText("Days to keep revoked accounts")).toHaveValue(30);
+});
+
+test("shows an empty field when the retention period is disabled", async () => {
+  const card = await renderWithRetention(null);
+
+  expect(card.getByLabelText("Days to keep revoked accounts")).toHaveValue(null);
+});
+
+test("disables the retention form while it is loading", async () => {
+  listClinicians.mockResolvedValue([]);
+  getRetention.mockReturnValue(new Promise(() => {}));
+  render(<ClinicianAccounts />);
+
+  expect(retentionCard().getByLabelText("Days to keep revoked accounts")).toBeDisabled();
+  expect(retentionCard().getByRole("button", { name: "Save period" })).toBeDisabled();
+});
+
+test.each([
+  [401, "Your session has expired"],
+  [403, "do not have permission to view"],
+  [0, "Unable to reach the server"],
+  [500, "Unable to load the retention period"],
+])("shows a retention load error for status %i", async (status, text) => {
+  listClinicians.mockResolvedValue([]);
+  getRetention.mockRejectedValue({ status });
+  render(<ClinicianAccounts />);
+
+  expect(await retentionCard().findByRole("alert")).toHaveTextContent(text);
+  expect(retentionCard().getByLabelText("Days to keep revoked accounts")).toBeEnabled();
+});
+
+test("saves a retention period in days", async () => {
+  const user = userEvent.setup();
+  setRetention.mockResolvedValue({ revoked_retention_days: 15 });
+  const card = await renderWithRetention(null);
+
+  await user.type(card.getByLabelText("Days to keep revoked accounts"), "15");
+  await user.click(card.getByRole("button", { name: "Save period" }));
+
+  expect(setRetention).toHaveBeenCalledWith("tok", 15);
+  expect(await card.findByRole("status")).toHaveTextContent("kept for 15 days");
+  expect(card.getByLabelText("Days to keep revoked accounts")).toHaveValue(15);
+});
+
+test("uses the singular for one day", async () => {
+  const user = userEvent.setup();
+  setRetention.mockResolvedValue({ revoked_retention_days: 1 });
+  const card = await renderWithRetention(null);
+
+  await user.type(card.getByLabelText("Days to keep revoked accounts"), "1");
+  await user.click(card.getByRole("button", { name: "Save period" }));
+
+  expect(await card.findByRole("status")).toHaveTextContent("kept for 1 day.");
+});
+
+test("an empty field disables the automatic purge", async () => {
+  const user = userEvent.setup();
+  setRetention.mockResolvedValue({ revoked_retention_days: null });
+  const card = await renderWithRetention(30);
+
+  await user.clear(card.getByLabelText("Days to keep revoked accounts"));
+  await user.click(card.getByRole("button", { name: "Save period" }));
+
+  expect(setRetention).toHaveBeenCalledWith("tok", null);
+  expect(await card.findByRole("status")).toHaveTextContent("Automatic purge disabled.");
+  expect(card.getByLabelText("Days to keep revoked accounts")).toHaveValue(null);
+});
+
+test.each(["0", "3651", "-5", "1.5"])(
+  "rejects the value %s without calling the backend",
+  async (value) => {
+    const user = userEvent.setup();
+    const card = await renderWithRetention(null);
+
+    await user.type(card.getByLabelText("Days to keep revoked accounts"), value);
+    await user.click(card.getByRole("button", { name: "Save period" }));
+
+    expect(card.getByRole("alert")).toHaveTextContent("between 1 and 3650");
+    expect(setRetention).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
+  [401, "Your session has expired"],
+  [403, "do not have permission to change"],
+  [422, "between 1 and 3650"],
+  [0, "Unable to reach the server"],
+  [500, "Unable to save the retention period"],
+])("shows a retention save error for status %i", async (status, text) => {
+  const user = userEvent.setup();
+  setRetention.mockRejectedValue({ status });
+  const card = await renderWithRetention(null);
+  await user.type(card.getByLabelText("Days to keep revoked accounts"), "15");
+
+  await user.click(card.getByRole("button", { name: "Save period" }));
+
+  expect(await card.findByRole("alert")).toHaveTextContent(text);
+  expect(card.getByLabelText("Days to keep revoked accounts")).toHaveValue(15);
+  expect(card.getByRole("button", { name: "Save period" })).toBeEnabled();
+});
+
+test("disables the retention form while saving", async () => {
+  const user = userEvent.setup();
+  let finish;
+  setRetention.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  const card = await renderWithRetention(null);
+  await user.type(card.getByLabelText("Days to keep revoked accounts"), "15");
+
+  await user.click(card.getByRole("button", { name: "Save period" }));
+
+  expect(card.getByRole("button", { name: "Saving..." })).toBeDisabled();
+  expect(card.getByLabelText("Days to keep revoked accounts")).toBeDisabled();
+  finish({ revoked_retention_days: 15 });
+  expect(await card.findByRole("status")).toBeInTheDocument();
+});
+
+test("purging asks for confirmation before calling the backend", async () => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValue([]);
+  render(<ClinicianAccounts />);
+  await screen.findByText("No clinicians yet.");
+
+  await user.click(purgeCard().getByRole("button", { name: "Purge now" }));
+
+  expect(purgeCard().getByRole("button", { name: "Confirm purge" })).toBeEnabled();
+  expect(purgeClinicians).not.toHaveBeenCalled();
+});
+
+test("cancelling the confirmation does not purge", async () => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValue([]);
+  render(<ClinicianAccounts />);
+  await screen.findByText("No clinicians yet.");
+  await user.click(purgeCard().getByRole("button", { name: "Purge now" }));
+
+  await user.click(purgeCard().getByRole("button", { name: "Cancel" }));
+
+  expect(purgeCard().getByRole("button", { name: "Purge now" })).toBeEnabled();
+  expect(purgeClinicians).not.toHaveBeenCalled();
+});
+
+test("confirming purges, reports the count and reloads the list", async () => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValueOnce([ADA, GRACE]).mockResolvedValueOnce([ADA]);
+  purgeClinicians.mockResolvedValue({ deleted: 1 });
+  render(<ClinicianAccounts />);
+  await user.click(await screen.findByText("Grace Hopper"));
+  await user.click(purgeCard().getByRole("button", { name: "Purge now" }));
+
+  await user.click(purgeCard().getByRole("button", { name: "Confirm purge" }));
+
+  expect(purgeClinicians).toHaveBeenCalledWith("tok");
+  expect(await purgeCard().findByRole("status")).toHaveTextContent("1 account deleted.");
+  expect(listClinicians).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText("Grace Hopper")).not.toBeInTheDocument();
+  expect(editCard().getByLabelText("Full name")).toHaveValue("");
+  expect(editCard().getByLabelText("Full name")).toBeDisabled();
+});
+
+test("reports several deleted accounts in the plural", async () => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValue([]);
+  purgeClinicians.mockResolvedValue({ deleted: 3 });
+  render(<ClinicianAccounts />);
+  await screen.findByText("No clinicians yet.");
+  await user.click(purgeCard().getByRole("button", { name: "Purge now" }));
+
+  await user.click(purgeCard().getByRole("button", { name: "Confirm purge" }));
+
+  expect(await purgeCard().findByRole("status")).toHaveTextContent("3 accounts deleted.");
+});
+
+test("explains when the purge deleted nothing", async () => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValue([]);
+  purgeClinicians.mockResolvedValue({ deleted: 0 });
+  render(<ClinicianAccounts />);
+  await screen.findByText("No clinicians yet.");
+  await user.click(purgeCard().getByRole("button", { name: "Purge now" }));
+
+  await user.click(purgeCard().getByRole("button", { name: "Confirm purge" }));
+
+  expect(await purgeCard().findByRole("status")).toHaveTextContent("No accounts were deleted");
+});
+
+test.each([
+  [401, "Your session has expired"],
+  [403, "do not have permission to purge"],
+  [0, "Unable to reach the server"],
+  [500, "Unable to purge the clinicians"],
+])("shows a purge error for status %i", async (status, text) => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValue([]);
+  purgeClinicians.mockRejectedValue({ status });
+  render(<ClinicianAccounts />);
+  await screen.findByText("No clinicians yet.");
+  await user.click(purgeCard().getByRole("button", { name: "Purge now" }));
+
+  await user.click(purgeCard().getByRole("button", { name: "Confirm purge" }));
+
+  expect(await purgeCard().findByRole("alert")).toHaveTextContent(text);
+  expect(purgeCard().getByRole("button", { name: "Purge now" })).toBeEnabled();
+  expect(listClinicians).toHaveBeenCalledTimes(1);
+});
+
+test("disables the purge buttons while the request is in progress", async () => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValue([]);
+  let finish;
+  purgeClinicians.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  render(<ClinicianAccounts />);
+  await screen.findByText("No clinicians yet.");
+  await user.click(purgeCard().getByRole("button", { name: "Purge now" }));
+
+  await user.click(purgeCard().getByRole("button", { name: "Confirm purge" }));
+
+  expect(purgeCard().getByRole("button", { name: "Purging..." })).toBeDisabled();
+  expect(purgeCard().getByRole("button", { name: "Cancel" })).toBeDisabled();
+  finish({ deleted: 0 });
+  expect(await purgeCard().findByRole("status")).toBeInTheDocument();
 });
