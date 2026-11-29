@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   AuthError,
+  createClinician,
   listClinicians,
   login,
   logout,
@@ -154,5 +155,50 @@ describe("listClinicians", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("failed")));
 
     await expect(listClinicians("tok")).rejects.toMatchObject({ status: 0 });
+  });
+});
+
+describe("createClinician", () => {
+  const NEW_CLINICIAN = {
+    email: "alan@example.com",
+    fullName: "Alan Turing",
+    password: "Generated-Pass-16",
+  };
+
+  it("posts the data with the bearer token and returns the new clinician", async () => {
+    const fetchMock = mockFetch(jsonResponse(201, CLINICIANS[0]));
+
+    const result = await createClinician("tok", NEW_CLINICIAN);
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url.endsWith("/api/auth/clinicians")).toBe(true);
+    expect(options.method).toBe("POST");
+    expect(options.headers.Authorization).toBe("Bearer tok");
+    expect(options.headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(options.body)).toEqual({
+      email: "alan@example.com",
+      full_name: "Alan Turing",
+      password: "Generated-Pass-16",
+    });
+    expect(result).toEqual(CLINICIANS[0]);
+  });
+
+  it("throws an AuthError with the status on a duplicate email", async () => {
+    mockFetch(jsonResponse(409, { detail: "A user with this email already exists" }));
+
+    const error = await createClinician("tok", NEW_CLINICIAN).catch((e) => e);
+
+    expect(error).toBeInstanceOf(AuthError);
+    expect(error.status).toBe(409);
+    expect(error.message).toBe("A user with this email already exists");
+  });
+
+  it("keeps a generic message on a validation error", async () => {
+    mockFetch(jsonResponse(422, { detail: [{ msg: "field required" }] }));
+
+    const error = await createClinician("tok", NEW_CLINICIAN).catch((e) => e);
+
+    expect(error.status).toBe(422);
+    expect(error.message).toBe("Request failed");
   });
 });

@@ -54,3 +54,10 @@ export function logout(refreshToken) {
 export function listClinicians(accessToken) {
   return request("GET", "/clinicians", { token: accessToken });
 }
+
+export function createClinician(accessToken, { email, fullName, password }) {
+  return request("POST", "/clinicians", {
+    token: accessToken,
+    body: { email, full_name: fullName, password },
+  });
+}

@@ -1,12 +1,14 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import ClinicianAccounts from "../../src/components/ClinicianAccounts.jsx";
 import { useAuth } from "../../src/context/AuthContext.jsx";
-import { listClinicians } from "../../src/services/authService.js";
+import { createClinician, listClinicians } from "../../src/services/authService.js";
+import { generatePassword } from "../../src/utils/password.js";
 
 vi.mock("../../src/context/AuthContext.jsx");
 vi.mock("../../src/services/authService.js");
+vi.mock("../../src/utils/password.js");
 
 const ADA = {
   user_id: "11111111-aaaa-bbbb-cccc-000000000001",
@@ -29,7 +31,22 @@ const GRACE = {
 beforeEach(() => {
   vi.resetAllMocks();
   useAuth.mockReturnValue({ accessToken: "tok" });
+  generatePassword.mockReturnValue("Generated-Pass-16");
 });
+
+function createCard() {
+  return within(screen.getByRole("region", { name: "Create clinician" }));
+}
+
+async function fillCreateForm(user, { generate = true } = {}) {
+  const card = createCard();
+  await user.type(card.getByLabelText("Full name"), "Alan Turing");
+  await user.type(card.getByLabelText("Email"), "alan@example.com");
+  if (generate) {
+    await user.click(card.getByRole("button", { name: "Generate password" }));
+  }
+  return card;
+}
 
 test("shows a loading message and then the clinicians", async () => {
   listClinicians.mockResolvedValue([ADA, GRACE]);
@@ -108,4 +125,102 @@ test("selecting a row enables edit and revoke", async () => {
   expect(screen.getAllByText("Selected: Ada Lovelace")).toHaveLength(2);
   expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
   expect(screen.getByRole("button", { name: "Revoke" })).toBeEnabled();
+});
+
+test("generates a password for the create form", async () => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValue([]);
+  render(<ClinicianAccounts />);
+  await screen.findByText("No clinicians yet.");
+
+  await user.click(createCard().getByRole("button", { name: "Generate password" }));
+
+  expect(createCard().getByLabelText("Password")).toHaveValue("Generated-Pass-16");
+});
+
+test("the edit form cannot generate a password yet", async () => {
+  listClinicians.mockResolvedValue([]);
+  render(<ClinicianAccounts />);
+  await screen.findByText("No clinicians yet.");
+
+  const editCard = within(screen.getByRole("region", { name: "Edit clinician" }));
+
+  expect(editCard.getByRole("button", { name: "Generate password" })).toBeDisabled();
+});
+
+test("creates a clinician, reloads the list and shows the password once", async () => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValueOnce([]).mockResolvedValueOnce([ADA]);
+  createClinician.mockResolvedValue(ADA);
+  render(<ClinicianAccounts />);
+  await screen.findByText("No clinicians yet.");
+  const card = await fillCreateForm(user);
+
+  await user.click(card.getByRole("button", { name: "Create" }));
+
+  expect(createClinician).toHaveBeenCalledWith("tok", {
+    email: "alan@example.com",
+    fullName: "Alan Turing",
+    password: "Generated-Pass-16",
+  });
+  expect(await screen.findByText("Ada Lovelace")).toBeInTheDocument();
+  expect(listClinicians).toHaveBeenCalledTimes(2);
+  expect(card.getByRole("status")).toHaveTextContent("alan@example.com created");
+  expect(card.getByRole("status")).toHaveTextContent("Generated-Pass-16");
+  expect(card.getByLabelText("Full name")).toHaveValue("");
+  expect(card.getByLabelText("Email")).toHaveValue("");
+  expect(card.getByLabelText("Password")).toHaveValue("");
+});
+
+test("asks for a generated password before creating", async () => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValue([]);
+  render(<ClinicianAccounts />);
+  await screen.findByText("No clinicians yet.");
+  const card = await fillCreateForm(user, { generate: false });
+
+  await user.click(card.getByRole("button", { name: "Create" }));
+
+  expect(card.getByRole("alert")).toHaveTextContent("Generate a password first");
+  expect(createClinician).not.toHaveBeenCalled();
+});
+
+test.each([
+  [409, "already exists"],
+  [401, "Your session has expired"],
+  [403, "do not have permission to create"],
+  [422, "Check the name and the email"],
+  [0, "Unable to reach the server"],
+  [500, "Unable to create the clinician"],
+])("shows a create error for status %i and keeps the form", async (status, text) => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValue([]);
+  createClinician.mockRejectedValue({ status });
+  render(<ClinicianAccounts />);
+  await screen.findByText("No clinicians yet.");
+  const card = await fillCreateForm(user);
+
+  await user.click(card.getByRole("button", { name: "Create" }));
+
+  expect(await card.findByRole("alert")).toHaveTextContent(text);
+  expect(card.getByLabelText("Email")).toHaveValue("alan@example.com");
+  expect(card.getByLabelText("Password")).toHaveValue("Generated-Pass-16");
+  expect(card.getByRole("button", { name: "Create" })).toBeEnabled();
+  expect(listClinicians).toHaveBeenCalledTimes(1);
+});
+
+test("disables the create button while the request is in progress", async () => {
+  const user = userEvent.setup();
+  listClinicians.mockResolvedValue([]);
+  let finish;
+  createClinician.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  render(<ClinicianAccounts />);
+  await screen.findByText("No clinicians yet.");
+  const card = await fillCreateForm(user);
+
+  await user.click(card.getByRole("button", { name: "Create" }));
+
+  expect(card.getByRole("button", { name: "Creating..." })).toBeDisabled();
+  finish(ADA);
+  expect(await card.findByRole("button", { name: "Create" })).toBeEnabled();
 });

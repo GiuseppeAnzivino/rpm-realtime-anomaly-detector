@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 
 import { useAuth } from "../context/AuthContext.jsx";
-import { listClinicians } from "../services/authService.js";
+import { createClinician, listClinicians } from "../services/authService.js";
+import { generatePassword } from "../utils/password.js";
 
 /**
  * Contenuto della sezione "Clinician Management": a sinistra la tabella dei clinician
  * (scorrevole in verticale), a destra una scheda con il form di ogni operazione.
- * La tabella è collegata al backend; i form non lo sono ancora.
+ * Collegati al backend: lista e creazione. Gli altri form non lo sono ancora.
  */
 
 function statusOf(clinician) {
@@ -23,6 +24,15 @@ function listErrorMessage(error) {
   if (error.status === 403) return "You do not have permission to view clinicians.";
   if (error.status === 0) return "Unable to reach the server.";
   return "Unable to load clinicians.";
+}
+
+function createErrorMessage(error) {
+  if (error.status === 401) return "Your session has expired. Sign in again.";
+  if (error.status === 403) return "You do not have permission to create clinicians.";
+  if (error.status === 409) return "A user with this email already exists.";
+  if (error.status === 422) return "Check the name and the email, then try again.";
+  if (error.status === 0) return "Unable to reach the server.";
+  return "Unable to create the clinician.";
 }
 
 function ignoreSubmit(event) {
@@ -51,9 +61,9 @@ function GenerateIcon() {
 
 /**
  * Campo password di sola lettura con pulsante a icona per generarla.
- * Il pulsante è disabilitato finché la generazione non è implementata.
+ * Senza `onGenerate` il pulsante è disabilitato (generazione non ancora collegata).
  */
-function PasswordField({ id, label }) {
+function PasswordField({ id, label, value = "", onGenerate }) {
   return (
     <div className="password-field">
       <label htmlFor={id}>{label}</label>
@@ -65,11 +75,13 @@ function PasswordField({ id, label }) {
           readOnly
           autoComplete="off"
           placeholder="Generate a password"
+          value={value}
         />
         <button
           type="button"
           className="btn btn-neutral btn-icon"
-          disabled
+          disabled={!onGenerate}
+          onClick={onGenerate}
           aria-label="Generate password"
           title="Generate password"
         >
@@ -88,6 +100,13 @@ export default function ClinicianAccounts() {
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
   const selected = clinicians.find((clinician) => clinician.user_id === selectedId);
+
+  const [createName, setCreateName] = useState("");
+  const [createEmail, setCreateEmail] = useState("");
+  const [createPassword, setCreatePassword] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const [created, setCreated] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +130,34 @@ export default function ClinicianAccounts() {
     setLoading(true);
     setLoadError("");
     setReloadKey((key) => key + 1);
+  }
+
+  async function handleCreate(event) {
+    event.preventDefault();
+    setCreateError("");
+    setCreated(null);
+    if (!createPassword) {
+      setCreateError("Generate a password first.");
+      return;
+    }
+    setCreating(true);
+    try {
+      await createClinician(accessToken, {
+        email: createEmail,
+        fullName: createName,
+        password: createPassword,
+      });
+      // keep the password on screen: it cannot be read again later
+      setCreated({ email: createEmail, password: createPassword });
+      setCreateName("");
+      setCreateEmail("");
+      setCreatePassword("");
+      reload();
+    } catch (error) {
+      setCreateError(createErrorMessage(error));
+    } finally {
+      setCreating(false);
+    }
   }
 
   let tableBody;
@@ -180,11 +227,45 @@ export default function ClinicianAccounts() {
       <div className="ops-grid">
         <section className="card op-card" aria-labelledby="op-create-title">
           <h3 id="op-create-title">Create clinician</h3>
-          <form className="op-form" onSubmit={ignoreSubmit}>
-            <label>Full name<input name="full_name" type="text" autoComplete="off" /></label>
-            <label>Email<input name="email" type="email" autoComplete="off" /></label>
-            <PasswordField id="create-password" label="Password" />
-            <button type="submit" className="btn btn-create">Create</button>
+          <form className="op-form" onSubmit={handleCreate}>
+            <label>
+              Full name
+              <input
+                name="full_name"
+                type="text"
+                autoComplete="off"
+                value={createName}
+                onChange={(event) => setCreateName(event.target.value)}
+                required
+              />
+            </label>
+            <label>
+              Email
+              <input
+                name="email"
+                type="email"
+                autoComplete="off"
+                value={createEmail}
+                onChange={(event) => setCreateEmail(event.target.value)}
+                required
+              />
+            </label>
+            <PasswordField
+              id="create-password"
+              label="Password"
+              value={createPassword}
+              onGenerate={() => setCreatePassword(generatePassword())}
+            />
+            {createError && <p role="alert" className="error">{createError}</p>}
+            {created && (
+              <p role="status" className="hint">
+                Clinician {created.email} created. Password, shown only now:{" "}
+                <code>{created.password}</code>
+              </p>
+            )}
+            <button type="submit" className="btn btn-create" disabled={creating}>
+              {creating ? "Creating..." : "Create"}
+            </button>
           </form>
         </section>
 
