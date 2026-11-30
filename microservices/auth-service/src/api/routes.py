@@ -130,6 +130,7 @@ def _to_response(user: User) -> ClinicianResponse:
         role=user.role.value,
         is_active=user.is_active,
         revoked_at=user.revoked_at,
+        created_at=user.created_at,
     )
 
 #endregion
