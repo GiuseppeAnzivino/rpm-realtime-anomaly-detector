@@ -489,6 +489,7 @@ def test_create_clinician_returns_201_without_password_data(client, admin_header
     assert body["role"] == "clinician"
     assert body["is_active"] is True
     assert body["revoked_at"] is None
+    assert body["created_at"] is not None
     assert "password" not in response.text
 
 
@@ -555,6 +556,13 @@ def test_list_returns_only_clinicians_ordered_by_name_without_password_data(
     assert [item["full_name"] for item in response.json()] == ["Alberti", "Disabled", "Mario"]
     assert all(item["role"] == "clinician" for item in response.json())
     assert "password" not in response.text
+
+def test_list_includes_the_creation_time(client, admin_headers):
+    """Verify that every listed clinician carries its creation time."""
+    response = client.get(CLINICIANS_URL, headers=admin_headers)
+
+    assert response.status_code == 200
+    assert all(item["created_at"] for item in response.json())
 
 #endregion
 

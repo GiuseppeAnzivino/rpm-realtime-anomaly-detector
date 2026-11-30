@@ -103,6 +103,7 @@ class ClinicianResponse(BaseModel):
     role: str
     is_active: bool
     revoked_at: datetime | None = None
+    created_at: datetime
 
 #endregion
 
