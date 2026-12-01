@@ -1,7 +1,7 @@
 import pytest
 
 from business.auth import ROLE_ADMIN, ROLE_CLINICIAN
-from business.policy import ROLE_RULES, is_allowed, is_public
+from business.policy import ROLE_RULES, PUBLIC_ROUTES, is_allowed, is_public
 
 RULES = {
     "/api/auth": frozenset({ROLE_ADMIN, ROLE_CLINICIAN}),
@@ -69,3 +69,24 @@ def test_similar_paths_do_not_inherit_the_admin_only_rule():
 def test_provisioning_routes_are_not_public(path):
     assert not is_public("GET", path)
     assert not is_public("POST", path)
+
+
+def test_internal_revocations_is_exempt_from_jwt_only_for_post():
+    assert is_public("POST", "/internal/revocations")
+    assert is_public("post", "/internal/revocations")
+    assert not is_public("GET", "/internal/revocations")
+
+
+def test_internal_path_is_not_covered_by_any_role_rule():
+    # public only skips the JWT check: no role gets a rule on this path
+    assert not is_allowed(ROLE_ADMIN, "/internal/revocations")
+    assert not is_allowed(ROLE_CLINICIAN, "/internal/revocations")
+
+
+def test_only_the_expected_routes_are_public():
+    assert PUBLIC_ROUTES == {
+        ("POST", "/api/auth/login"),
+        ("POST", "/api/auth/refresh"),
+        ("POST", "/api/auth/logout"),
+        ("POST", "/internal/revocations"),
+    }

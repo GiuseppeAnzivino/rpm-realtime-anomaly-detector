@@ -15,6 +15,9 @@ class Settings:
     routes: dict[str, str] = field(default_factory=dict)
     timeout: float = 10.0
     jwt_algorithm: str = JWT_ALGORITHM
+    # Shared with the auth-service: authenticates the internal revocation endpoint.
+    # Empty means the endpoint rejects every request.
+    internal_api_key: str = ""
 
 
 def parse_routes(raw: str) -> dict[str, str]:
@@ -52,4 +55,5 @@ def load_settings(env=None) -> Settings:
         jwt_secret=secret,
         routes=parse_routes(env.get("UPSTREAM_ROUTES", "")),
         timeout=float(env.get("UPSTREAM_TIMEOUT", "10")),
+        internal_api_key=env.get("INTERNAL_API_KEY", ""),
     )

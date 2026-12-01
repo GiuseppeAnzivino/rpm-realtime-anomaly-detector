@@ -6,6 +6,7 @@ PUBLIC_ROUTES = {
     ("POST", "/api/auth/login"),
     ("POST", "/api/auth/refresh"),
     ("POST", "/api/auth/logout"),
+    ("POST", "/internal/revocations"),
 }
 
 # Path prefix -> roles allowed. A path with no matching prefix is denied to everyone.
