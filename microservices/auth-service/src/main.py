@@ -18,6 +18,11 @@ from business.tokens import get_token_settings
 from data.init_db import get_database_url, init_db
 from data.repository import UserRepository
 
+import logging
+import os
+
+from api.gateway_notifier import GatewayNotifier
+
 
 #region Application Lifecycle
 
@@ -44,6 +49,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             repository = UserRepository(session)
             bootstrap_admin(repository)
         app.state.token_settings = token_settings
+        gateway_url = os.environ.get("GATEWAY_URL", "")
+        internal_key = os.environ.get("INTERNAL_API_KEY", "")
+        if gateway_url and internal_key:
+            app.state.gateway_notifier = GatewayNotifier(gateway_url, internal_key)
+        else:
+            logging.getLogger(__name__).warning(
+                "GATEWAY_URL or INTERNAL_API_KEY not set: "
+                "revocations will not be sent to the gateway"
+            )
         app.state.engine = engine
         app.state.session_factory = sessionmaker(bind=engine, expire_on_commit=False)
         yield

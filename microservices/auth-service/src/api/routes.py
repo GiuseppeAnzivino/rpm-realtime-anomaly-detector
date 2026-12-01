@@ -70,16 +70,21 @@ def get_auth_service(
     )
 
 
-def get_clinician_service(session: Session = Depends(get_session)) -> ClinicianService:
+def get_clinician_service(
+    request: Request, session: Session = Depends(get_session)
+) -> ClinicianService:
     """
         Build the clinician account service for the current request.
+
+        The gateway notifier is optional: without it a revocation is not announced.
     """
+    notifier = getattr(request.app.state, "gateway_notifier", None)
     return ClinicianService(
         UserRepository(session),
         RefreshTokenRepository(session),
         SettingsRepository(session),
+        on_revoked=notifier.notify_revoked if notifier else None,
     )
-
 
 def require_admin(
     request: Request,
