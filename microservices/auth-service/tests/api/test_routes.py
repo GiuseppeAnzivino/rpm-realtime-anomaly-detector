@@ -7,6 +7,7 @@ TEST SUITE (AUTHENTICATION API INTEGRATION TESTS)
 
 import uuid
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import jwt
 import pytest
@@ -489,6 +490,7 @@ def test_create_clinician_returns_201_without_password_data(client, admin_header
     assert body["role"] == "clinician"
     assert body["is_active"] is True
     assert body["revoked_at"] is None
+    assert body["created_at"] is not None
     assert "password" not in response.text
 
 
@@ -555,6 +557,13 @@ def test_list_returns_only_clinicians_ordered_by_name_without_password_data(
     assert [item["full_name"] for item in response.json()] == ["Alberti", "Disabled", "Mario"]
     assert all(item["role"] == "clinician" for item in response.json())
     assert "password" not in response.text
+
+def test_list_includes_the_creation_time(client, admin_headers):
+    """Verify that every listed clinician carries its creation time."""
+    response = client.get(CLINICIANS_URL, headers=admin_headers)
+
+    assert response.status_code == 200
+    assert all(item["created_at"] for item in response.json())
 
 #endregion
 
@@ -748,6 +757,29 @@ def test_revoke_an_administrator_returns_404(client, admin_headers, admin_id):
     response = client.post(f"{CLINICIANS_URL}/{admin_id}/revoke", headers=admin_headers)
 
     assert response.status_code == 404
+
+def test_revoke_notifies_the_gateway_only_the_first_time(
+    client, admin_headers, created_clinician
+):
+    """Verify that the route announces the revocation once, even if repeated."""
+    calls = []
+    client.app.state.gateway_notifier = SimpleNamespace(notify_revoked=calls.append)
+    url = f"{CLINICIANS_URL}/{created_clinician['user_id']}/revoke"
+
+    client.post(url, headers=admin_headers)
+    client.post(url, headers=admin_headers)
+
+    assert calls == [uuid.UUID(created_clinician["user_id"])]
+
+
+def test_revoke_of_an_unknown_clinician_does_not_notify(client, admin_headers):
+    """Verify that nothing is announced when the account does not exist."""
+    calls = []
+    client.app.state.gateway_notifier = SimpleNamespace(notify_revoked=calls.append)
+
+    client.post(f"{CLINICIANS_URL}/{uuid.uuid4()}/revoke", headers=admin_headers)
+
+    assert calls == []
 
 #endregion
 

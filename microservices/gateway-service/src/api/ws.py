@@ -14,18 +14,39 @@ AUTH_TIMEOUT = 5.0
 
 
 class ConnectionManager:
-    def __init__(self):
-        self.active: set[WebSocket] = set()
+    """Tracks the authenticated connections of each user."""
 
-    def connect(self, websocket: WebSocket):
-        self.active.add(websocket)
+    def __init__(self):
+        self._by_user: dict[str, set[WebSocket]] = {}
+        self._owner: dict[WebSocket, str] = {}
+
+    def connect(self, user_id: str, websocket: WebSocket):
+        self._by_user.setdefault(user_id, set()).add(websocket)
+        self._owner[websocket] = user_id
 
     def disconnect(self, websocket: WebSocket):
-        self.active.discard(websocket)
+        user_id = self._owner.pop(websocket, None)
+        if user_id is None:
+            return  # never authenticated
+        sockets = self._by_user.get(user_id)
+        if sockets is not None:
+            sockets.discard(websocket)
+            if not sockets:
+                del self._by_user[user_id]
+
+    async def close_user(self, user_id: str, code: int = POLICY_VIOLATION) -> int:
+        """Close every connection of a user and return how many were closed."""
+        sockets = list(self._by_user.get(user_id, ()))
+        for websocket in sockets:
+            try:
+                await websocket.close(code=code)
+            except RuntimeError:
+                pass  # already closing
+        return len(sockets)
 
     @property
     def count(self) -> int:
-        return len(self.active)
+        return len(self._owner)
 
 
 async def _authenticate(websocket: WebSocket):
@@ -48,7 +69,7 @@ async def websocket_endpoint(websocket: WebSocket):
         if caller is None:
             await websocket.close(code=POLICY_VIOLATION)
             return
-        manager.connect(websocket)
+        manager.connect(caller.user_id, websocket)
         await websocket.send_text("authenticated")
         while True:
             message = await websocket.receive_text()

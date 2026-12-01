@@ -248,6 +248,7 @@ class ClinicianService:
         refresh_tokens: RefreshTokenRepository,
         settings: SettingsRepository,
         clock: Callable[[], datetime] = _utc_now,
+        on_revoked: Callable[[uuid.UUID], None] | None = None,
     ) -> None:
         """
             Initialize the service.
@@ -257,11 +258,13 @@ class ClinicianService:
                 refresh_tokens: The repository used to revoke refresh tokens.
                 settings: The repository holding the retention period.
                 clock: A function returning the current UTC time.
+                on_revoked: Called with the user id after an account is revoked; None to disable
         """
         self._users = users
         self._refresh_tokens = refresh_tokens
         self._settings = settings
         self._clock = clock
+        self._on_revoked = on_revoked
 
     #region Account Use Cases
 
@@ -363,6 +366,8 @@ class ClinicianService:
         now = self._clock()
         self._users.set_revoked(user.user_id, now)
         self._refresh_tokens.revoke_all_for_user(user.user_id, now)
+        if self._on_revoked is not None:
+            self._on_revoked(user.user_id)
 
     #endregion
 

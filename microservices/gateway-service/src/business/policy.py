@@ -6,11 +6,14 @@ PUBLIC_ROUTES = {
     ("POST", "/api/auth/login"),
     ("POST", "/api/auth/refresh"),
     ("POST", "/api/auth/logout"),
+    ("POST", "/internal/revocations"),
 }
 
 # Path prefix -> roles allowed. A path with no matching prefix is denied to everyone.
 ROLE_RULES: dict[str, frozenset[str]] = {
     "/api/auth": frozenset({ROLE_ADMIN, ROLE_CLINICIAN}),
+    "/api/auth/clinicians": frozenset({ROLE_ADMIN}),
+    "/api/auth/settings": frozenset({ROLE_ADMIN}),
 }
 
 

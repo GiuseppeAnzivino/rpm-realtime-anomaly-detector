@@ -7,6 +7,7 @@ TEST SUITE (SCHEMA VALIDATION TESTS)
 
 import pytest
 from pydantic import ValidationError
+from datetime import datetime, timezone
 
 from api.schemas import (
     MIN_PASSWORD_LENGTH,
@@ -203,7 +204,6 @@ def test_clinician_response_has_no_password_field():
     assert "password" not in ClinicianResponse.model_fields
     assert "password_hash" not in ClinicianResponse.model_fields
 
-
 def test_clinician_response_revoked_at_defaults_to_none():
     """Verify that an active account has no revocation time."""
     response = ClinicianResponse(
@@ -212,8 +212,21 @@ def test_clinician_response_revoked_at_defaults_to_none():
         full_name="Dr Who",
         role="clinician",
         is_active=True,
+        created_at=datetime(2026, 11, 1, tzinfo=timezone.utc),
     )
     assert response.revoked_at is None
+
+
+def test_clinician_response_requires_created_at():
+    """Verify that the creation time is mandatory, so the response can never omit it."""
+    with pytest.raises(ValidationError):
+        ClinicianResponse(
+            user_id="6f0c1c52-9a5b-4a52-8d0e-3f6c6d3b1a11",
+            email="doc@example.com",
+            full_name="Dr Who",
+            role="clinician",
+            is_active=True,
+        )
 #endregion
 
 

@@ -4,7 +4,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api import proxy, ws
+from api import proxy, ws, internal
 from config import Settings, load_settings
 
 
@@ -34,6 +34,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     async def health():
         return {"status": "ok"}
 
+    app.include_router(internal.router)
     app.include_router(proxy.router)
     app.include_router(ws.router)
     return app

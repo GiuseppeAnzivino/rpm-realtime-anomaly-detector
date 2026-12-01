@@ -5,6 +5,7 @@ import jwt
 import pytest
 
 os.environ.setdefault("JWT_SECRET", "x" * 32)
+os.environ.setdefault("INTERNAL_API_KEY", "k" * 32)
 
 
 @pytest.fixture(name="auth_header")

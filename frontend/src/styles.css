@@ -245,7 +245,10 @@ a { color: var(--signal-dark); }
 .data-table tbody tr.selected { background: rgb(14 124 107 / .12); }
 .data-table .empty { text-align: center; color: var(--muted); cursor: default; padding: 2rem; }
 
-.badge { padding: .1rem .5rem; border-radius: 999px; font-size: .75rem; font-weight: 500; }
+.badge {
+  padding: .1rem .5rem; border-radius: 999px; font-size: .7rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .04em;
+}
 .badge-active { background: rgb(14 124 107 / .15); color: var(--signal-dark); }
 .badge-revoked { background: rgb(180 64 12 / .15); color: var(--alert); }
 .badge-disabled { background: var(--paper); color: var(--muted); }
@@ -261,6 +264,10 @@ a { color: var(--signal-dark); }
 .op-form input:focus { outline: none; border-color: var(--signal); box-shadow: 0 0 0 3px rgb(14 124 107 / .18); }
 .op-form .btn { justify-self: start; margin-top: .25rem; }
 .hint { margin: 0; font-size: .8125rem; color: var(--muted); }
+
+.confirm-row { display: flex; gap: .5rem; flex-wrap: wrap; }
+.op-form .confirm-row .btn { margin-top: .25rem; }
+
 /* campo password con pulsante a icona */
 .password-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
 .password-row input { min-width: 0; width: 100%; }

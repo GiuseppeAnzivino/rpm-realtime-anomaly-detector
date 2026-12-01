@@ -50,6 +50,7 @@ def test_load_settings_defaults():
         jwt_secret=SECRET,
         routes={},
         timeout=10.0,
+        internal_api_key="",
     )
     assert settings.jwt_algorithm == "HS256"
 
@@ -75,3 +76,13 @@ def test_load_settings_requires_jwt_secret():
 def test_load_settings_rejects_short_jwt_secret():
     with pytest.raises(RuntimeError, match="at least 32"):
         load_settings({"JWT_SECRET": "short"})
+
+
+def test_load_settings_reads_the_internal_api_key():
+    settings = load_settings({"JWT_SECRET": SECRET, "INTERNAL_API_KEY": "k" * 64})
+
+    assert settings.internal_api_key == "k" * 64
+
+
+def test_internal_api_key_is_empty_when_not_set():
+    assert load_settings({"JWT_SECRET": SECRET}).internal_api_key == ""

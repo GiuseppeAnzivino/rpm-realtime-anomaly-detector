@@ -157,6 +157,36 @@ def fixture_clinician(clinician_service):
     """
     return clinician_service.create("rossi@example.com", "Mario Rossi", PASSWORD)
 
+@pytest.fixture(name="on_revoked")
+def fixture_on_revoked():
+    """Provide a mock callback that records the revocation notices.
+
+        It stands in for the notifier that announces a revocation to the gateway.
+    """
+    return Mock()
+
+
+@pytest.fixture(name="notifying_service")
+def fixture_notifying_service(
+    repository, refresh_repository, settings_repository, clock, on_revoked
+):
+    """Provide a clinician account service that announces every revocation.
+
+        Args:
+            repository: User repository used by the clinician service.
+            refresh_repository: Refresh token repository used by the clinician service.
+            settings_repository: Settings repository used by the clinician service.
+            clock: Controllable clock injected into the service.
+            on_revoked: Callback receiving the identifier of each revoked user.
+    """
+    return ClinicianService(
+        repository,
+        refresh_repository,
+        settings_repository,
+        clock=clock,
+        on_revoked=on_revoked,
+    )
+
 
 @pytest.fixture(name="admin")
 def fixture_admin(repository):
@@ -624,6 +654,51 @@ def test_revoked_clinician_can_no_longer_login_or_refresh(
         service.login("rossi@example.com", PASSWORD)
     with pytest.raises(InvalidTokenError):
         service.refresh(session_tokens.refresh_token)
+
+def test_revoke_notifies_once_with_the_user_id(notifying_service, on_revoked, clinician):
+    """Verify that the callback receives the identifier of the revoked clinician."""
+    notifying_service.revoke(clinician.user_id)
+
+    on_revoked.assert_called_once_with(clinician.user_id)
+
+
+def test_revoking_again_does_not_notify_again(notifying_service, on_revoked, clinician):
+    """Verify that revoking an already revoked account does not repeat the notice."""
+    notifying_service.revoke(clinician.user_id)
+    notifying_service.revoke(clinician.user_id)
+
+    on_revoked.assert_called_once_with(clinician.user_id)
+
+
+def test_revoke_of_an_unknown_user_does_not_notify(notifying_service, on_revoked):
+    """Verify that nothing is announced when the account does not exist."""
+    with pytest.raises(UserNotFoundError):
+        notifying_service.revoke(uuid.uuid4())
+
+    on_revoked.assert_not_called()
+
+
+def test_revoke_of_an_administrator_does_not_notify(notifying_service, on_revoked, admin):
+    """Verify that nothing is announced when the target is an administrator."""
+    with pytest.raises(UserNotFoundError):
+        notifying_service.revoke(admin.user_id)
+
+    on_revoked.assert_not_called()
+
+
+def test_notice_is_sent_after_the_revocation_is_stored(
+    notifying_service, on_revoked, repository, clinician
+):
+    """Verify that the gateway is told only once the revocation is already persisted."""
+    seen = []
+    on_revoked.side_effect = lambda user_id: seen.append(
+        repository.get_by_id(user_id).revoked_at
+    )
+
+    notifying_service.revoke(clinician.user_id)
+
+    assert len(seen) == 1
+    assert _ensure_utc(seen[0]) == NOW
 
 #endregion
 
