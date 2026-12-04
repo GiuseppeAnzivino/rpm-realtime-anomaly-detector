@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 # Internal application import
-from business.exceptions import DuplicateEmailError, UserNotFoundError
+from exceptions import DuplicateEmailError, UserNotFoundError
 from data.enums import UserRole
 from data.models import RefreshToken, User
 from data.repositories.user_repository import normalise_email

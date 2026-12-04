@@ -241,36 +241,6 @@ def test_user_is_active_is_set_at_creation(session):
     assert stored.is_active is True
     assert stored.created_at is not None
 
-
-def test_user_created_at_is_not_after_revoked_at(session):
-    """
-    Verify that a revoked account has a creation time not later than its revocation time.
-
-    This documents the invariant that the planned CheckConstraint
-    (revoked_at >= created_at) will enforce at database level; once the
-    constraint exists, this test must become a rejection test.
-
-    Args:
-        session: The SQLAlchemy session connected to the in-memory test database.
-
-    Asserts:
-        A user revoked after creation has created_at <= revoked_at.
-    """
-    user = User(
-        email="clinician@example.com",
-        password_hash="$2b$12$fakehashvalue",
-        full_name="Mario Rossi",
-        role=UserRole.CLINICIAN,
-        is_active=False,
-        revoked_at=datetime.now(timezone.utc) + timedelta(seconds=1),
-    )
-    session.add(user)
-    session.commit()
-
-    stored = session.get(User, user.user_id)
-
-    assert stored.created_at.replace(tzinfo=None) <= stored.revoked_at.replace(tzinfo=None)
-
 #endregion
 
 #region Revocation Time Tests

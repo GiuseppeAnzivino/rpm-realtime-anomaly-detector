@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 # Business layer
-from business.exceptions import DuplicateEmailError, UserNotFoundError
+from exceptions import DuplicateEmailError, UserNotFoundError
 
 # Data layer
 from data.enums import UserRole

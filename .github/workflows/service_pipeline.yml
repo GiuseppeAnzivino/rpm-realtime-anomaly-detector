@@ -115,25 +115,28 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check requirements.txt and install dependencies
+      - name: Check requirements and install dependencies
         if: inputs.kind == 'python'
         run: |
           REQ_FILE="${{ inputs.path }}/requirements.txt"
+          TEST_REQ_FILE="${{ inputs.path }}/requirements-test.txt"
 
-          if [ ! -s "$REQ_FILE" ]; then
-            echo "::error::$REQ_FILE is missing or empty"
-            exit 1
-          fi
+          for FILE in "$REQ_FILE" "$TEST_REQ_FILE"; do
+            if [ ! -s "$FILE" ]; then
+              echo "::error::$FILE is missing or empty"
+              exit 1
+            fi
+          done
 
           for PKG in pytest pytest-cov; do
-            if ! grep -qiE "^[[:space:]]*${PKG}([^A-Za-z0-9_-]|\$)" "$REQ_FILE"; then
-              echo "::error::$PKG is not listed in $REQ_FILE"
+            if ! grep -qiE "^[[:space:]]*${PKG}([^A-Za-z0-9_-]|\$)" "$TEST_REQ_FILE"; then
+              echo "::error::$PKG is not listed in $TEST_REQ_FILE"
               exit 1
             fi
           done
 
           pip install --upgrade pip
-          pip install -r "$REQ_FILE"
+          pip install -r "$TEST_REQ_FILE"
 
       - name: Verify that every source file has a test file
         if: inputs.kind == 'python'

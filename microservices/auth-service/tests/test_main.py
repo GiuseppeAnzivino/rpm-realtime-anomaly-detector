@@ -5,6 +5,8 @@ TEST SUITE (UNIT TESTS)
     Independence: Uses FastAPI's TestClient with a temporary SQLite database, without requiring a running server or external infrastructure.
 """
 
+from __future__ import annotations # Defer type annotation evaluation
+
 from unittest.mock import patch
 
 import pytest
@@ -13,11 +15,12 @@ from sqlalchemy import create_engine as real_create_engine
 
 import main
 from business.security import verify_password
-from business.tokens import MIN_SECRET_LENGTH, decode_access_token
-from data.models import UserRole
-from data.repository import UserRepository
+from business.security import decode_access_token
+from data.enums import UserRole
+from data.repositories import UserRepository
 from main import app
 
+MIN_SECRET_LENGTH = 32
 
 #region Fixtures
 
