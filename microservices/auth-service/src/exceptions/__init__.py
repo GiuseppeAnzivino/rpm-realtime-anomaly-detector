@@ -15,6 +15,7 @@ from exceptions.authentication_errors import (
 )
 from exceptions.data_layer_errors import (
     AccountRevokedError,
+    AccountNotRevokedError,
     DataLayerError,
     DuplicateEmailError,
     UserNotFoundError,
@@ -24,6 +25,7 @@ from exceptions.data_layer_errors import (
 
 __all__ = [
     "AccountRevokedError",
+    "AccountNotRevokedError",
     "AuthenticationError",
     "DataLayerError",
     "DuplicateEmailError",

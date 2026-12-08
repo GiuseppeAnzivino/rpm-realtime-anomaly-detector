@@ -16,7 +16,7 @@ from unittest.mock import Mock
 # Third-party testing and ORM imports
 import pytest
 from argon2 import PasswordHasher
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 
 # Internal application import
@@ -85,6 +85,30 @@ def fixture_session():
         Session: An active SQLAlchemy session connected to the test database.
     """
     engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db_session:
+        yield db_session
+    engine.dispose()
+
+@pytest.fixture(name="foreign_key_session")
+def fixture_foreign_key_session():
+    """
+    Provide a database session on which SQLite enforces foreign keys.
+
+    SQLite ignores foreign keys by default, so the cascade rules of the schema
+    would not run. The PRAGMA is set on every new connection of the engine.
+
+    Yields:
+        Session: An active SQLAlchemy session with foreign keys enforced.
+    """
+    engine = create_engine("sqlite:///:memory:")
+
+    @event.listens_for(engine, "connect")
+    def enable_foreign_keys(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
     Base.metadata.create_all(engine)
     with Session(engine) as db_session:
         yield db_session

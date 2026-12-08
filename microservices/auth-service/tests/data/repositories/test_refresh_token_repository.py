@@ -244,3 +244,40 @@ def test_revoke_all_for_user_returns_zero_without_open_tokens(refresh_repository
 
 
 #endregion
+
+#region Refresh Token Deletion Tests
+
+def test_delete_all_for_user_removes_every_token_of_that_user_only(
+    refresh_repository, repository, build_user, created_user, now
+):
+    """Verify that open and revoked tokens of the user are deleted while other users' tokens stay."""
+    other = repository.add(build_user(email="other@example.com"))
+    expires = now + timedelta(days=7)
+    refresh_repository.add(
+        RefreshToken(user_id=created_user.user_id, token_hash="a" * 64, expires_at=expires)
+    )
+    refresh_repository.add(
+        RefreshToken(
+            user_id=created_user.user_id,
+            token_hash="b" * 64,
+            expires_at=expires,
+            revoked_at=now,
+        )
+    )
+    refresh_repository.add(
+        RefreshToken(user_id=other.user_id, token_hash="c" * 64, expires_at=expires)
+    )
+
+    deleted = refresh_repository.delete_all_for_user(created_user.user_id)
+
+    assert deleted == 2
+    assert refresh_repository.get_by_hash("a" * 64) is None
+    assert refresh_repository.get_by_hash("b" * 64) is None
+    assert refresh_repository.get_by_hash("c" * 64) is not None
+
+
+def test_delete_all_for_user_returns_zero_without_tokens(refresh_repository, created_user):
+    """Verify that deleting the tokens of a user who has none deletes nothing."""
+    assert refresh_repository.delete_all_for_user(created_user.user_id) == 0
+
+#endregion

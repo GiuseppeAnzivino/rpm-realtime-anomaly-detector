@@ -22,6 +22,7 @@ from exceptions import DuplicateEmailError, UserNotFoundError
 from data.enums import UserRole
 from data.models import RefreshToken, User
 from data.repositories.user_repository import normalise_email
+from data.repositories import RefreshTokenRepository, UserRepository
 
 #endregion
 
@@ -480,6 +481,24 @@ def test_remove_raises_for_unknown_user(repository):
     with pytest.raises(UserNotFoundError):
         repository.remove(uuid.uuid4())
 
+def test_remove_also_deletes_the_refresh_tokens_of_the_user(
+    foreign_key_session, build_user, clinician_email, now
+):
+    """Verify that removing a user also removes its refresh tokens when foreign keys are enforced."""
+    users = UserRepository(foreign_key_session)
+    tokens = RefreshTokenRepository(foreign_key_session)
+    user = users.add(build_user(email=clinician_email))
+    tokens.add(
+        RefreshToken(
+            user_id=user.user_id,
+            token_hash="a" * 64,
+            expires_at=now + timedelta(days=7),
+        )
+    )
+
+    users.remove(user.user_id)
+
+    assert tokens.get_by_hash("a" * 64) is None
 
 #endregion
 

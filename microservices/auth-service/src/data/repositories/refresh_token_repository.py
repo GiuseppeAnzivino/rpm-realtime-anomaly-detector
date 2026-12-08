@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import cast
 
 # Third-party
-from sqlalchemy import CursorResult, select, update
+from sqlalchemy import CursorResult, select, update, delete
 from sqlalchemy.orm import Session
 
 # Data layer
@@ -131,6 +131,25 @@ class RefreshTokenRepository:
             )
             .values(revoked_at=revoked_at)
         )
+        result = cast(CursorResult, self._session.execute(statement))
+        self._session.commit()
+        return result.rowcount
+
+    #endregion
+
+    #region Token Deletion
+
+    def delete_all_for_user(self, user_id: uuid.UUID) -> int:
+        """
+            Delete every refresh token of a user, open or revoked.
+
+            Args:
+                user_id: The unique identifier of the user.
+
+            Returns:
+                The number of tokens deleted.
+        """
+        statement = delete(RefreshToken).where(RefreshToken.user_id == user_id)
         result = cast(CursorResult, self._session.execute(statement))
         self._session.commit()
         return result.rowcount
