@@ -3,11 +3,9 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import {
   createClinician,
-  getRetention,
+  deleteClinician,
   listClinicians,
-  purgeClinicians,
   revokeClinician,
-  setRetention,
   updateClinician,
 } from "../services/authService.js";
 import { generatePassword } from "../utils/password.js";
@@ -18,9 +16,6 @@ import { generatePassword } from "../utils/password.js";
  * Tutte le operazioni sono collegate al backend: lista, creazione, modifica,
  * revoca, periodo di retention e purge.
  */
-
-const MIN_RETENTION_DAYS = 1;
-const MAX_RETENTION_DAYS = 3650;
 
 function statusOf(clinician) {
   if (clinician.revoked_at) return "revoked";
@@ -67,38 +62,13 @@ function revokeErrorMessage(error) {
   return "Unable to revoke the clinician.";
 }
 
-function retentionLoadErrorMessage(error) {
+function deleteErrorMessage(error) {
   if (error.status === 401) return "Your session has expired. Sign in again.";
-  if (error.status === 403) return "You do not have permission to view the retention period.";
+  if (error.status === 403) return "You do not have permission to delete clinicians.";
+  if (error.status === 404) return "Clinician not found.";
+  if (error.status === 409) return "Only a revoked account can be deleted.";
   if (error.status === 0) return "Unable to reach the server.";
-  return "Unable to load the retention period.";
-}
-
-function retentionSaveErrorMessage(error) {
-  if (error.status === 401) return "Your session has expired. Sign in again.";
-  if (error.status === 403) return "You do not have permission to change the retention period.";
-  if (error.status === 422) return "Enter a whole number between 1 and 3650.";
-  if (error.status === 0) return "Unable to reach the server.";
-  return "Unable to save the retention period.";
-}
-
-function retentionSavedMessage(days) {
-  if (days === null || days === undefined) return "Automatic purge disabled.";
-  return `Revoked accounts are kept for ${days} ${days === 1 ? "day" : "days"}.`;
-}
-
-function purgeErrorMessage(error) {
-  if (error.status === 401) return "Your session has expired. Sign in again.";
-  if (error.status === 403) return "You do not have permission to purge clinicians.";
-  if (error.status === 0) return "Unable to reach the server.";
-  return "Unable to purge the clinicians.";
-}
-
-function purgeResultMessage(deleted) {
-  if (deleted === 0) {
-    return "No accounts were deleted: none has passed the retention period, or the period is disabled.";
-  }
-  return `${deleted} ${deleted === 1 ? "account" : "accounts"} deleted.`;
+  return "Unable to delete the clinician.";
 }
 
 function GenerateIcon() {
@@ -163,6 +133,7 @@ export default function ClinicianAccounts() {
   const [selectedId, setSelectedId] = useState(null);
   const selected = clinicians.find((clinician) => clinician.user_id === selectedId);
   const canEdit = Boolean(selected) && !selected.revoked_at;
+  const canDelete = Boolean(selected) && Boolean(selected.revoked_at);
 
   const [createName, setCreateName] = useState("");
   const [createEmail, setCreateEmail] = useState("");
@@ -183,17 +154,10 @@ export default function ClinicianAccounts() {
   const [revokeError, setRevokeError] = useState("");
   const [revokedName, setRevokedName] = useState("");
 
-  // the input holds a string: "" means "disabled"
-  const [retentionDays, setRetentionDays] = useState("");
-  const [retentionLoading, setRetentionLoading] = useState(true);
-  const [savingRetention, setSavingRetention] = useState(false);
-  const [retentionError, setRetentionError] = useState("");
-  const [retentionSaved, setRetentionSaved] = useState("");
-
-  const [confirmPurge, setConfirmPurge] = useState(false);
-  const [purging, setPurging] = useState(false);
-  const [purgeError, setPurgeError] = useState("");
-  const [purgeResult, setPurgeResult] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [deletedName, setDeletedName] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -213,25 +177,6 @@ export default function ClinicianAccounts() {
     };
   }, [accessToken, reloadKey]);
 
-  useEffect(() => {
-    let cancelled = false;
-    getRetention(accessToken)
-      .then((data) => {
-        if (cancelled) return;
-        const days = data.revoked_retention_days;
-        setRetentionDays(days === null || days === undefined ? "" : String(days));
-        setRetentionLoading(false);
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        setRetentionError(retentionLoadErrorMessage(error));
-        setRetentionLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [accessToken]);
-
   function reload() {
     setLoading(true);
     setLoadError("");
@@ -249,6 +194,9 @@ export default function ClinicianAccounts() {
     setConfirmRevoke(false);
     setRevokeError("");
     setRevokedName("");
+    setConfirmDelete(false);
+    setDeleteError("");
+    setDeletedName("");
   }
 
   async function handleCreate(event) {
@@ -332,58 +280,30 @@ export default function ClinicianAccounts() {
     }
   }
 
-  async function handleSaveRetention(event) {
+  function askDeleteConfirmation(event) {
     event.preventDefault();
-    setRetentionError("");
-    setRetentionSaved("");
-
-    // empty means "disable the automatic purge"
-    const text = retentionDays.trim();
-    let days = null;
-    if (text !== "") {
-      days = Number(text);
-      if (!Number.isInteger(days) || days < MIN_RETENTION_DAYS || days > MAX_RETENTION_DAYS) {
-        setRetentionError("Enter a whole number between 1 and 3650.");
-        return;
-      }
-    }
-
-    setSavingRetention(true);
-    try {
-      const result = await setRetention(accessToken, days);
-      const saved = result.revoked_retention_days;
-      setRetentionDays(saved === null || saved === undefined ? "" : String(saved));
-      setRetentionSaved(retentionSavedMessage(saved));
-    } catch (error) {
-      setRetentionError(retentionSaveErrorMessage(error));
-    } finally {
-      setSavingRetention(false);
-    }
+    setDeleteError("");
+    setDeletedName("");
+    setConfirmDelete(true);
   }
 
-  function askPurgeConfirmation(event) {
-    event.preventDefault();
-    setPurgeError("");
-    setPurgeResult("");
-    setConfirmPurge(true);
-  }
-
-  async function handlePurge() {
-    setPurging(true);
+  async function handleDelete() {
+    const { user_id: userId, full_name: name } = selected;
+    setDeleting(true);
     try {
-      const result = await purgeClinicians(accessToken);
-      setPurgeResult(purgeResultMessage(result.deleted));
-      // a purged account may have been the selected one
+      await deleteClinician(accessToken, userId);
+      setDeletedName(name);
+      // the deleted account no longer exists: clear the selection and the edit form
       setSelectedId(null);
       setEditName("");
       setEditEmail("");
       setEditPassword("");
       reload();
     } catch (error) {
-      setPurgeError(purgeErrorMessage(error));
+      setDeleteError(deleteErrorMessage(error));
     } finally {
-      setConfirmPurge(false);
-      setPurging(false);
+      setConfirmDelete(false);
+      setDeleting(false);
     }
   }
 
@@ -596,68 +516,48 @@ export default function ClinicianAccounts() {
           </form>
         </section>
 
-        <section className="card op-card" aria-labelledby="op-retention-title">
-          <h3 id="op-retention-title">Retention period</h3>
-          <form className="op-form" onSubmit={handleSaveRetention} noValidate>
-            <label>
-              Days to keep revoked accounts
-              <input
-                name="days"
-                type="number"
-                min={MIN_RETENTION_DAYS}
-                max={MAX_RETENTION_DAYS}
-                placeholder="Disabled"
-                value={retentionDays}
-                onChange={(event) => setRetentionDays(event.target.value)}
-                disabled={retentionLoading || savingRetention}
-              />
-            </label>
-            <p className="hint">Leave empty to disable the automatic purge.</p>
-            {retentionError && <p role="alert" className="error">{retentionError}</p>}
-            {retentionSaved && <p role="status" className="hint">{retentionSaved}</p>}
-            <button
-              type="submit"
-              className="btn btn-neutral"
-              disabled={retentionLoading || savingRetention}
-            >
-              {savingRetention ? "Saving..." : "Save period"}
-            </button>
-          </form>
-        </section>
-
-        <section className="card op-card" aria-labelledby="op-purge-title">
-          <h3 id="op-purge-title">Purge now</h3>
-          <form className="op-form" onSubmit={askPurgeConfirmation}>
+        <section className="card op-card" aria-labelledby="op-delete-title">
+          <h3 id="op-delete-title">Delete clinician</h3>
+          <form className="op-form" onSubmit={askDeleteConfirmation}>
             <p className="hint">
-              Permanently deletes revoked clinicians older than the retention period.
-              Does nothing if the period is disabled.
+              {selected ? `Selected: ${selected.full_name}` : "Select a clinician in the table."}
             </p>
-            {purgeError && <p role="alert" className="error">{purgeError}</p>}
-            {purgeResult && <p role="status" className="hint">{purgeResult}</p>}
-            {confirmPurge ? (
+            {selected && !canDelete && (
+              <p className="hint">Only a revoked account can be deleted.</p>
+            )}
+            <p className="hint">
+              The account and its data are permanently removed. This cannot be undone.
+            </p>
+            {deleteError && <p role="alert" className="error">{deleteError}</p>}
+            {deletedName && (
+              <p role="status" className="hint">Clinician {deletedName} deleted.</p>
+            )}
+            {confirmDelete && canDelete ? (
               <>
-                <p className="hint">Delete the expired revoked accounts for good?</p>
+                <p className="hint">Delete {selected.full_name} for good?</p>
                 <div className="confirm-row">
                   <button
                     type="button"
-                    className="btn btn-warn"
-                    onClick={handlePurge}
-                    disabled={purging}
+                    className="btn btn-danger"
+                    onClick={handleDelete}
+                    disabled={deleting}
                   >
-                    {purging ? "Purging..." : "Confirm purge"}
+                    {deleting ? "Deleting..." : "Confirm delete"}
                   </button>
                   <button
                     type="button"
                     className="btn btn-neutral"
-                    onClick={() => setConfirmPurge(false)}
-                    disabled={purging}
+                    onClick={() => setConfirmDelete(false)}
+                    disabled={deleting}
                   >
                     Cancel
                   </button>
                 </div>
               </>
             ) : (
-              <button type="submit" className="btn btn-warn">Purge now</button>
+              <button type="submit" className="btn btn-danger" disabled={!canDelete}>
+                Delete
+              </button>
             )}
           </form>
         </section>
