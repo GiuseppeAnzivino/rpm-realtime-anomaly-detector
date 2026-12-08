@@ -1,6 +1,6 @@
 """TEST SUITE (UNIT TESTS)
-    Description: Tests of the public interface of the enumerations package of the data access layer.
-    Responsibility: Verifies that the package re-exports exactly the enumerations, as the very same objects defined in their modules.
+    Description: Tests of the public interface of the repositories package of the data access layer.
+    Responsibility: Verifies that the package re-exports exactly the repository classes, as the very same objects defined in their modules.
     Independence: Import-only tests, no fixtures or database needed.
 """
 
@@ -12,15 +12,17 @@ from __future__ import annotations # Defer type annotation evaluation
 import pytest
 
 # Data access layer
-import data.enums as package
-from data.enums.user_role import UserRole
+import data.repositories as package
+from data.repositories.refresh_token_repository import RefreshTokenRepository
+from data.repositories.user_repository import UserRepository
 
 #endregion
 
 #region Public Interface
 
 EXPECTED_EXPORTS = {
-    "UserRole": UserRole,
+    "RefreshTokenRepository": RefreshTokenRepository,
+    "UserRepository": UserRepository,
 }
 
 

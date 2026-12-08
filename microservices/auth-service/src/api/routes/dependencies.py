@@ -13,12 +13,11 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from business.services import AuthService, ClinicianService, RetentionService
+from business.services import AuthService, ClinicianService
 from business.security import decode_access_token
 from data.enums import UserRole
 from data.repositories import (
     RefreshTokenRepository,
-    SettingsRepository,
     UserRepository,
 )
 from exceptions import AuthenticationError
@@ -58,16 +57,6 @@ def get_clinician_service(
         UserRepository(session),
         RefreshTokenRepository(session),
         on_revoked=notifier.notify_revoked if notifier else None,
-    )
-
-
-def get_retention_service(
-    session: Session = Depends(get_session),
-) -> RetentionService:
-    """Build the RetentionService for the current request."""
-    return RetentionService(
-        UserRepository(session),
-        SettingsRepository(session),
     )
 
 #endregion

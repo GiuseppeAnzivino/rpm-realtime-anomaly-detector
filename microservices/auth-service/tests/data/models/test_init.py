@@ -13,7 +13,6 @@ import pytest
 
 # Data access layer
 import data.models as package
-from data.models.app_setting import AppSetting
 from data.models.base import Base
 from data.models.refresh_token import RefreshToken
 from data.models.user import User
@@ -24,7 +23,6 @@ from data.models.user import User
 
 EXPECTED_EXPORTS = {
     "Base": Base,
-    "AppSetting": AppSetting,
     "RefreshToken": RefreshToken,
     "User": User,
 }

@@ -5,8 +5,7 @@
 """
 
 from data.models.base import Base
-from data.models.app_setting import AppSetting
 from data.models.refresh_token import RefreshToken
 from data.models.user import User
 
-__all__ = ["Base", "AppSetting", "RefreshToken", "User"]
+__all__ = ["Base", "RefreshToken", "User"]

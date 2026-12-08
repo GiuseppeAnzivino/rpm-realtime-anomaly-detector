@@ -21,11 +21,6 @@ from api.schemas.auth import (
     RefreshRequest,
     UpdateClinicianRequest,
 )
-from api.schemas.retention import (
-    PurgeResponse,
-    RetentionSettingsRequest,
-    RetentionSettingsResponse,
-)
 from api.schemas.tokens import TokenResponse
 
 #endregion
@@ -40,9 +35,6 @@ EXPECTED_EXPORTS = {
     "CreateClinicianRequest": CreateClinicianRequest,
     "UpdateClinicianRequest": UpdateClinicianRequest,
     "ClinicianResponse": ClinicianResponse,
-    "RetentionSettingsRequest": RetentionSettingsRequest,
-    "RetentionSettingsResponse": RetentionSettingsResponse,
-    "PurgeResponse": PurgeResponse,
 }
 
 
