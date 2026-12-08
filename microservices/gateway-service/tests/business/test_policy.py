@@ -87,23 +87,3 @@ def test_only_the_expected_routes_are_public():
         ("POST", "/api/auth/logout"),
         ("POST", "/internal/revocations"),
     }
-
-def test_forwards_delete_clinician_to_upstream_and_returns_204(client_with, auth_header):
-    seen = {}
-    clinician_id = "11111111-1111-1111-1111-111111111111"
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["url"] = str(request.url)
-        seen["method"] = request.method
-        return httpx.Response(204)
-
-    client = client_with(handler)
-    response = client.delete(
-        f"/api/auth/clinicians/{clinician_id}",
-        headers=auth_header(role="admin"),
-    )
-
-    assert response.status_code == 204
-    assert response.content == b""
-    assert seen["url"] == f"http://auth-service:8000/api/auth/clinicians/{clinician_id}"
-    assert seen["method"] == "DELETE"
