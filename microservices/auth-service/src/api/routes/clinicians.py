@@ -15,10 +15,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from api.schemas import (
     ClinicianResponse,
     CreateClinicianRequest,
-    PurgeResponse,
     UpdateClinicianRequest,
 )
-from business.services import ClinicianService, RetentionService
+from business.services import ClinicianService
 from data.models import User
 from exceptions import (
     AccountRevokedError,
@@ -27,7 +26,7 @@ from exceptions import (
     UserNotFoundError,
 )
 
-from .dependencies import get_clinician_service, get_retention_service, require_admin
+from .dependencies import get_clinician_service, require_admin
 
 #endregion
 
@@ -222,28 +221,5 @@ def delete_clinician(
             status_code=409,
             detail="An account must be revoked before it can be deleted",
         )
-
-#endregion
-
-#region Clinician Account Purge Endpoints
-
-@router.post(
-    "/clinicians/purge",
-    response_model=PurgeResponse,
-    dependencies=[Depends(require_admin)],
-)
-def purge_clinicians(
-    service: RetentionService = Depends(get_retention_service),
-) -> PurgeResponse:
-    """
-    Delete revoked clinicians whose retention period has expired.
-
-    Does nothing when the retention period is disabled.
-
-    Raises:
-        HTTPException: 401 or 403 if the caller is not an administrator.
-    """
-
-    return PurgeResponse(deleted=service.purge())
 
 #endregion

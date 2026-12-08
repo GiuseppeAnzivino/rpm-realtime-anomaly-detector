@@ -16,7 +16,6 @@ import pytest
 from api.routes import router
 from api.routes.auth import router as auth_router
 from api.routes.clinicians import router as clinicians_router
-from api.routes.retention import router as retention_router
 
 #endregion
 
@@ -35,8 +34,8 @@ def test_router_prefix_and_tags():
 
 @pytest.mark.parametrize(
     "sub_router",
-    [auth_router, clinicians_router, retention_router],
-    ids=["auth", "clinicians", "retention"],
+    [auth_router, clinicians_router],
+    ids=["auth", "clinicians"],
 )
 def test_sub_router_routes_are_included(sub_router):
     """Verify that every endpoint of each sub-router is exposed under the shared prefix."""

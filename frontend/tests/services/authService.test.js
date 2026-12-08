@@ -3,14 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AuthError,
   createClinician,
-  getRetention,
+  deleteClinician,
   listClinicians,
   login,
   logout,
-  purgeClinicians,
   refresh,
   revokeClinician,
-  setRetention,
   updateClinician,
 } from "../../src/services/authService";
 
@@ -294,81 +292,61 @@ describe("revokeClinician", () => {
   });
 });
 
-describe("purgeClinicians", () => {
-  it("posts to the purge endpoint and returns the number of deleted accounts", async () => {
-    const fetchMock = mockFetch(jsonResponse(200, { deleted: 2 }));
+describe("deleteClinician", () => {
+  const USER_ID = "11111111-aaaa-bbbb-cccc-000000000001";
 
-    const result = await purgeClinicians("tok");
+  it("sends a DELETE with the bearer token and no body, and returns null on 204", async () => {
+    const fetchMock = mockFetch(new Response(null, { status: 204 }));
 
-    const [url, options] = fetchMock.mock.calls[0];
-    expect(url.endsWith("/api/auth/clinicians/purge")).toBe(true);
-    expect(options.method).toBe("POST");
-    expect(options.headers.Authorization).toBe("Bearer tok");
-    expect(options.body).toBeUndefined();
-    expect(result).toEqual({ deleted: 2 });
-  });
-
-  it("throws an AuthError with the status on 401", async () => {
-    mockFetch(jsonResponse(401, { detail: "Invalid or expired token" }));
-
-    await expect(purgeClinicians("tok")).rejects.toMatchObject({ status: 401 });
-  });
-});
-
-describe("getRetention", () => {
-  it("gets the retention period with the bearer token", async () => {
-    const fetchMock = mockFetch(jsonResponse(200, { revoked_retention_days: 30 }));
-
-    const result = await getRetention("tok");
+    const result = await deleteClinician("tok", USER_ID);
 
     const [url, options] = fetchMock.mock.calls[0];
-    expect(url.endsWith("/api/auth/settings/retention")).toBe(true);
-    expect(options.method).toBe("GET");
+    expect(url.endsWith(`/api/auth/clinicians/${USER_ID}`)).toBe(true);
+    expect(options.method).toBe("DELETE");
     expect(options.headers.Authorization).toBe("Bearer tok");
+    expect(options.headers["Content-Type"]).toBeUndefined();
     expect(options.body).toBeUndefined();
-    expect(result).toEqual({ revoked_retention_days: 30 });
+    expect(result).toBeNull();
   });
 
-  it("returns null days when the period is disabled", async () => {
-    mockFetch(jsonResponse(200, { revoked_retention_days: null }));
+  it("does not call the revoke endpoint", async () => {
+    const fetchMock = mockFetch(new Response(null, { status: 204 }));
 
-    await expect(getRetention("tok")).resolves.toEqual({ revoked_retention_days: null });
+    await deleteClinician("tok", USER_ID);
+
+    const [url] = fetchMock.mock.calls[0];
+    expect(url.endsWith("/revoke")).toBe(false);
   });
 
-  it("throws an AuthError with the status on 403", async () => {
+  it("reports 404 for an unknown clinician", async () => {
+    mockFetch(jsonResponse(404, { detail: "Clinician not found" }));
+
+    await expect(deleteClinician("tok", USER_ID)).rejects.toMatchObject({ status: 404 });
+  });
+
+  // Adjust the message to the one chosen in the backend for a non-revoked account.
+  it("throws an AuthError with the backend message on 409 for an account that is not revoked", async () => {
+    mockFetch(jsonResponse(409, { detail: "Only a revoked account can be deleted" }));
+
+    const error = await deleteClinician("tok", USER_ID).catch((e) => e);
+
+    expect(error).toBeInstanceOf(AuthError);
+    expect(error.status).toBe(409);
+    expect(error.message).toBe("Only a revoked account can be deleted");
+  });
+
+  it("reports 403 when the caller is not an administrator", async () => {
     mockFetch(jsonResponse(403, { detail: "Administrator role required" }));
 
-    await expect(getRetention("tok")).rejects.toMatchObject({ status: 403 });
-  });
-});
+    const error = await deleteClinician("tok", USER_ID).catch((e) => e);
 
-describe("setRetention", () => {
-  it("puts the number of days with the bearer token", async () => {
-    const fetchMock = mockFetch(jsonResponse(200, { revoked_retention_days: 15 }));
-
-    const result = await setRetention("tok", 15);
-
-    const [url, options] = fetchMock.mock.calls[0];
-    expect(url.endsWith("/api/auth/settings/retention")).toBe(true);
-    expect(options.method).toBe("PUT");
-    expect(options.headers.Authorization).toBe("Bearer tok");
-    expect(options.headers["Content-Type"]).toBe("application/json");
-    expect(JSON.parse(options.body)).toEqual({ revoked_retention_days: 15 });
-    expect(result).toEqual({ revoked_retention_days: 15 });
+    expect(error).toBeInstanceOf(AuthError);
+    expect(error.status).toBe(403);
   });
 
-  it("sends null to disable the automatic purge", async () => {
-    const fetchMock = mockFetch(jsonResponse(200, { revoked_retention_days: null }));
+  it("reports status 0 when the gateway is unreachable", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("failed")));
 
-    await setRetention("tok", null);
-
-    const [, options] = fetchMock.mock.calls[0];
-    expect(JSON.parse(options.body)).toEqual({ revoked_retention_days: null });
-  });
-
-  it("reports 422 for an invalid value", async () => {
-    mockFetch(jsonResponse(422, { detail: [{ msg: "ensure this value is greater than 0" }] }));
-
-    await expect(setRetention("tok", 0)).rejects.toMatchObject({ status: 422 });
+    await expect(deleteClinician("tok", USER_ID)).rejects.toMatchObject({ status: 0 });
   });
 });

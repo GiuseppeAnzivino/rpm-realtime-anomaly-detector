@@ -12,7 +12,6 @@ from fastapi import APIRouter
 
 from .auth import router as auth_router
 from .clinicians import router as clinicians_router
-from .retention import router as retention_router
 
 #endregion
 
@@ -20,4 +19,3 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 router.include_router(auth_router)
 router.include_router(clinicians_router)
-router.include_router(retention_router)

@@ -13,7 +13,7 @@ from sqlalchemy import MetaData, create_engine, inspect
 from sqlalchemy.orm import DeclarativeBase
 
 # Data layer
-from data.models import AppSetting, RefreshToken, User
+from data.models import RefreshToken, User
 from data.models.base import Base
 
 #endregion
@@ -40,13 +40,13 @@ def test_base_defines_no_table_of_its_own():
 
 def test_every_model_shares_the_base_metadata():
     """Verify that all the models register their table in the same metadata."""
-    for model in (User, RefreshToken, AppSetting):
+    for model in (User, RefreshToken):
         assert model.metadata is Base.metadata
 
 
 def test_metadata_contains_exactly_the_service_tables():
     """Verify that the registry holds the three tables of the service and nothing else."""
-    assert set(Base.metadata.tables) == {"users", "refresh_tokens", "app_settings"}
+    assert set(Base.metadata.tables) == {"users", "refresh_tokens"}
 
 
 def test_metadata_creates_the_schema():
@@ -58,7 +58,6 @@ def test_metadata_creates_the_schema():
         assert set(inspect(engine).get_table_names()) == {
             "users",
             "refresh_tokens",
-            "app_settings",
         }
     finally:
         engine.dispose()

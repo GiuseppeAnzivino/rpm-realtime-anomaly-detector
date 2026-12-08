@@ -15,7 +15,6 @@ import pytest
 import business.services as package
 from business.services.auth_service import AuthService
 from business.services.clinician_service import ClinicianService
-from business.services.retention_service import RetentionService
 
 #endregion
 
@@ -24,7 +23,6 @@ from business.services.retention_service import RetentionService
 EXPECTED_EXPORTS = {
     "AuthService": AuthService,
     "ClinicianService": ClinicianService,
-    "RetentionService": RetentionService,
 }
 
 

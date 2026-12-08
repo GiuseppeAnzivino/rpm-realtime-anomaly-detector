@@ -20,8 +20,6 @@ MIN_SECRET_LENGTH = 32
 #region Test Configuration
 
 CLINICIANS_URL = "/api/auth/clinicians"
-RETENTION_URL = "/api/auth/settings/retention"
-PURGE_URL = "/api/auth/clinicians/purge"
 SOME_ID = "00000000-0000-0000-0000-000000000001"
 
 NEW_CLINICIAN_BODY = {
@@ -36,9 +34,6 @@ ADMIN_ENDPOINTS = [
     ("POST", CLINICIANS_URL, NEW_CLINICIAN_BODY),
     ("PATCH", f"{CLINICIANS_URL}/{SOME_ID}", {"full_name": "Changed"}),
     ("POST", f"{CLINICIANS_URL}/{SOME_ID}/revoke", None),
-    ("POST", PURGE_URL, None),
-    ("GET", RETENTION_URL, None),
-    ("PUT", RETENTION_URL, {"revoked_retention_days": 30}),
 ]
 
 #endregion

@@ -21,13 +21,12 @@ from sqlalchemy.orm import Session
 
 # Internal application import
 from business.security import hash_password
-from business.services import AuthService, ClinicianService, RetentionService
+from business.services import AuthService, ClinicianService
 from business.security import TokenSettings
 from data.enums import UserRole
 from data.models import Base, User
 from data.repositories import (
     RefreshTokenRepository,
-    SettingsRepository,
     UserRepository,
 )
 
@@ -49,16 +48,6 @@ MIN_SECRET_LENGTH = 32
 def fixture_clinicians_url() -> str:
     """Provide the base URL of the clinician administration endpoints."""
     return "/api/auth/clinicians"
-
-@pytest.fixture(name="retention_url")
-def fixture_retention_url() -> str:
-    """Provide the URL of the retention settings endpoint."""
-    return "/api/auth/settings/retention"
-
-@pytest.fixture(name="purge_url")
-def fixture_purge_url(clinicians_url) -> str:
-    """Provide the URL of the purge endpoint."""
-    return f"{clinicians_url}/purge"
 
 @pytest.fixture(name="new_clinician_body")
 def fixture_new_clinician_body(clinician_password) -> dict:
@@ -143,19 +132,6 @@ def fixture_refresh_repository(session):
         RefreshTokenRepository: The repository configured for the current test.
     """
     return RefreshTokenRepository(session)
-
-@pytest.fixture(name="settings_repository")
-def fixture_settings_repository(session):
-    """
-    Provide a SettingsRepository instance using the test database session.
-
-    Args:
-        session: The SQLAlchemy session connected to the in-memory test database.
-
-    Returns:
-        SettingsRepository: The repository configured for the current test.
-    """
-    return SettingsRepository(session)
 
 #endregion
 
@@ -440,21 +416,6 @@ def fixture_notifying_service(repository, refresh_repository, clock, on_revoked)
     return ClinicianService(
         repository, refresh_repository, clock=clock, on_revoked=on_revoked
     )
-
-@pytest.fixture(name="retention_service")
-def fixture_retention_service(repository, settings_repository, clock):
-    """
-    Provide a retention service with a deterministic clock.
-
-    Args:
-        repository: The user repository used to purge the accounts.
-        settings_repository: The settings repository holding the retention period.
-        clock: Controllable clock injected into the service.
-
-    Returns:
-        RetentionService: The service configured for the current test.
-    """
-    return RetentionService(repository, settings_repository, clock=clock)
 
 #endregion
 

@@ -111,38 +111,6 @@ class UserRepository:
         self._session.delete(user)
         self._session.commit()
 
-    def purge_revoked_clinicians(self, cutoff: datetime) -> int:
-        """
-            Permanently delete revoked clinicians whose revocation is older than ``cutoff``.
-
-            Only disabled clinician accounts with a revocation time are eligible:
-            admins and active accounts are never touched. Their refresh tokens are
-            deleted explicitly, so the result does not depend on the database
-            enforcing foreign-key cascades.
-
-            Args:
-                cutoff: Accounts revoked before this instant are deleted.
-
-            Returns:
-                The number of deleted accounts.
-        """
-        ids = list(
-            self._session.scalars(
-                select(User.user_id).where(
-                    User.role == UserRole.CLINICIAN,
-                    User.is_active.is_(False),
-                    User.revoked_at.is_not(None),
-                    User.revoked_at < cutoff,
-                )
-            )
-        )
-        if not ids:
-            return 0
-        self._session.execute(delete(RefreshToken).where(RefreshToken.user_id.in_(ids)))
-        self._session.execute(delete(User).where(User.user_id.in_(ids)))
-        self._session.commit()
-        return len(ids)
-
     #endregion
 
     #region User Retrieval

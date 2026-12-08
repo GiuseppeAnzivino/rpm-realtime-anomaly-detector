@@ -45,3 +45,22 @@ def test_cors_rejects_unknown_origin():
         },
     )
     assert "access-control-allow-origin" not in response.headers
+
+def test_cors_allows_delete_method_for_configured_origin():
+    settings = Settings(cors_origins=["http://localhost:5173"], jwt_secret="x" * 32)
+    client = TestClient(create_app(settings))
+    response = client.options(
+        "/health",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "DELETE",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+    allowed_methods = {
+        m.strip().upper()
+        for m in response.headers["access-control-allow-methods"].split(",")
+    }
+    assert "DELETE" in allowed_methods

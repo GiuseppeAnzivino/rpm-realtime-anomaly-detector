@@ -79,20 +79,7 @@ export function revokeClinician(accessToken, userId) {
   return request("POST", `/clinicians/${userId}/revoke`, { token: accessToken });
 }
 
-/** Delete the revoked clinicians whose retention period has expired: {deleted: n}. */
-export function purgeClinicians(accessToken) {
-  return request("POST", "/clinicians/purge", { token: accessToken });
-}
-
-/** Days revoked accounts are kept: {revoked_retention_days: n | null}, null = disabled. */
-export function getRetention(accessToken) {
-  return request("GET", "/settings/retention", { token: accessToken });
-}
-
-/** Set the retention period in days, or null to disable the automatic purge. */
-export function setRetention(accessToken, days) {
-  return request("PUT", "/settings/retention", {
-    token: accessToken,
-    body: { revoked_retention_days: days },
-  });
+/** Delete a revoked clinician account for good (answers 204). */
+export function deleteClinician(accessToken, userId) {
+  return request("DELETE", `/clinicians/${userId}`, { token: accessToken });
 }

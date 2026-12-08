@@ -15,11 +15,6 @@ from .auth import (
     RefreshRequest,
     UpdateClinicianRequest,
 )
-from .retention import (
-    PurgeResponse,
-    RetentionSettingsRequest,
-    RetentionSettingsResponse,
-)
 from .tokens import TokenResponse
 
 #endregion
@@ -32,7 +27,4 @@ __all__ = [
     "CreateClinicianRequest",
     "UpdateClinicianRequest",
     "ClinicianResponse",
-    "RetentionSettingsRequest",
-    "RetentionSettingsResponse",
-    "PurgeResponse",
 ]

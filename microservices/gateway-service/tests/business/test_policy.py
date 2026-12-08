@@ -12,8 +12,6 @@ ADMIN_ONLY_PATHS = [
     "/api/auth/clinicians",
     "/api/auth/clinicians/3f2b1c1e-0000-0000-0000-000000000001",
     "/api/auth/clinicians/3f2b1c1e-0000-0000-0000-000000000001/revoke",
-    "/api/auth/clinicians/purge",
-    "/api/auth/settings/retention",
 ]
 
 
@@ -62,7 +60,6 @@ def test_unknown_role_is_denied_on_provisioning_routes():
 def test_similar_paths_do_not_inherit_the_admin_only_rule():
     # they fall back to the generic /api/auth rule, which includes clinicians
     assert is_allowed(ROLE_CLINICIAN, "/api/auth/clinicians-x", ROLE_RULES)
-    assert is_allowed(ROLE_CLINICIAN, "/api/auth/settingsx", ROLE_RULES)
 
 
 @pytest.mark.parametrize("path", ADMIN_ONLY_PATHS)

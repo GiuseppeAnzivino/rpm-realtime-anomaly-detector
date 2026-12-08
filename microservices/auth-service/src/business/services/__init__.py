@@ -8,6 +8,5 @@ from __future__ import annotations # Defer type annotation evaluation
 
 from business.services.auth_service import AuthService
 from business.services.clinician_service import ClinicianService
-from business.services.retention_service import RetentionService
 
-__all__ = [ "AuthService", "ClinicianService", "RetentionService" ]
+__all__ = [ "AuthService", "ClinicianService" ]

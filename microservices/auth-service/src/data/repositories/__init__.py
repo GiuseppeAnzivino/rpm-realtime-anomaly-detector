@@ -5,8 +5,7 @@
 """
 
 from data.repositories.refresh_token_repository import RefreshTokenRepository
-from data.repositories.settings_repository import SettingsRepository
 from data.repositories.user_repository import UserRepository
 
 
-__all__ = [ "RefreshTokenRepository", "SettingsRepository", "UserRepository" ]
+__all__ = [ "RefreshTokenRepository", "UserRepository" ]
