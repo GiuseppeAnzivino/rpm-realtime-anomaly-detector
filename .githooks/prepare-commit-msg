@@ -19,7 +19,6 @@ PREFIX_MAP = {
     "feature/": "feature",
     "fix/": "fix",
     "refactor/": "refactor",
-    "test/": "test",
 }
 
 ctype = "chore"

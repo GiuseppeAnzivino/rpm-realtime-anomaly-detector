@@ -13,15 +13,15 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from api.routes import router as auth_router
-from business.admin_bootstrap import bootstrap_admin
-from business.tokens import get_token_settings
-from data.init_db import get_database_url, init_db
-from data.repository import UserRepository
+from initialization.admin_bootstrap import bootstrap_admin
+from business.security import get_token_settings
+from initialization.init_db import get_database_url, init_db
+from data.repositories import UserRepository
 
 import logging
 import os
 
-from api.gateway_notifier import GatewayNotifier
+from integration.gateway_notifier import GatewayNotifier
 
 
 #region Application Lifecycle
