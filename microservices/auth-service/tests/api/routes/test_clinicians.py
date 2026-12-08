@@ -409,3 +409,120 @@ def test_revoke_of_an_unknown_clinician_does_not_notify(
     assert calls == []
 
 #endregion
+
+#region Clinician Deletion Endpoint Tests
+
+def test_delete_a_revoked_clinician_returns_204_and_removes_the_account(
+    client, admin_headers, clinicians_url, created_clinician
+):
+    """Verify that a revoked clinician is deleted and no longer listed."""
+    url = f"{clinicians_url}/{created_clinician['user_id']}"
+    client.post(f"{url}/revoke", headers=admin_headers)
+
+    response = client.delete(url, headers=admin_headers)
+
+    emails = [
+        item["email"] for item in client.get(clinicians_url, headers=admin_headers).json()
+    ]
+    assert response.status_code == 204
+    assert response.content == b""
+    assert "rossi@example.com" not in emails
+
+
+def test_deleted_clinician_cannot_login(
+    client, admin_headers, clinicians_url, created_clinician, clinician_password
+):
+    """Verify that the credentials of a deleted clinician are no longer accepted."""
+    url = f"{clinicians_url}/{created_clinician['user_id']}"
+    client.post(f"{url}/revoke", headers=admin_headers)
+    client.delete(url, headers=admin_headers)
+
+    response = client.post(
+        "/api/auth/login",
+        json={"email": "rossi@example.com", "password": clinician_password},
+    )
+
+    assert response.status_code == 401
+
+
+def test_delete_a_clinician_that_is_not_revoked_returns_409(
+    client, admin_headers, clinicians_url, created_clinician
+):
+    """Verify that an active clinician cannot be deleted and stays listed."""
+    response = client.delete(
+        f"{clinicians_url}/{created_clinician['user_id']}",
+        headers=admin_headers,
+    )
+
+    emails = [
+        item["email"] for item in client.get(clinicians_url, headers=admin_headers).json()
+    ]
+    assert response.status_code == 409
+    assert "rossi@example.com" in emails
+
+
+def test_delete_twice_returns_404_the_second_time(
+    client, admin_headers, clinicians_url, created_clinician
+):
+    """Verify that deleting an already deleted account reports it as not found."""
+    url = f"{clinicians_url}/{created_clinician['user_id']}"
+    client.post(f"{url}/revoke", headers=admin_headers)
+    client.delete(url, headers=admin_headers)
+
+    response = client.delete(url, headers=admin_headers)
+
+    assert response.status_code == 404
+
+
+def test_delete_unknown_clinician_returns_404(client, admin_headers, clinicians_url):
+    """Verify that deleting a nonexistent account returns HTTP 404."""
+    response = client.delete(f"{clinicians_url}/{uuid.uuid4()}", headers=admin_headers)
+
+    assert response.status_code == 404
+
+
+def test_delete_an_administrator_returns_404(
+    client, admin_headers, clinicians_url, admin_id
+):
+    """Verify that an administrator can never be deleted through the clinician endpoints."""
+    response = client.delete(f"{clinicians_url}/{admin_id}", headers=admin_headers)
+
+    assert response.status_code == 404
+
+
+def test_delete_clinician_with_an_invalid_id_returns_422(
+    client, admin_headers, clinicians_url
+):
+    """Verify that an identifier that is not a UUID is rejected."""
+    response = client.delete(f"{clinicians_url}/not-a-uuid", headers=admin_headers)
+
+    assert response.status_code == 422
+
+
+def test_delete_requires_an_administrator(
+    client, clinician_headers, clinicians_url, created_clinician
+):
+    """Verify that anonymous callers and clinicians cannot delete accounts."""
+    url = f"{clinicians_url}/{created_clinician['user_id']}"
+
+    anonymous = client.delete(url)
+    as_clinician = client.delete(url, headers=clinician_headers)
+
+    assert anonymous.status_code == 401
+    assert as_clinician.status_code == 403
+
+
+def test_delete_does_not_notify_the_gateway_again(
+    client, admin_headers, clinicians_url, created_clinician
+):
+    """Verify that deletion does not repeat the revocation notice already sent."""
+    calls = []
+    client.app.state.gateway_notifier = SimpleNamespace(notify_revoked=calls.append)
+    url = f"{clinicians_url}/{created_clinician['user_id']}"
+    client.post(f"{url}/revoke", headers=admin_headers)
+
+    client.delete(url, headers=admin_headers)
+
+    assert calls == [uuid.UUID(created_clinician["user_id"])]
+
+#endregion
