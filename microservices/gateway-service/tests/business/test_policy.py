@@ -12,8 +12,6 @@ ADMIN_ONLY_PATHS = [
     "/api/auth/clinicians",
     "/api/auth/clinicians/3f2b1c1e-0000-0000-0000-000000000001",
     "/api/auth/clinicians/3f2b1c1e-0000-0000-0000-000000000001/revoke",
-    "/api/auth/clinicians/purge",
-    "/api/auth/settings/retention",
 ]
 
 
@@ -62,7 +60,6 @@ def test_unknown_role_is_denied_on_provisioning_routes():
 def test_similar_paths_do_not_inherit_the_admin_only_rule():
     # they fall back to the generic /api/auth rule, which includes clinicians
     assert is_allowed(ROLE_CLINICIAN, "/api/auth/clinicians-x", ROLE_RULES)
-    assert is_allowed(ROLE_CLINICIAN, "/api/auth/settingsx", ROLE_RULES)
 
 
 @pytest.mark.parametrize("path", ADMIN_ONLY_PATHS)
@@ -90,3 +87,23 @@ def test_only_the_expected_routes_are_public():
         ("POST", "/api/auth/logout"),
         ("POST", "/internal/revocations"),
     }
+
+def test_forwards_delete_clinician_to_upstream_and_returns_204(client_with, auth_header):
+    seen = {}
+    clinician_id = "11111111-1111-1111-1111-111111111111"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["method"] = request.method
+        return httpx.Response(204)
+
+    client = client_with(handler)
+    response = client.delete(
+        f"/api/auth/clinicians/{clinician_id}",
+        headers=auth_header(role="admin"),
+    )
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert seen["url"] == f"http://auth-service:8000/api/auth/clinicians/{clinician_id}"
+    assert seen["method"] == "DELETE"

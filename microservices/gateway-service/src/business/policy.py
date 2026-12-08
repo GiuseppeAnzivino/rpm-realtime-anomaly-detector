@@ -13,7 +13,6 @@ PUBLIC_ROUTES = {
 ROLE_RULES: dict[str, frozenset[str]] = {
     "/api/auth": frozenset({ROLE_ADMIN, ROLE_CLINICIAN}),
     "/api/auth/clinicians": frozenset({ROLE_ADMIN}),
-    "/api/auth/settings": frozenset({ROLE_ADMIN}),
 }
 
 
