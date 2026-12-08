@@ -15,6 +15,8 @@ from datetime import datetime, timedelta, timezone
 # Third-party testing and ORM imports
 import pytest
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy import delete, func, select
+
 
 # Internal application import
 from data.enums import UserRole
@@ -142,3 +144,34 @@ def test_refresh_token_revoked_at_is_persisted(session, user):
     assert stored.revoked_at.replace(tzinfo=None) == revoked_at
 
 #endregion
+
+#region Deletion Tests
+
+def test_refresh_tokens_are_deleted_with_their_user(
+    foreign_key_session, clinician_email, now
+):
+    """Verify that deleting a user also deletes its refresh tokens through the foreign key cascade."""
+    user = User(
+        email=clinician_email,
+        password_hash="not-a-real-hash",
+        full_name="Mario Rossi",
+        role=UserRole.CLINICIAN,
+    )
+    foreign_key_session.add(user)
+    foreign_key_session.commit()
+    foreign_key_session.add(
+        RefreshToken(
+            user_id=user.user_id,
+            token_hash="a" * 64,
+            expires_at=now + timedelta(days=7),
+        )
+    )
+    foreign_key_session.commit()
+
+    foreign_key_session.execute(delete(User).where(User.user_id == user.user_id))
+    foreign_key_session.commit()
+
+    remaining = foreign_key_session.scalar(
+        select(func.count()).select_from(RefreshToken)
+    )
+    assert remaining == 0

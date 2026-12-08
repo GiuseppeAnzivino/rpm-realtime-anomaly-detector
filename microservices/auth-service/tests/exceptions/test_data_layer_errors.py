@@ -14,6 +14,7 @@ import pytest
 # Internal application import
 from exceptions import (
     AccountRevokedError,
+    AccountNotRevokedError,
     DataLayerError,
     DuplicateEmailError,
     UserNotFoundError,
@@ -35,7 +36,7 @@ def test_data_layer_error_is_an_exception():
 
 @pytest.mark.parametrize(
     "error_class",
-    [DuplicateEmailError, UserNotFoundError, AccountRevokedError],
+    [DuplicateEmailError, UserNotFoundError, AccountRevokedError, AccountNotRevokedError],
 )
 def test_specific_errors_are_data_layer_errors(error_class):
     """
@@ -61,6 +62,7 @@ def test_specific_errors_are_data_layer_errors(error_class):
         (UserNotFoundError, "No user with id 42"),
         (DuplicateEmailError, "A user with this email already exists"),
         (AccountRevokedError, "The account has been revoked"),
+        (AccountNotRevokedError, "The account must be revoked before it can be deleted"),
     ],
 )
 def test_errors_keep_their_message(error_class, message):

@@ -22,6 +22,7 @@ from business.services import ClinicianService, RetentionService
 from data.models import User
 from exceptions import (
     AccountRevokedError,
+    AccountNotRevokedError,
     DuplicateEmailError,
     UserNotFoundError,
 )
@@ -182,6 +183,44 @@ def revoke_clinician(
         raise HTTPException(
             status_code=404,
             detail="Clinician not found",
+        )
+
+#endregion
+
+#region Clinician Account Deletion Endpoints
+
+@router.delete(
+    "/clinicians/{user_id}",
+    status_code=204,
+    dependencies=[Depends(require_admin)],
+)
+def delete_clinician(
+    user_id: uuid.UUID,
+    service: ClinicianService = Depends(get_clinician_service),
+) -> None:
+    """
+    Permanently delete a revoked clinician account.
+
+    The account must have been revoked first. Its refresh tokens are
+    deleted together with it.
+
+    Raises:
+        HTTPException: 401 or 403 if the caller is not an administrator;
+            404 if the clinician does not exist; 409 if the account
+            has not been revoked yet.
+    """
+
+    try:
+        service.delete(user_id)
+    except UserNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Clinician not found",
+        )
+    except AccountNotRevokedError:
+        raise HTTPException(
+            status_code=409,
+            detail="An account must be revoked before it can be deleted",
         )
 
 #endregion

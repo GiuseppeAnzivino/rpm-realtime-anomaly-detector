@@ -1,6 +1,6 @@
 """BUSINESS LAYER (CLINICIAN SERVICE)
     Description: Clinician account management of the Auth-Service microservice.
-    Responsibility: Creates, lists, updates and revokes clinician accounts; on revocation it closes the refresh tokens of the account and notifies the registered callback.
+    Responsibility: Creates, lists, updates, revokes and deletes clinician accounts; on revocation it closes the refresh tokens of the account and notifies the registered callback.
     Independence: Uses only the repositories and the password module; it knows nothing about HTTP.
 """
 
@@ -23,7 +23,8 @@ from data.models import User
 from data.repositories import RefreshTokenRepository, UserRepository
 
 # Application exceptions
-from exceptions import AccountRevokedError, UserNotFoundError
+# Application exceptions
+from exceptions import AccountNotRevokedError, AccountRevokedError, UserNotFoundError
 
 #endregion
 
@@ -173,6 +174,32 @@ class ClinicianService:
         self._refresh_tokens.revoke_all_for_user(user.user_id, now)
         if self._on_revoked is not None:
             self._on_revoked(user.user_id)
+
+    #endregion
+
+    #region Account Deletion
+
+    def delete(self, user_id: uuid.UUID) -> None:
+        """
+            Permanently delete a revoked clinician account.
+
+            Deletion is a deliberate second step after revocation: an account
+            that has not been revoked yet cannot be deleted. The refresh tokens
+            of the account are removed together with it.
+
+            Args:
+                user_id: The unique identifier of the clinician.
+
+            Raises:
+                UserNotFoundError: If no clinician has this identifier.
+                AccountNotRevokedError: If the account has not been revoked yet.
+        """
+        user = self._require_clinician(user_id)
+        if user.revoked_at is None:
+            raise AccountNotRevokedError("An account must be revoked before it can be deleted")
+
+        self._refresh_tokens.delete_all_for_user(user.user_id)
+        self._users.remove(user.user_id)
 
     #endregion
 

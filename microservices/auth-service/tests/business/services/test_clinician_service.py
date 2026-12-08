@@ -26,6 +26,7 @@ from data.models import RefreshToken
 # Application exceptions
 from exceptions import (
     AccountRevokedError,
+    AccountNotRevokedError,
     DuplicateEmailError,
     InvalidCredentialsError,
     InvalidTokenError,
@@ -243,6 +244,84 @@ def test_revoked_clinician_can_no_longer_login_or_refresh(
         service.login(clinician_email, password)
     with pytest.raises(InvalidTokenError):
         service.refresh(session_tokens.refresh_token)
+
+#endregion
+
+#region Clinician Deletion Tests
+
+def test_delete_removes_a_revoked_clinician(clinician_service, repository, clinician):
+    """Verify that a revoked clinician is permanently removed from the database."""
+    user_id = clinician.user_id
+    clinician_service.revoke(user_id)
+
+    clinician_service.delete(user_id)
+
+    assert repository.get_by_id(user_id) is None
+
+
+def test_delete_removes_the_refresh_tokens_of_the_user(
+    clinician_service, repository, refresh_repository, build_user, clinician, now
+):
+    """Verify that every refresh token of the deleted clinician is removed.
+
+        The token of another user must stay untouched.
+    """
+    other = repository.add(build_user(email="other@example.com", full_name="Other"))
+    expires = now + timedelta(days=7)
+    for token_hash, owner in (("a" * 64, clinician), ("b" * 64, clinician), ("c" * 64, other)):
+        refresh_repository.add(
+            RefreshToken(user_id=owner.user_id, token_hash=token_hash, expires_at=expires)
+        )
+    clinician_service.revoke(clinician.user_id)
+
+    clinician_service.delete(clinician.user_id)
+
+    assert refresh_repository.get_by_hash("a" * 64) is None
+    assert refresh_repository.get_by_hash("b" * 64) is None
+    assert refresh_repository.get_by_hash("c" * 64) is not None
+
+
+def test_delete_rejects_a_clinician_that_is_not_revoked(
+    clinician_service, repository, refresh_repository, clinician, now
+):
+    """Verify that an active clinician cannot be deleted and nothing is removed."""
+    refresh_repository.add(
+        RefreshToken(
+            user_id=clinician.user_id,
+            token_hash="a" * 64,
+            expires_at=now + timedelta(days=7),
+        )
+    )
+
+    with pytest.raises(AccountNotRevokedError):
+        clinician_service.delete(clinician.user_id)
+
+    assert repository.get_by_id(clinician.user_id) is not None
+    assert refresh_repository.get_by_hash("a" * 64) is not None
+
+
+def test_delete_raises_for_an_unknown_user(clinician_service):
+    """Verify that deleting a nonexistent account is reported as not found."""
+    with pytest.raises(UserNotFoundError):
+        clinician_service.delete(uuid.uuid4())
+
+
+def test_delete_raises_for_an_administrator(clinician_service, repository, admin):
+    """Verify that an administrator can never be deleted through the clinician operations."""
+    with pytest.raises(UserNotFoundError):
+        clinician_service.delete(admin.user_id)
+
+    assert repository.get_by_id(admin.user_id) is not None
+
+
+def test_delete_does_not_notify(notifying_service, on_revoked, clinician):
+    """Verify that deleting an already revoked account does not repeat the revocation notice."""
+    notifying_service.revoke(clinician.user_id)
+    on_revoked.reset_mock()
+
+    notifying_service.delete(clinician.user_id)
+
+    on_revoked.assert_not_called()
 
 #endregion
 

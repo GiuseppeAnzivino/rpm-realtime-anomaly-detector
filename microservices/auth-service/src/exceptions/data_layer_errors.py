@@ -45,5 +45,7 @@ class AccountRevokedError(DataLayerError):
         A revoked account is waiting to be purged, so it can no longer be edited.
     """
 
+class AccountNotRevokedError(DataLayerError):
+    """Raised when an operation requires a revoked account but the account is still active."""
 
 #endregion
