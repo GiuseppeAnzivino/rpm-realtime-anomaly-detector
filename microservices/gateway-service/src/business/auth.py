@@ -22,6 +22,7 @@ class InvalidTokenError(Exception):
 class Caller:
     user_id: str
     role: str
+    exp: float
 
 
 def validate_access_token(token: str, secret: str, algorithm: str = "HS256") -> Caller:
@@ -43,4 +44,8 @@ def validate_access_token(token: str, secret: str, algorithm: str = "HS256") -> 
     if role is None:
         raise InvalidTokenError("Unknown role")
 
-    return Caller(user_id=str(claims["sub"]), role=role)
+    return Caller(
+        user_id=str(claims["sub"]),
+        role=role,
+        exp=float(claims["exp"]),
+    )

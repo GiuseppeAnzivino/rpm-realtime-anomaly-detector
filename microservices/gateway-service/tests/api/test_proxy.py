@@ -193,3 +193,35 @@ def test_forwards_delete_clinician_to_upstream_and_returns_204(client_with, auth
     assert response.content == b""
     assert seen["url"] == f"http://auth-service:8000/api/auth/clinicians/{clinician_id}"
     assert seen["method"] == "DELETE"
+
+def test_revoked_user_gets_401_and_is_not_forwarded(client_with, auth_header):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200)
+
+    client = client_with(handler)
+    client.app.state.revoked_users.add("42")  # sub of auth_header()
+
+    response = client.get("/api/auth/me", headers=auth_header())
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Account revoked"}
+    assert calls == []
+
+
+def test_other_users_are_not_affected_by_a_revocation(client_with, auth_header):
+    client = client_with(lambda request: httpx.Response(200))
+    client.app.state.revoked_users.add("someone-else")
+
+    response = client.get("/api/auth/me", headers=auth_header())
+
+    assert response.status_code == 200
+
+
+def test_revoked_user_can_still_reach_the_public_routes(client_with):
+    client = client_with(lambda request: httpx.Response(200))
+    client.app.state.revoked_users.add("42")
+
+    assert client.post("/api/auth/login").status_code == 200

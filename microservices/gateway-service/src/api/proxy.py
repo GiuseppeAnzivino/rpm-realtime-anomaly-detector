@@ -44,9 +44,10 @@ async def forward(request: Request):
             caller = validate_access_token(token, settings.jwt_secret, settings.jwt_algorithm)
         except InvalidTokenError:
             return _error(401, "Invalid or expired access token")
+        if request.app.state.revoked_users.is_revoked(caller.user_id):
+            return _error(401, "Account revoked")
         if not is_allowed(caller.role, path):
             return _error(403, "Insufficient permissions")
-
     upstream = find_upstream(path, settings.routes)
     if upstream is None:
         return _error(404, "No route configured for this path")

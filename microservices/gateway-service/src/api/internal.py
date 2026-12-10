@@ -19,7 +19,7 @@ async def user_revoked(
     request: Request,
     x_internal_key: str | None = Header(default=None),
 ) -> None:
-    """Close the websocket connections of a user whose account was revoked."""
+    """Record the revocation of a user and close their websocket connections."""
     expected = request.app.state.settings.internal_api_key
     if (
         not expected
@@ -27,4 +27,8 @@ async def user_revoked(
         or not hmac.compare_digest(x_internal_key.encode(), expected.encode())
     ):
         raise HTTPException(status_code=401, detail="Invalid internal key")
-    await request.app.state.ws_manager.close_user(str(body.user_id))
+
+    user_id = str(body.user_id)
+    # Record first, so a reconnection attempted right after the close is already refused
+    request.app.state.revoked_users.add(user_id)
+    await request.app.state.ws_manager.close_user(user_id)

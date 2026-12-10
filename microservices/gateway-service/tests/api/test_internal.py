@@ -123,3 +123,27 @@ def test_notice_for_another_user_leaves_the_connection_open(client, notice, make
 
         websocket.send_text("ping")
         assert websocket.receive_text() == "pong"
+
+def test_valid_notice_records_the_revocation(client, app, notice):
+    user_id = uuid.uuid4()
+
+    client.post(URL, json=notice(user_id), headers=GOOD)
+
+    assert app.state.revoked_users.is_revoked(str(user_id))
+
+
+def test_wrong_key_does_not_record_the_revocation(client, app, notice):
+    user_id = uuid.uuid4()
+
+    client.post(URL, json=notice(user_id), headers=BAD)
+
+    assert not app.state.revoked_users.is_revoked(str(user_id))
+
+
+def test_notice_for_another_user_does_not_revoke_this_one(client, app, notice):
+    revoked_id = uuid.uuid4()
+    other_id = uuid.uuid4()
+
+    client.post(URL, json=notice(revoked_id), headers=GOOD)
+
+    assert not app.state.revoked_users.is_revoked(str(other_id))

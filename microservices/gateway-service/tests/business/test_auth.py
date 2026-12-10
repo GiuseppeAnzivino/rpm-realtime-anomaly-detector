@@ -34,7 +34,9 @@ def fixture_make_token():
 
 def test_valid_admin_token_returns_the_caller(make_token):
     caller = validate_access_token(make_token(), SECRET)
-    assert caller == Caller(user_id="42", role=ROLE_ADMIN)
+
+    assert caller.user_id == "42"
+    assert caller.role == ROLE_ADMIN
 
 
 def test_valid_clinician_token_maps_the_role(make_token):
@@ -82,3 +84,11 @@ def test_token_with_none_algorithm_is_rejected():
     forged = jwt.encode({"sub": "1", "role": "admin", "type": "access"}, None, algorithm="none")
     with pytest.raises(InvalidTokenError):
         validate_access_token(forged, SECRET)
+
+def test_caller_exposes_the_token_expiry(make_token):
+    expires = datetime.now(timezone.utc) + timedelta(minutes=15)
+
+    caller = validate_access_token(make_token(exp=expires), SECRET)
+
+    # exp is stored in whole seconds
+    assert caller.exp == int(expires.timestamp())
