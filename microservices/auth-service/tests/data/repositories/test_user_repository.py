@@ -1,6 +1,6 @@
 """TEST SUITE (UNIT TESTS)
     Description: Contains unit tests for validating the UserRepository implementation and the email normalization utility of the Auth-Service microservice.
-    Responsibility: Verifies user creation, retrieval, updates, deletion, email normalization, duplicate email handling, transaction rollback, database integrity constraints, behavior when requested users do not exist, listing by role, account revocation and purge of old revoked clinicians.
+    Responsibility: Verifies user creation, retrieval, updates, deletion together with the refresh tokens of the user, email normalization, duplicate email handling, transaction rollback, database integrity constraints, behavior when requested users do not exist, listing by role and account revocation.
     Independence: Uses pytest, SQLAlchemy, and an isolated in-memory SQLite database to test repository operations without requiring an external database instance or other application services.
 """
 
@@ -29,7 +29,6 @@ from data.repositories import RefreshTokenRepository, UserRepository
 #region Test Configuration
 
 NOW = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
-TOKEN_HASH = "a" * 64
 
 #endregion
 
