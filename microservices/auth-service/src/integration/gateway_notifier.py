@@ -40,19 +40,30 @@ class GatewayNotifier:
         """
             Tell the gateway to close the sessions of a revoked user.
 
-            Never raises: on any HTTP or network error a warning is logged.
+            A network error is retried once; any other failure is not. Never
+            raises: when the notice cannot be delivered a warning is logged.
 
             Args:
                 user_id: The identifier of the revoked user.
         """
-        try:
-            response = self._client.post(
-                self._url,
-                json={"user_id": str(user_id)},
-                headers={"X-Internal-Key": self._api_key},
-            )
-            response.raise_for_status()
-        except httpx.HTTPError:
-            logger.warning(
-                "Could not notify the gateway of the revocation of %s", user_id
-            )
+        for attempt in (1, 2):
+            try:
+                response = self._client.post(
+                    self._url,
+                    json={"user_id": str(user_id)},
+                    headers={"X-Internal-Key": self._api_key},
+                )
+                response.raise_for_status()
+                return
+            except httpx.TransportError as error:
+                if attempt == 2:
+                    logger.warning(
+                        "Could not notify the gateway of the revocation of %s: %s",
+                        user_id, error,
+                    )
+            except httpx.HTTPError as error:
+                logger.warning(
+                    "Could not notify the gateway of the revocation of %s: %s",
+                    user_id, error,
+                )
+                return

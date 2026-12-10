@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import cast
 
 # Third-party
-from sqlalchemy import CursorResult, select, update, delete
+from sqlalchemy import CursorResult, select, delete
 from sqlalchemy.orm import Session
 
 # Data layer
@@ -81,67 +81,32 @@ class RefreshTokenRepository:
 
     #endregion
 
-    #region Token Revocation
+    #region Token Deletion
 
-    def revoke(self, token_hash: str, revoked_at: datetime) -> bool:
+    def delete_by_hash(self, token_hash: str) -> bool:
         """
-            Revoke a refresh token that is not yet revoked.
+            Delete a refresh token by the SHA-256 hash of its value.
 
-            The operation is a single conditional UPDATE, so it is atomic: if two
-            requests revoke the same token concurrently, only one of them gets
-            ``True``. Revoking an unknown or already revoked token is not an
-            error and leaves the stored data untouched.
+            The operation is a single DELETE, so it is atomic: if two requests
+            delete the same token concurrently, only one of them gets ``True``.
+            Deleting an unknown token is not an error and leaves the stored
+            data untouched.
 
             Args:
                 token_hash: The hexadecimal SHA-256 hash of the token.
-                revoked_at: The revocation time to store.
 
             Returns:
-                ``True`` if this call revoked the token, ``False`` if the token
-                does not exist or was already revoked.
+                ``True`` if this call deleted the token, ``False`` if the token
+                does not exist.
         """
-        statement = (
-            update(RefreshToken)
-            .where(
-                RefreshToken.token_hash == token_hash,
-                RefreshToken.revoked_at.is_(None),
-            )
-            .values(revoked_at=revoked_at)
-        )
+        statement = delete(RefreshToken).where(RefreshToken.token_hash == token_hash)
         result = cast(CursorResult, self._session.execute(statement))
         self._session.commit()
         return result.rowcount == 1
 
-    def revoke_all_for_user(self, user_id: uuid.UUID, revoked_at: datetime) -> int:
-        """
-            Revoke every refresh token of a user that is not yet revoked.
-
-            Args:
-                user_id: The unique identifier of the user.
-                revoked_at: The revocation time to store.
-
-            Returns:
-                The number of tokens revoked.
-        """
-        statement = (
-            update(RefreshToken)
-            .where(
-                RefreshToken.user_id == user_id,
-                RefreshToken.revoked_at.is_(None),
-            )
-            .values(revoked_at=revoked_at)
-        )
-        result = cast(CursorResult, self._session.execute(statement))
-        self._session.commit()
-        return result.rowcount
-
-    #endregion
-
-    #region Token Deletion
-
     def delete_all_for_user(self, user_id: uuid.UUID) -> int:
         """
-            Delete every refresh token of a user, open or revoked.
+            Delete every refresh token of a user.
 
             Args:
                 user_id: The unique identifier of the user.
@@ -150,6 +115,32 @@ class RefreshTokenRepository:
                 The number of tokens deleted.
         """
         statement = delete(RefreshToken).where(RefreshToken.user_id == user_id)
+        result = cast(CursorResult, self._session.execute(statement))
+        self._session.commit()
+        return result.rowcount
+
+    def delete_expired_for_user(self, user_id: uuid.UUID, now: datetime) -> int:
+        """
+            Delete the expired refresh tokens of a user.
+
+            Called at login so that the table does not accumulate tokens that
+            were never presented again.
+
+            Args:
+                user_id: The unique identifier of the user.
+                now: The current time; tokens expiring at or before it are deleted.
+
+            Returns:
+                The number of tokens deleted.
+        """
+        statement = (
+            delete(RefreshToken)
+            .where(
+                RefreshToken.user_id == user_id,
+                RefreshToken.expires_at <= now,
+            )
+            .execution_options(synchronize_session="fetch")
+        )
         result = cast(CursorResult, self._session.execute(statement))
         self._session.commit()
         return result.rowcount

@@ -18,6 +18,9 @@ class Settings:
     # Shared with the auth-service: authenticates the internal revocation endpoint.
     # Empty means the endpoint rejects every request.
     internal_api_key: str = ""
+    # How long a revocation is remembered, in seconds. It must not be shorter than
+    # the access token lifetime of the auth-service (access_token_minutes * 60).
+    access_token_ttl: float = 15 * 60
 
 
 def parse_routes(raw: str) -> dict[str, str]:
@@ -56,4 +59,5 @@ def load_settings(env=None) -> Settings:
         routes=parse_routes(env.get("UPSTREAM_ROUTES", "")),
         timeout=float(env.get("UPSTREAM_TIMEOUT", "10")),
         internal_api_key=env.get("INTERNAL_API_KEY", ""),
+        access_token_ttl=float(env.get("ACCESS_TOKEN_TTL", str(15 * 60))),
     )

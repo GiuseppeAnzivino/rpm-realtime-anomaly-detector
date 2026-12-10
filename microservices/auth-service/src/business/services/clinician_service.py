@@ -23,7 +23,6 @@ from data.models import User
 from data.repositories import RefreshTokenRepository, UserRepository
 
 # Application exceptions
-# Application exceptions
 from exceptions import AccountNotRevokedError, AccountRevokedError, UserNotFoundError
 
 #endregion
@@ -51,7 +50,7 @@ class ClinicianService:
 
             Args:
                 users: The repository used to store and look up users.
-                refresh_tokens: The repository used to revoke refresh tokens.
+                refresh_tokens: The repository used to delete refresh tokens.
                 clock: A function returning the current UTC time.
                 on_revoked: Called with the user id after an account is revoked; None to disable
         """
@@ -154,10 +153,9 @@ class ClinicianService:
             Revoke a clinician account.
 
             The account is disabled with the revocation time recorded, then all
-            of its refresh tokens are revoked, so no new access token can be
+            of its refresh tokens are deleted, so no new access token can be
             issued. The operation is idempotent: revoking an already revoked
-            account changes nothing, so the original revocation time (which
-            starts the purge period) is kept.
+            account changes nothing and does not notify again.
 
             Args:
                 user_id: The unique identifier of the clinician.
@@ -169,12 +167,10 @@ class ClinicianService:
         if user.revoked_at is not None:
             return
 
-        now = self._clock()
-        self._users.set_revoked(user.user_id, now)
-        self._refresh_tokens.revoke_all_for_user(user.user_id, now)
+        self._users.set_revoked(user.user_id, self._clock())
+        self._refresh_tokens.delete_all_for_user(user.user_id)
         if self._on_revoked is not None:
             self._on_revoked(user.user_id)
-
     #endregion
 
     #region Account Deletion

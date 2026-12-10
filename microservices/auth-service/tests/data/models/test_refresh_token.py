@@ -35,7 +35,7 @@ def test_refresh_token_defaults_are_applied_on_persist(session, user):
         user: The persisted user owning the token.
 
     Asserts:
-        The token has a generated UUID, a creation time and no revocation time.
+        The token has a generated UUID and a creation time.
     """
     token = RefreshToken(
         user_id=user.user_id,
@@ -49,7 +49,6 @@ def test_refresh_token_defaults_are_applied_on_persist(session, user):
 
     assert isinstance(stored.token_id, uuid.UUID)
     assert isinstance(stored.created_at, datetime)
-    assert stored.revoked_at is None
     assert stored.user_id == user.user_id
 
 #endregion
@@ -115,36 +114,6 @@ def test_refresh_token_owner_is_required(session):
 
 #endregion
 
-#region Revocation Tests
-
-def test_refresh_token_revoked_at_is_persisted(session, user):
-    """
-    Verify that the revocation time of a token is stored.
-
-    Args:
-        session: The SQLAlchemy session connected to the in-memory test database.
-        user: The persisted user owning the token.
-
-    Asserts:
-        The stored token has the revocation time that was set.
-        SQLite returns naive datetimes, so the comparison ignores the time zone.
-    """
-    revoked_at = datetime(2026, 11, 29, 10, 0, 0)
-    token = RefreshToken(
-        user_id=user.user_id,
-        token_hash="e" * 64,
-        expires_at=datetime(2026, 12, 29, 10, 0, 0),
-        revoked_at=revoked_at,
-    )
-    session.add(token)
-    session.commit()
-
-    stored = session.get(RefreshToken, token.token_id)
-
-    assert stored.revoked_at.replace(tzinfo=None) == revoked_at
-
-#endregion
-
 #region Deletion Tests
 
 def test_refresh_tokens_are_deleted_with_their_user(
@@ -175,3 +144,5 @@ def test_refresh_tokens_are_deleted_with_their_user(
         select(func.count()).select_from(RefreshToken)
     )
     assert remaining == 0
+
+#endregion

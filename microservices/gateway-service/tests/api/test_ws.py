@@ -1,5 +1,6 @@
 import asyncio
 import json
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -130,3 +131,49 @@ def test_close_user_ignores_a_socket_that_is_already_closing():
     manager.connect("u1", FakeSocket(fail=True))
 
     assert asyncio.run(manager.close_user("u1")) == 1
+
+def test_close_at_expiry_closes_with_the_token_expired_code():
+    socket = FakeSocket()
+
+    asyncio.run(ws._close_at_expiry(socket, time.time() - 1))
+
+    assert socket.closed_with == ws.TOKEN_EXPIRED
+
+
+def test_close_at_expiry_ignores_a_socket_that_is_already_closing():
+    asyncio.run(ws._close_at_expiry(FakeSocket(fail=True), time.time() - 1))
+
+
+def test_connection_is_closed_when_the_access_token_expires(auth_header):
+    # exp is stored in whole seconds, so leave a few seconds of margin
+    token = auth_header(minutes=3 / 60)["Authorization"].split()[1]
+    client = TestClient(create_app(Settings(cors_origins=[], jwt_secret=SECRET)))
+    with client.websocket_connect("/ws") as websocket:
+        websocket.send_text(json.dumps({"type": "auth", "token": token}))
+        assert websocket.receive_text() == "authenticated"
+        with pytest.raises(WebSocketDisconnect) as closed:
+            websocket.receive_text()
+    assert closed.value.code == ws.TOKEN_EXPIRED
+
+
+def test_revoked_user_cannot_open_a_connection(auth_header):
+    token = auth_header()["Authorization"].split()[1]
+    app = create_app(Settings(cors_origins=[], jwt_secret=SECRET))
+    app.state.revoked_users.add("42")
+    client = TestClient(app)
+    with client.websocket_connect("/ws") as websocket:
+        websocket.send_text(json.dumps({"type": "auth", "token": token}))
+        with pytest.raises(WebSocketDisconnect) as closed:
+            websocket.receive_text()
+    assert closed.value.code == 1008
+    assert app.state.ws_manager.count == 0
+
+
+def test_other_users_can_still_connect_when_someone_is_revoked(auth_header):
+    token = auth_header()["Authorization"].split()[1]
+    app = create_app(Settings(cors_origins=[], jwt_secret=SECRET))
+    app.state.revoked_users.add("someone-else")
+    client = TestClient(app)
+    with client.websocket_connect("/ws") as websocket:
+        websocket.send_text(json.dumps({"type": "auth", "token": token}))
+        assert websocket.receive_text() == "authenticated"

@@ -109,7 +109,6 @@ def test_login_stores_only_the_hash_of_the_refresh_token(
     assert stored is not None
     assert stored.user_id == login_user.user_id
     assert stored.token_hash != result.refresh_token
-    assert stored.revoked_at is None
 
 
 def test_login_refresh_token_expires_after_the_configured_days(
@@ -129,15 +128,26 @@ def test_failed_login_does_not_store_a_refresh_token(service, session, login_ema
 
     assert session.query(RefreshToken).count() == 0
 
+def test_login_deletes_the_expired_tokens_of_the_user(
+    service, refresh_repository, clock, login_email, password, token_settings, now
+):
+    """Verify that a login removes the expired refresh tokens of that user."""
+    first = service.login(login_email, password)
+    clock.return_value = now + timedelta(days=token_settings.refresh_token_days + 1)
+
+    service.login(login_email, password)
+
+    assert refresh_repository.get_by_hash(hash_refresh_token(first.refresh_token)) is None
+
 #endregion
 
 #region Refresh Tests
 
-def test_refresh_returns_new_tokens_and_revokes_the_old_one(
+def test_refresh_returns_new_tokens_and_deletes_the_old_one(
     service, refresh_repository, login_user, login_email, password, token_settings,
     access_token_expires_in
 ):
-    """Verify that refreshing issues a new token pair and revokes the presented refresh token."""
+    """Verify that refreshing issues a new token pair and deletes the presented refresh token."""
     first = service.login(login_email, password)
 
     second = service.refresh(first.refresh_token)
@@ -148,8 +158,8 @@ def test_refresh_returns_new_tokens_and_revokes_the_old_one(
     assert second.refresh_token != first.refresh_token
     assert second.expires_in == access_token_expires_in
     assert claims["sub"] == str(login_user.user_id)
-    assert old.revoked_at is not None
-    assert new.revoked_at is None
+    assert old is None
+    assert new is not None
 
 
 def test_refresh_token_can_be_used_only_once(service, login_email, password):
@@ -189,8 +199,8 @@ def test_refresh_rejects_a_token_at_the_exact_expiry_time(
         service.refresh(result.refresh_token)
 
 
-def test_refresh_rejects_a_token_revoked_by_logout(service, login_email, password):
-    """Verify that a refresh token revoked by logout cannot be used to refresh."""
+def test_refresh_rejects_a_token_deleted_by_logout(service, login_email, password):
+    """Verify that a refresh token deleted by logout cannot be used to refresh."""
     result = service.login(login_email, password)
     service.logout(result.refresh_token)
 
@@ -220,13 +230,13 @@ def test_refresh_rejects_a_token_of_a_deleted_user(
         service.refresh(result.refresh_token)
 
 
-def test_refresh_rejects_a_token_revoked_by_a_concurrent_request(
+def test_refresh_rejects_a_token_deleted_by_a_concurrent_request(
     repository, clock, login_user, token_settings, now
 ):
-    """Verify that a refresh fails and issues nothing when another request revokes the token first.
+    """Verify that a refresh fails and issues nothing when another request deletes the token first.
 
-        The refresh token repository is mocked so that the atomic revocation reports
-        that the token was already revoked after the initial checks passed.
+        The refresh token repository is mocked so that the atomic deletion reports
+        that the token was already gone after the initial checks passed.
     """
     refresh_tokens = Mock(spec=RefreshTokenRepository)
     refresh_tokens.get_by_hash.return_value = RefreshToken(
@@ -234,7 +244,7 @@ def test_refresh_rejects_a_token_revoked_by_a_concurrent_request(
         token_hash="a" * 64,
         expires_at=now + timedelta(days=1),
     )
-    refresh_tokens.revoke.return_value = False
+    refresh_tokens.delete_by_hash.return_value = False
     service = AuthService(repository, refresh_tokens, token_settings, clock=clock)
 
     with pytest.raises(InvalidTokenError):
@@ -252,16 +262,16 @@ def test_invalid_refresh_token_is_an_authentication_error(service):
 
 #region Logout Tests
 
-def test_logout_revokes_the_refresh_token(
+def test_logout_deletes_the_refresh_token(
     service, refresh_repository, login_email, password
 ):
-    """Verify that logout marks the stored refresh token as revoked."""
+    """Verify that logout deletes the stored refresh token."""
     result = service.login(login_email, password)
 
     service.logout(result.refresh_token)
 
     stored = refresh_repository.get_by_hash(hash_refresh_token(result.refresh_token))
-    assert stored.revoked_at is not None
+    assert stored is None
 
 
 def test_logout_twice_does_not_raise(service, login_email, password):

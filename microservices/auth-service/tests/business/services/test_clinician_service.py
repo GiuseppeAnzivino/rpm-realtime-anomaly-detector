@@ -1,6 +1,6 @@
 """TEST SUITE (CLINICIAN SERVICE TESTS)
-    Description: Validates the clinician account service: creation, listing, update, revocation and revocation notices.
-    Responsibility: Ensures accounts are created with a hashed password, updated partially, protected when revoked or administrators, revoked together with all their refresh tokens, and announced to the registered callback exactly once.
+    Description: Validates the clinician account service: creation, listing, update, revocation, deletion and revocation notices.
+    Responsibility: Ensures accounts are created with a hashed password, updated partially, protected when revoked or administrators, deleted only after revocation, stripped of all their refresh tokens on revocation, and announced to the registered callback exactly once.
     Independence: Isolated service-level tests using an in-memory SQLite database and mocked time, without external services.
 """
 
@@ -185,12 +185,12 @@ def test_revoke_disables_the_account_and_stores_the_time(clinician_service, clin
     assert ensure_utc(clinician.revoked_at) == now
 
 
-def test_revoke_revokes_all_the_refresh_tokens_of_the_user(
+def test_revoke_deletes_all_the_refresh_tokens_of_the_user(
     clinician_service, repository, refresh_repository, build_user, clinician, now
 ):
-    """Verify that every open refresh token of the revoked clinician is invalidated.
+    """Verify that every refresh token of the revoked clinician is deleted.
 
-        The token of another user must stay open.
+        The token of another user must stay untouched.
     """
     other = repository.add(build_user(email="other@example.com", full_name="Other"))
     expires = now + timedelta(days=7)
@@ -201,15 +201,15 @@ def test_revoke_revokes_all_the_refresh_tokens_of_the_user(
 
     clinician_service.revoke(clinician.user_id)
 
-    assert refresh_repository.get_by_hash("a" * 64).revoked_at is not None
-    assert refresh_repository.get_by_hash("b" * 64).revoked_at is not None
-    assert refresh_repository.get_by_hash("c" * 64).revoked_at is None
+    assert refresh_repository.get_by_hash("a" * 64) is None
+    assert refresh_repository.get_by_hash("b" * 64) is None
+    assert refresh_repository.get_by_hash("c" * 64) is not None
 
 
 def test_revoke_twice_keeps_the_first_revocation_time(
     clinician_service, clock, clinician, now
 ):
-    """Verify that revoking an already revoked account does not restart the purge period."""
+    """Verify that revoking an already revoked account keeps the original revocation time."""
     clinician_service.revoke(clinician.user_id)
     clock.return_value = now + timedelta(days=5)
 
@@ -262,17 +262,18 @@ def test_delete_removes_a_revoked_clinician(clinician_service, repository, clini
 def test_delete_removes_the_refresh_tokens_of_the_user(
     clinician_service, repository, refresh_repository, build_user, clinician, now
 ):
-    """Verify that every refresh token of the deleted clinician is removed.
+    """Verify that every refresh token left to the deleted clinician is removed.
 
-        The token of another user must stay untouched.
+        The tokens are added after the revocation to simulate leftovers, so the
+        deletion itself must remove them. The token of another user must stay untouched.
     """
     other = repository.add(build_user(email="other@example.com", full_name="Other"))
+    clinician_service.revoke(clinician.user_id)
     expires = now + timedelta(days=7)
     for token_hash, owner in (("a" * 64, clinician), ("b" * 64, clinician), ("c" * 64, other)):
         refresh_repository.add(
             RefreshToken(user_id=owner.user_id, token_hash=token_hash, expires_at=expires)
         )
-    clinician_service.revoke(clinician.user_id)
 
     clinician_service.delete(clinician.user_id)
 

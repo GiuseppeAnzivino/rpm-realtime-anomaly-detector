@@ -1,6 +1,6 @@
 """BUSINESS LAYER (AUTHENTICATION SERVICE)
     Description: Login, refresh and logout logic of the Auth-Service microservice.
-    Responsibility: Verifies the credentials of a user, issues JWT access tokens together with stored refresh tokens, rotates refresh tokens and revokes them on logout.
+    Responsibility: Verifies the credentials of a user, issues JWT access tokens together with stored refresh tokens, rotates refresh tokens and deletes them on logout.
     Independence: Uses only the repositories, the password module and the token module; it knows nothing about HTTP.
 """
 
@@ -14,14 +14,16 @@ from datetime import datetime, timedelta
 
 # Business layer
 from business.models import LoginResult
-from business.security import hash_password, needs_rehash, verify_password
-from business.time_utils import ensure_utc, utc_now
 from business.security import (
     TokenSettings,
     create_access_token,
     generate_refresh_token,
+    hash_password,
     hash_refresh_token,
+    needs_rehash,
+    verify_password,
 )
+from business.time_utils import ensure_utc, utc_now
 
 # Data layer
 from data.models import RefreshToken, User
@@ -58,7 +60,7 @@ class AuthService:
 
             Args:
                 users: The repository used to look up users.
-                refresh_tokens: The repository used to store and revoke refresh tokens.
+                refresh_tokens: The repository used to store and delete refresh tokens.
                 settings: The token settings.
                 clock: A function returning the current UTC time.
         """
@@ -76,6 +78,9 @@ class AuthService:
             A disabled account is rejected like a wrong password. If the stored
             hash was created with outdated Argon2 parameters, it is upgraded
             after the successful check.
+
+            The expired refresh tokens of the user are deleted at each login,
+            so abandoned sessions do not accumulate in the database.
 
             Args:
                 email: The email address of the user.
@@ -97,7 +102,9 @@ class AuthService:
         if needs_rehash(user.password_hash):
             self._users.set_password_hash(user.user_id, hash_password(password))
 
-        return self._issue_tokens(user, self._clock())
+        now = self._clock()
+        self._refresh_tokens.delete_expired_for_user(user.user_id, now)
+        return self._issue_tokens(user, now)
 
     #endregion
 
@@ -107,8 +114,9 @@ class AuthService:
         """
             Exchange a valid refresh token for a new access token and refresh token.
 
-            The presented token is revoked (rotation), so it can be used only once.
-            A token of a disabled or deleted user is rejected.
+            The presented token is deleted (rotation), so it can be used only
+            once. A token of a disabled or deleted user is rejected. An expired
+            token is deleted when it is presented.
 
             Args:
                 refresh_token: The plaintext refresh token.
@@ -117,25 +125,26 @@ class AuthService:
                 A new access token, a new refresh token and the access token lifetime.
 
             Raises:
-                InvalidTokenError: If the token is unknown, revoked, expired,
-                    belongs to a disabled or missing user, or was revoked by a
+                InvalidTokenError: If the token is unknown, already used, expired,
+                    belongs to a disabled or missing user, or was deleted by a
                     concurrent request.
         """
         now = self._clock()
         token_hash = hash_refresh_token(refresh_token)
         stored = self._refresh_tokens.get_by_hash(token_hash)
-        if (
-            stored is None
-            or stored.revoked_at is not None
-            or ensure_utc(stored.expires_at) <= now
-        ):
+        if stored is None:
+            raise InvalidTokenError("Invalid refresh token")
+
+        if ensure_utc(stored.expires_at) <= now:
+            self._refresh_tokens.delete_by_hash(token_hash)
             raise InvalidTokenError("Invalid refresh token")
 
         user = self._users.get_by_id(stored.user_id)
         if user is None or not user.is_active:
             raise InvalidTokenError("Invalid refresh token")
 
-        if not self._refresh_tokens.revoke(token_hash, now):
+        # Rotation: only the request that actually deletes the token may continue
+        if not self._refresh_tokens.delete_by_hash(token_hash):
             raise InvalidTokenError("Invalid refresh token")
 
         return self._issue_tokens(user, now)
@@ -146,15 +155,15 @@ class AuthService:
 
     def logout(self, refresh_token: str) -> None:
         """
-            Revoke a refresh token.
+            Delete a refresh token.
 
-            The operation is idempotent: an unknown or already revoked token is
+            The operation is idempotent: an unknown or already deleted token is
             ignored, so the caller cannot learn whether the token existed.
 
             Args:
-                refresh_token: The plaintext refresh token to revoke.
+                refresh_token: The plaintext refresh token to delete.
         """
-        self._refresh_tokens.revoke(hash_refresh_token(refresh_token), self._clock())
+        self._refresh_tokens.delete_by_hash(hash_refresh_token(refresh_token))
 
     #endregion
 

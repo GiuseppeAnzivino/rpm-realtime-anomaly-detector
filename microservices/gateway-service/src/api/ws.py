@@ -1,6 +1,7 @@
 """WebSocket channel, authenticated with a first message. Live telemetry comes with 2.02 / 2.03."""
 import asyncio
 import json
+import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
@@ -11,6 +12,9 @@ router = APIRouter()
 POLICY_VIOLATION = 1008
 # Seconds the client has to send its token after connecting
 AUTH_TIMEOUT = 5.0
+
+# Close code sent when the access token the connection was opened with expires
+TOKEN_EXPIRED = 4401
 
 
 class ConnectionManager:
@@ -60,16 +64,28 @@ async def _authenticate(websocket: WebSocket):
         return None
 
 
+async def _close_at_expiry(websocket: WebSocket, exp: float) -> None:
+    """Close the connection when the access token it was opened with expires."""
+    await asyncio.sleep(max(0.0, exp - time.time()))
+    try:
+        await websocket.close(code=TOKEN_EXPIRED)
+    except RuntimeError:
+        pass  # already closed
+
+
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     manager = websocket.app.state.ws_manager
+    revoked_users = websocket.app.state.revoked_users
+    expiry_task: asyncio.Task | None = None
     await websocket.accept()
     try:
         caller = await _authenticate(websocket)
-        if caller is None:
+        if caller is None or revoked_users.is_revoked(caller.user_id):
             await websocket.close(code=POLICY_VIOLATION)
             return
         manager.connect(caller.user_id, websocket)
+        expiry_task = asyncio.create_task(_close_at_expiry(websocket, caller.exp))
         await websocket.send_text("authenticated")
         while True:
             message = await websocket.receive_text()
@@ -78,4 +94,6 @@ async def websocket_endpoint(websocket: WebSocket):
     except WebSocketDisconnect:
         pass
     finally:
+        if expiry_task is not None:
+            expiry_task.cancel()
         manager.disconnect(websocket)
