@@ -11,6 +11,7 @@ from __future__ import annotations
 # Third party
 import httpx
 import pytest
+import json
 from fastapi.testclient import TestClient
 
 # Configuration layer
@@ -278,5 +279,106 @@ def test_revoked_user_can_still_reach_the_public_routes(client_with):
     client.app.state.revoked_users.add("42")
 
     assert client.post("/api/auth/login").status_code == 200
+
+#endregion
+
+#region Ingestion Patient Creation Tests
+
+# --- ingestion and patient simulation ---
+
+INGESTION_ROUTES = {"/api/ingestion": "http://ingestion-service:8000"}
+PATIENTS_PATH = "/api/ingestion/patients"
+PATIENT_PAYLOAD = {"record": "record-01", "signals": ["II"], "label": "Patient A"}
+
+
+def test_admin_patient_creation_is_forwarded_and_returns_201(client_with, auth_header):
+    """Ensure an admin's patient creation reaches ingestion intact and the 201 comes back."""
+    seen = {}
+    created = {"id": "1", "label": "Patient A", "state": "IDLE"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        seen["method"] = request.method
+        seen["content_type"] = request.headers["content-type"]
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(201, json=created)
+
+    client = client_with(handler, routes=INGESTION_ROUTES)
+    response = client.post(
+        PATIENTS_PATH, json=PATIENT_PAYLOAD, headers=auth_header(role="admin")
+    )
+
+    assert response.status_code == 201
+    assert response.json() == created
+    assert seen["url"] == f"http://ingestion-service:8000{PATIENTS_PATH}"
+    assert seen["method"] == "POST"
+    assert seen["content_type"] == "application/json"
+    assert seen["body"] == PATIENT_PAYLOAD
+
+
+@pytest.mark.parametrize("status_code", [404, 409, 422, 503])
+def test_patient_creation_errors_pass_through_unchanged(client_with, auth_header, status_code):
+    """Ensure the ingestion service's domain errors reach the client unchanged."""
+    client = client_with(
+        lambda request: httpx.Response(status_code, json={"detail": "error"}),
+        routes=INGESTION_ROUTES,
+    )
+    response = client.post(
+        PATIENTS_PATH, json=PATIENT_PAYLOAD, headers=auth_header(role="admin")
+    )
+
+    assert response.status_code == status_code
+    assert response.json() == {"detail": "error"}
+
+
+def test_patient_creation_without_token_is_not_forwarded(client_with):
+    """Ensure an anonymous patient creation gets 401 and never reaches ingestion."""
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(201)
+
+    client = client_with(handler, routes=INGESTION_ROUTES)
+    response = client.post(PATIENTS_PATH, json=PATIENT_PAYLOAD)
+
+    assert response.status_code == 401
+    assert calls == []
+
+
+def test_clinician_cannot_create_a_patient(client_with, auth_header):
+    """Ensure a clinician gets 403 and the request never reaches ingestion."""
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(201)
+
+    client = client_with(handler, routes=INGESTION_ROUTES)
+    response = client.post(
+        PATIENTS_PATH, json=PATIENT_PAYLOAD, headers=auth_header(role="clinician")
+    )
+
+    assert response.status_code == 403
+    assert calls == []
+
+
+def test_revoked_admin_cannot_create_a_patient(client_with, auth_header):
+    """Ensure a revoked admin gets 401 and the request never reaches ingestion."""
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(201)
+
+    client = client_with(handler, routes=INGESTION_ROUTES)
+    client.app.state.revoked_users.add("42")  # sub of auth_header()
+
+    response = client.post(
+        PATIENTS_PATH, json=PATIENT_PAYLOAD, headers=auth_header(role="admin")
+    )
+
+    assert response.status_code == 401
+    assert calls == []
 
 #endregion

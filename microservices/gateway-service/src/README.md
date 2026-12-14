@@ -8,6 +8,7 @@
 | Function / Method | Description |
 | --- | --- |
 | `parse_routes` | Parse "/api/auth=http://auth-service:8000,/api/other=http://svc:8000". |
+| `_read_positive_float` | Read an environment variable as a positive, finite number. |
 | `load_settings` | Load and validate Gateway-Service settings from a mapping or `os.environ`. |
 
 ### `main.py`
