@@ -4,7 +4,7 @@
     Independence: Exercises `config` functions and `Settings` directly with pytest without modifying production code.
 """
 
-from __future__ import annotations
+from __future__ import annotations # Defer type annotation evaluation
 
 #region Import
 
@@ -19,6 +19,16 @@ from config import Settings, load_settings, parse_routes
 #region Test Constants
 
 SECRET = "x" * 32
+INTERNAL_KEY = "k" * 64
+
+#endregion
+
+#region Fixtures
+
+@pytest.fixture(name="valid_env")
+def fixture_valid_env():
+    """Provide the smallest environment that `load_settings` accepts."""
+    return {"JWT_SECRET": SECRET, "INTERNAL_API_KEY": INTERNAL_KEY}
 
 #endregion
 
@@ -71,23 +81,24 @@ def test_parse_routes_rejects_invalid_entries(raw):
 
 #region Settings Loading Tests
 
-def test_load_settings_defaults():
+def test_load_settings_defaults(valid_env):
     """Ensure `load_settings` populates default values when optional variables are omitted."""
-    settings = load_settings({"JWT_SECRET": SECRET})
+    settings = load_settings(valid_env)
     assert settings == Settings(
         cors_origins=["http://localhost:5173"],
         jwt_secret=SECRET,
         routes={},
         timeout=10.0,
-        internal_api_key="",
+        internal_api_key=INTERNAL_KEY,
+        access_token_ttl=15 * 60,
     )
     assert settings.jwt_algorithm == "HS256"
 
 
-def test_load_settings_reads_environment():
+def test_load_settings_reads_environment(valid_env):
     """Ensure `load_settings` applies configured CORS origins, routes, and timeout."""
     env = {
-        "JWT_SECRET": SECRET,
+        **valid_env,
         "CORS_ORIGINS": "http://a.com, http://b.com",
         "UPSTREAM_ROUTES": "/api/auth=http://auth-service:8000",
         "UPSTREAM_TIMEOUT": "2.5",
@@ -110,15 +121,38 @@ def test_load_settings_rejects_short_jwt_secret():
         load_settings({"JWT_SECRET": "short"})
 
 
-def test_load_settings_reads_the_internal_api_key():
+def test_load_settings_reads_the_internal_api_key(valid_env):
     """Ensure `INTERNAL_API_KEY` from the environment is stored on `Settings`."""
-    settings = load_settings({"JWT_SECRET": SECRET, "INTERNAL_API_KEY": "k" * 64})
-
-    assert settings.internal_api_key == "k" * 64
+    assert load_settings(valid_env).internal_api_key == INTERNAL_KEY
 
 
-def test_internal_api_key_is_empty_when_not_set():
-    """Ensure `internal_api_key` defaults to an empty string when unset."""
-    assert load_settings({"JWT_SECRET": SECRET}).internal_api_key == ""
+@pytest.mark.parametrize("key", [None, "", "   "], ids=["missing", "empty", "blank"])
+def test_load_settings_requires_the_internal_api_key(valid_env, key):
+    """Ensure a missing, empty or blank `INTERNAL_API_KEY` raises `RuntimeError`."""
+    env = {k: v for k, v in valid_env.items() if k != "INTERNAL_API_KEY"}
+    if key is not None:
+        env["INTERNAL_API_KEY"] = key
+
+    with pytest.raises(RuntimeError, match="INTERNAL_API_KEY is not set"):
+        load_settings(env)
+
+
+def test_load_settings_reads_the_access_token_ttl(valid_env):
+    """Ensure `ACCESS_TOKEN_TTL` from the environment is stored on `Settings`."""
+    settings = load_settings({**valid_env, "ACCESS_TOKEN_TTL": "1800"})
+
+    assert settings.access_token_ttl == 1800.0
+
+
+@pytest.mark.parametrize("name", ["ACCESS_TOKEN_TTL", "UPSTREAM_TIMEOUT"])
+@pytest.mark.parametrize(
+    "value",
+    ["0", "-1", "inf", "-inf", "nan", "abc", ""],
+    ids=["zero", "negative", "inf", "minus-inf", "nan", "text", "empty"],
+)
+def test_load_settings_rejects_invalid_numbers(valid_env, name, value):
+    """Ensure non-positive, non-finite or non-numeric values raise `ValueError` naming the variable."""
+    with pytest.raises(ValueError, match=name):
+        load_settings({**valid_env, name: value})
 
 #endregion

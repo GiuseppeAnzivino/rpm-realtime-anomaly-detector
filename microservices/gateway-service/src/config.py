@@ -9,6 +9,7 @@ from __future__ import annotations
 #region Import
 
 # Standard library
+import math
 import os
 from dataclasses import dataclass, field
 
@@ -34,8 +35,9 @@ class Settings:
     routes: dict[str, str] = field(default_factory=dict)
     timeout: float = 10.0
     jwt_algorithm: str = JWT_ALGORITHM
-    # Shared with the auth-service: authenticates the internal revocation endpoint.
-    # Empty means the endpoint rejects every request.
+        # Shared with the auth-service: authenticates the internal revocation endpoint.
+    # load_settings refuses an empty value; the endpoint still rejects every
+    # request when the settings are built directly with an empty key.
     internal_api_key: str = ""
     # How long a revocation is remembered, in seconds. It must not be shorter than
     # the access token lifetime of the auth-service (access_token_minutes * 60).
@@ -71,6 +73,30 @@ def parse_routes(raw: str) -> dict[str, str]:
         routes[prefix.strip().rstrip("/")] = url.strip().rstrip("/")
     return routes
 
+def _read_positive_float(env, name: str, default: str) -> float:
+    """Read an environment variable as a positive, finite number.
+
+    Args:
+        env: Environment mapping to read from.
+        name: Name of the variable, used in the error message.
+        default: Value used when the variable is not set.
+
+    Returns:
+        The parsed value.
+
+    Raises:
+        ValueError: Raised when the value is not a number, is not finite or is not positive.
+    """
+    raw = env.get(name, default)
+    try:
+        value = float(raw)
+    except ValueError as error:
+        raise ValueError(f"{name} must be a number, got {raw!r}") from error
+    # NaN and infinity pass a plain "<= 0" check, so finiteness is tested explicitly
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be a positive finite number, got {raw!r}")
+    return value
+
 
 def load_settings(env=None) -> Settings:
     """Load and validate Gateway-Service settings from a mapping or `os.environ`.
@@ -93,6 +119,9 @@ def load_settings(env=None) -> Settings:
         raise RuntimeError(
             f"JWT_SECRET must be at least {MIN_SECRET_LENGTH} characters long"
         )
+    internal_key = env.get("INTERNAL_API_KEY", "")
+    if not internal_key.strip():
+        raise RuntimeError("INTERNAL_API_KEY is not set")
     origins = [
         o.strip()
         for o in env.get("CORS_ORIGINS", "http://localhost:5173").split(",")
@@ -102,9 +131,9 @@ def load_settings(env=None) -> Settings:
         cors_origins=origins,
         jwt_secret=secret,
         routes=parse_routes(env.get("UPSTREAM_ROUTES", "")),
-        timeout=float(env.get("UPSTREAM_TIMEOUT", "10")),
-        internal_api_key=env.get("INTERNAL_API_KEY", ""),
-        access_token_ttl=float(env.get("ACCESS_TOKEN_TTL", str(15 * 60))),
+        timeout=_read_positive_float(env, "UPSTREAM_TIMEOUT", "10"),
+        internal_api_key=internal_key,
+        access_token_ttl=_read_positive_float(env, "ACCESS_TOKEN_TTL", str(15 * 60)),
     )
 
 #endregion
