@@ -8,12 +8,12 @@
 | Function / Method | Description |
 | --- | --- |
 | `parse_routes` | Parse "/api/auth=http://auth-service:8000,/api/other=http://svc:8000". |
-| `load_settings` | ⚠️ *Docstring mancante* |
+| `load_settings` | Load and validate Gateway-Service settings from a mapping or `os.environ`. |
 
 ### `main.py`
 
 | Function / Method | Description |
 | --- | --- |
-| `create_app` | `transport` lets tests replace the real network with a fake one. |
+| `create_app` | Create and configure the Gateway-Service FastAPI application instance. |
 
 <!-- AUTO-GENERATED:END -->

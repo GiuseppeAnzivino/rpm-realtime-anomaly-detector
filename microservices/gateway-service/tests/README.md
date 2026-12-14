@@ -7,28 +7,28 @@
 
 | Test | Description |
 | --- | --- |
-| `test_parse_routes_empty_string_gives_empty_table` | ⚠️ *Docstring mancante* |
-| `test_parse_routes_single_entry` | ⚠️ *Docstring mancante* |
-| `test_parse_routes_multiple_entries_with_spaces` | ⚠️ *Docstring mancante* |
-| `test_parse_routes_strips_trailing_slashes` | ⚠️ *Docstring mancante* |
-| `test_parse_routes_ignores_empty_items` | ⚠️ *Docstring mancante* |
-| `test_parse_routes_rejects_invalid_entries` | ⚠️ *Docstring mancante* |
-| `test_load_settings_defaults` | ⚠️ *Docstring mancante* |
-| `test_load_settings_reads_environment` | ⚠️ *Docstring mancante* |
-| `test_load_settings_requires_jwt_secret` | ⚠️ *Docstring mancante* |
-| `test_load_settings_rejects_short_jwt_secret` | ⚠️ *Docstring mancante* |
-| `test_load_settings_reads_the_internal_api_key` | ⚠️ *Docstring mancante* |
-| `test_internal_api_key_is_empty_when_not_set` | ⚠️ *Docstring mancante* |
+| `test_parse_routes_empty_string_gives_empty_table` | Ensure an empty route string produces an empty mapping. |
+| `test_parse_routes_single_entry` | Ensure a single valid prefix-to-URL entry is parsed into a one-item dict. |
+| `test_parse_routes_multiple_entries_with_spaces` | Ensure comma-separated entries with surrounding whitespace are trimmed and parsed. |
+| `test_parse_routes_strips_trailing_slashes` | Ensure trailing slashes on route prefixes and upstream URLs are stripped. |
+| `test_parse_routes_ignores_empty_items` | Ensure empty comma-delimited segments are skipped without error. |
+| `test_parse_routes_rejects_invalid_entries` | Ensure malformed entries missing `=`, a prefix, or a URL raise `ValueError`. |
+| `test_load_settings_defaults` | Ensure `load_settings` populates default values when optional variables are omitted. |
+| `test_load_settings_reads_environment` | Ensure `load_settings` applies configured CORS origins, routes, and timeout. |
+| `test_load_settings_requires_jwt_secret` | Ensure missing `JWT_SECRET` raises `RuntimeError`. |
+| `test_load_settings_rejects_short_jwt_secret` | Ensure a `JWT_SECRET` shorter than the minimum length raises `RuntimeError`. |
+| `test_load_settings_reads_the_internal_api_key` | Ensure `INTERNAL_API_KEY` from the environment is stored on `Settings`. |
+| `test_internal_api_key_is_empty_when_not_set` | Ensure `internal_api_key` defaults to an empty string when unset. |
 
 ### `test_main.py`
 
 | Test | Description |
 | --- | --- |
-| `test_health_returns_ok` | ⚠️ *Docstring mancante* |
-| `test_create_app_returns_independent_instances` | ⚠️ *Docstring mancante* |
-| `test_unknown_path_returns_404` | ⚠️ *Docstring mancante* |
-| `test_cors_allows_configured_origin` | ⚠️ *Docstring mancante* |
-| `test_cors_rejects_unknown_origin` | ⚠️ *Docstring mancante* |
-| `test_cors_allows_delete_method_for_configured_origin` | ⚠️ *Docstring mancante* |
+| `test_health_returns_ok` | Ensure `/health` responds with HTTP 200 and `{"status": "ok"}`. |
+| `test_create_app_returns_independent_instances` | Ensure `create_app` creates distinct FastAPI application instances on each call. |
+| `test_unknown_path_returns_404` | Ensure requests to unregistered paths return HTTP 404. |
+| `test_cors_allows_configured_origin` | Ensure preflight requests from a configured CORS origin include the allow-origin header. |
+| `test_cors_rejects_unknown_origin` | Ensure preflight requests from an unconfigured origin omit the allow-origin header. |
+| `test_cors_allows_delete_method_for_configured_origin` | Ensure preflight DELETE requests for a configured origin allow the DELETE method. |
 
 <!-- AUTO-GENERATED:END -->

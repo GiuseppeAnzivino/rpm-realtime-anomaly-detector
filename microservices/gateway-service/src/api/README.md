@@ -13,22 +13,22 @@
 
 | Function / Method | Description |
 | --- | --- |
-| `_filter` | ⚠️ *Docstring mancante* |
-| `_error` | ⚠️ *Docstring mancante* |
-| `_bearer_token` | ⚠️ *Docstring mancante* |
-| `forward` | ⚠️ *Docstring mancante* |
+| `_filter` | Return a header mapping excluding any hop-by-hop or dropped headers. |
+| `_error` | Build a JSON error response with a standard detail payload. |
+| `_bearer_token` | Extract the bearer token from an incoming request's Authorization header. |
+| `forward` | Authenticate, authorize, and forward an HTTP request to a downstream service. |
 
 ### `ws.py`
 
 | Function / Method | Description |
 | --- | --- |
-| `ConnectionManager.__init__` | ⚠️ *Docstring mancante* |
-| `ConnectionManager.connect` | ⚠️ *Docstring mancante* |
-| `ConnectionManager.disconnect` | ⚠️ *Docstring mancante* |
+| `ConnectionManager.__init__` | Initialize empty user-to-socket and socket-to-user mappings. |
+| `ConnectionManager.connect` | Register a newly authenticated WebSocket connection for a user. |
+| `ConnectionManager.disconnect` | Unregister a WebSocket connection and clean up empty user entries. |
 | `ConnectionManager.close_user` | Close every connection of a user and return how many were closed. |
-| `ConnectionManager.count` | ⚠️ *Docstring mancante* |
+| `ConnectionManager.count` | Return the total number of tracked active connections. |
 | `_authenticate` | Read the first message and return the caller, or None if it is not valid. |
 | `_close_at_expiry` | Close the connection when the access token it was opened with expires. |
-| `websocket_endpoint` | ⚠️ *Docstring mancante* |
+| `websocket_endpoint` | Handle WebSocket lifecycle, authentication, token expiry, and ping/pong frames. |
 
 <!-- AUTO-GENERATED:END -->
