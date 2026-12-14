@@ -9,7 +9,7 @@ from __future__ import annotations
 #region Import
 
 # Business layer
-from business.routing import find_upstream
+from business.services.routing import find_upstream
 
 #endregion
 

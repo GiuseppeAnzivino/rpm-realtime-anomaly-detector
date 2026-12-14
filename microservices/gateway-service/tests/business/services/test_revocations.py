@@ -9,7 +9,7 @@ from __future__ import annotations
 #region Import
 
 # Business layer
-from business.revocations import RevokedUsers
+from business.services.revocations import RevokedUsers
 
 #endregion
 

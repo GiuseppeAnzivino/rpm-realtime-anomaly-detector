@@ -9,7 +9,7 @@ from __future__ import annotations
 #region Import
 
 # Business layer
-from business.auth import ROLE_ADMIN, ROLE_CLINICIAN
+from business.services.auth import ROLE_ADMIN, ROLE_CLINICIAN
 
 #endregion
 

@@ -17,7 +17,10 @@ import time
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 # Business layer
-from business.auth import InvalidTokenError, validate_access_token
+from business.services import validate_access_token
+
+# Application exceptions
+from exceptions import InvalidTokenError
 
 #endregion
 

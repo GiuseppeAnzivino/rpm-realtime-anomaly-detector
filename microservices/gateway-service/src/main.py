@@ -23,7 +23,7 @@ from api import proxy, ws, internal
 from config import Settings, load_settings
 
 # Business layer
-from business.revocations import RevokedUsers
+from business.services import RevokedUsers
 
 #endregion
 

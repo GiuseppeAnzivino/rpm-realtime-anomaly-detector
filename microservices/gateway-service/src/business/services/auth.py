@@ -14,6 +14,12 @@ from dataclasses import dataclass
 # Third party
 import jwt
 
+# Business layer
+from business.models import Caller
+
+# Application exceptions
+from exceptions import InvalidTokenError
+
 #endregion
 
 #region Token and Role Constants
@@ -27,22 +33,6 @@ ROLES_BY_CLAIM = {
     "admin": ROLE_ADMIN,
     "clinician": ROLE_CLINICIAN,
 }
-
-#endregion
-
-#region Exceptions and Models
-
-class InvalidTokenError(Exception):
-    """The token is missing, malformed, expired, forged or of the wrong type."""
-
-
-@dataclass(frozen=True)
-class Caller:
-    """Authenticated caller identity extracted from a validated access token."""
-
-    user_id: str
-    role: str
-    exp: float
 
 #endregion
 

@@ -12,8 +12,8 @@ from __future__ import annotations
 import pytest
 
 # Business layer
-from business.auth import ROLE_ADMIN, ROLE_CLINICIAN
-from business.policy import ROLE_RULES, PUBLIC_ROUTES, is_allowed, is_public
+from business.services.auth import ROLE_ADMIN, ROLE_CLINICIAN
+from business.services.policy import ROLE_RULES, PUBLIC_ROUTES, is_allowed, is_public
 
 #endregion
 

@@ -16,13 +16,11 @@ import jwt
 import pytest
 
 # Business layer
-from business.auth import (
-    ROLE_ADMIN,
-    ROLE_CLINICIAN,
-    Caller,
-    InvalidTokenError,
-    validate_access_token,
-)
+from business.models import Caller
+from business.services.auth import ROLE_ADMIN, ROLE_CLINICIAN, validate_access_token
+
+# Application exceptions
+from exceptions import InvalidTokenError
 
 #endregion
 
