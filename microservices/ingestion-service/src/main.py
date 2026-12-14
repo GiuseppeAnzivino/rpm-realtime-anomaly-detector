@@ -11,7 +11,6 @@ from __future__ import annotations # Defer type annotation evaluation
 # Standard library
 import os
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 # Third party
 from fastapi import FastAPI
@@ -53,7 +52,7 @@ def create_app(
         if getattr(application.state, "session_factory", None) is None:
             application.state.session_factory = create_session_factory(os.environ["DATABASE_URL"])
         if getattr(application.state, "catalog", None) is None:
-            application.state.catalog = WfdbDatasetCatalog(Path(os.environ.get("DATASETS_DIR", "/data/datasets")))
+            application.state.catalog = WfdbDatasetCatalog()
         yield
 
     application = FastAPI(title="Ingestion Service", lifespan=lifespan)

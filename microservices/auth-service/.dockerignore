@@ -4,6 +4,7 @@
 .coverage
 .venv
 tests
+requirements-test.txt
 .env
 .env.*
 !.env.example

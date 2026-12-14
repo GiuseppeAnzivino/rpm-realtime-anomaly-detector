@@ -1,15 +1,19 @@
 """TEST SUITE (UNIT TESTS)
     Description: Tests of the WFDB dataset catalog.
-    Responsibility: Verifies that the header of a record is read correctly and that unknown, missing and malformed records are reported with the right error.
-    Independence: Writes small .hea files in a temporary directory, no real dataset needed.
+    Responsibility: Verifies that the header of a record is read correctly, that failures are reported with the right error and that successful reads are cached.
+    Independence: wfdb.rdheader is replaced by a fake, so no network is needed.
 """
 
 from __future__ import annotations # Defer type annotation evaluation
 
 #region Import
 
+# Standard library
+from types import SimpleNamespace
+
 # Third party
 import pytest
+import wfdb
 
 # Business layer
 from business.services import DatasetCatalog
@@ -24,23 +28,32 @@ from exceptions import DatasetRecordNotFoundError, DatasetUnreadableError
 
 #region Fixtures
 
-@pytest.fixture(name="data_dir")
-def fixture_data_dir(tmp_path):
-    """Provide a data directory with the header of record 100 only."""
-    directory = tmp_path / "mitdb"
-    directory.mkdir()
-    (directory / "100.hea").write_text(
-        "100 2 360 650000\n"
-        "100.dat 212 200/mV 11 1024 995 -22131 0 MLII\n"
-        "100.dat 212 200/mV 11 1024 1011 20052 0 V5\n"
-    )
-    return tmp_path
+@pytest.fixture(name="fake_wfdb")
+def fixture_fake_wfdb(monkeypatch):
+    """Replace wfdb.rdheader with a fake that serves headers from a dictionary.
+
+        The dictionary is keyed by (pn_dir, record); missing keys raise, as an unreachable record does.
+        The list of calls made is available to check the cache.
+    """
+    headers = {
+        ("mitdb", "100"): SimpleNamespace(sig_name=["MLII", "V5"], units=["mV", "mV"], fs=360, sig_len=650000),
+    }
+    calls = []
+
+    def rdheader(record_name, pn_dir=None):
+        calls.append((pn_dir, record_name))
+        if (pn_dir, record_name) not in headers:
+            raise FileNotFoundError(f"{pn_dir}/{record_name} not available")
+        return headers[(pn_dir, record_name)]
+
+    monkeypatch.setattr(wfdb, "rdheader", rdheader)
+    return SimpleNamespace(headers=headers, calls=calls)
 
 
 @pytest.fixture(name="wfdb_catalog")
-def fixture_wfdb_catalog(data_dir):
-    """Provide a catalog that reads from the temporary data directory."""
-    return WfdbDatasetCatalog(data_dir)
+def fixture_wfdb_catalog(fake_wfdb):
+    """Provide a catalog that reads its headers from the fake wfdb."""
+    return WfdbDatasetCatalog()
 
 #endregion
 
@@ -53,6 +66,17 @@ def test_get_record_reads_the_header(wfdb_catalog):
     assert [(signal.code, signal.unit) for signal in record.signals] == [("MLII", "mV"), ("V5", "mV")]
     assert record.sample_rate_hz == 360.0
     assert record.sample_count == 650000
+
+
+def test_get_record_cleans_the_signal_names(fake_wfdb, wfdb_catalog):
+    """Verify that trailing commas and spaces are removed from the signal names."""
+    fake_wfdb.headers[("bidmc", "bidmc01")] = SimpleNamespace(
+        sig_name=["RESP,", "PLETH, "], units=["pm", "NU"], fs=125, sig_len=60001,
+    )
+
+    record = wfdb_catalog.get_record("bidmc01")
+
+    assert [signal.code for signal in record.signals] == ["RESP", "PLETH"]
 
 
 def test_get_record_uses_the_hand_written_fields(wfdb_catalog):
@@ -70,18 +94,41 @@ def test_get_record_unknown(wfdb_catalog):
         wfdb_catalog.get_record("999")
 
 
-def test_get_record_missing_file(wfdb_catalog):
-    """Verify that a supported record without its file raises DatasetUnreadableError."""
+def test_get_record_unreachable(wfdb_catalog):
+    """Verify that a supported record that cannot be fetched raises DatasetUnreadableError."""
     with pytest.raises(DatasetUnreadableError):
         wfdb_catalog.get_record("bidmc01")
 
 
-def test_get_record_malformed_header(data_dir, wfdb_catalog):
-    """Verify that a malformed header raises DatasetUnreadableError."""
-    (data_dir / "mitdb" / "100.hea").write_text("not a header")
+def test_get_record_malformed_header(fake_wfdb, wfdb_catalog):
+    """Verify that a header without the expected fields raises DatasetUnreadableError."""
+    fake_wfdb.headers[("mitdb", "100")] = SimpleNamespace()
 
     with pytest.raises(DatasetUnreadableError):
         wfdb_catalog.get_record("100")
+
+#endregion
+
+#region Cache Tests
+
+def test_successful_reads_are_cached(fake_wfdb, wfdb_catalog):
+    """Verify that a record already read is not requested again."""
+    first = wfdb_catalog.get_record("100")
+    second = wfdb_catalog.get_record("100")
+
+    assert first is second
+    assert fake_wfdb.calls == [("mitdb", "100")]
+
+
+def test_failures_are_not_cached(fake_wfdb, wfdb_catalog):
+    """Verify that a record that failed is requested again and can succeed later."""
+    with pytest.raises(DatasetUnreadableError):
+        wfdb_catalog.get_record("bidmc01")
+    fake_wfdb.headers[("bidmc", "bidmc01")] = SimpleNamespace(
+        sig_name=["RESP,"], units=["pm"], fs=125, sig_len=60001,
+    )
+
+    assert wfdb_catalog.get_record("bidmc01").record == "bidmc01"
 
 #endregion
 

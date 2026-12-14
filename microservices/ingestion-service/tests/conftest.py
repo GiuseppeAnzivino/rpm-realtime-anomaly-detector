@@ -182,8 +182,8 @@ def fixture_client(api_session_factory, catalog):
 
 
 @pytest.fixture(name="empty_client")
-def fixture_empty_client(api_session_factory, tmp_path):
-    """Provide a test client whose catalog finds no readable record (empty data directory)."""
-    return TestClient(create_app(session_factory=api_session_factory, catalog=WfdbDatasetCatalog(tmp_path)))
+def fixture_empty_client(api_session_factory):
+    """Provide a test client whose catalog has no records."""
+    return TestClient(create_app(session_factory=api_session_factory, catalog=FakeDatasetCatalog()))
 
 #endregion

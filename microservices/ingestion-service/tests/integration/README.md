@@ -15,10 +15,13 @@
 | Test | Description |
 | --- | --- |
 | `test_get_record_reads_the_header` | Verify that signals, frequency and sample count come from the header. |
+| `test_get_record_cleans_the_signal_names` | Verify that trailing commas and spaces are removed from the signal names. |
 | `test_get_record_uses_the_hand_written_fields` | Verify that dataset_source and annotations come from the catalog entry. |
 | `test_get_record_unknown` | Verify that a record outside the fixed list raises DatasetRecordNotFoundError. |
-| `test_get_record_missing_file` | Verify that a supported record without its file raises DatasetUnreadableError. |
-| `test_get_record_malformed_header` | Verify that a malformed header raises DatasetUnreadableError. |
+| `test_get_record_unreachable` | Verify that a supported record that cannot be fetched raises DatasetUnreadableError. |
+| `test_get_record_malformed_header` | Verify that a header without the expected fields raises DatasetUnreadableError. |
+| `test_successful_reads_are_cached` | Verify that a record already read is not requested again. |
+| `test_failures_are_not_cached` | Verify that a record that failed is requested again and can succeed later. |
 | `test_list_records_skips_unreadable_records` | Verify that only the records with a readable header are listed. |
 | `test_catalog_satisfies_the_protocol` | Verify that the WFDB catalog is a DatasetCatalog. |
 

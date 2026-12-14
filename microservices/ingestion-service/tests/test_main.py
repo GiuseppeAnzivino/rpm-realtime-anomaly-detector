@@ -41,10 +41,9 @@ def test_routes_are_registered():
     assert "/records" in paths
 
 
-def test_startup_builds_the_dependencies_from_the_environment(monkeypatch, tmp_path):
+def test_startup_builds_the_dependencies_from_the_environment(monkeypatch):
     """Verify that startup creates the session factory and the catalog from the environment."""
     monkeypatch.setenv("DATABASE_URL", "sqlite://")
-    monkeypatch.setenv("DATASETS_DIR", str(tmp_path))
     application = create_app()
 
     with TestClient(application):

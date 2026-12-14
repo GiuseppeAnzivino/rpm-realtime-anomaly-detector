@@ -7,9 +7,10 @@
 
 | Function / Method | Description |
 | --- | --- |
-| `WfdbDatasetCatalog.__init__` | Initialize the catalog. |
+| `WfdbDatasetCatalog.__init__` | Initialize the catalog with an empty cache. |
 | `WfdbDatasetCatalog.list_records` | Return the supported records whose header can be read. |
 | `WfdbDatasetCatalog.get_record` | Return the metadata of one record. |
-| `WfdbDatasetCatalog._read` | Read the header of a record and merge it with the hand-written fields. |
+| `WfdbDatasetCatalog._load` | Return a record from the cache, reading its header the first time. |
+| `WfdbDatasetCatalog._read` | Read the header of a record from PhysioNet and merge it with the hand-written fields. |
 
 <!-- AUTO-GENERATED:END -->
