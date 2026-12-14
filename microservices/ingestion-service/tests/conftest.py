@@ -1,0 +1,189 @@
+"""TEST CONFIGURATION (SHARED FIXTURES)
+    Description: Fixtures shared by the Ingestion-Service tests.
+    Responsibility: Provides isolated in-memory databases, factories of test data, a fake dataset catalog and API test clients.
+    Independence: SQLite in memory, no external services.
+"""
+
+from __future__ import annotations # Defer type annotation evaluation
+
+#region Import
+
+# Third party
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+# Data layer
+from data.models import Base, Patient, PatientSignal
+from data.repositories import PatientRepository
+
+# Business layer
+from business.models import DatasetRecord, SignalInfo
+
+# Integration layer
+from integration import WfdbDatasetCatalog
+
+# Application exceptions
+from exceptions import DatasetRecordNotFoundError, DatasetUnreadableError
+
+# Main
+from main import create_app
+
+#endregion
+
+#region Database Fixtures
+
+@pytest.fixture(name="session")
+def fixture_session():
+    """Provide an isolated in-memory database session for each test."""
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        yield db
+    engine.dispose()
+
+
+@pytest.fixture(name="foreign_key_session")
+def fixture_foreign_key_session():
+    """Provide a session on SQLite with foreign keys enforced, as PostgreSQL does.
+
+        SQLite ignores foreign keys unless the pragma is enabled on every connection.
+    """
+    engine = create_engine("sqlite://")
+
+    @event.listens_for(engine, "connect")
+    def enable_foreign_keys(dbapi_connection, _record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        yield db
+    engine.dispose()
+
+#endregion
+
+#region Data Fixtures
+
+@pytest.fixture(name="build_patient")
+def fixture_build_patient():
+    """Provide a factory of in-memory patients with their signals, not yet saved.
+
+        Any column can be overridden by keyword, including with None.
+    """
+
+    def build(label="Patient 1", signals=("MLII", "V1"), **overrides):
+        fields = {"label": label, "dataset_source": "mitdb", "source_record": "100", **overrides}
+        patient = Patient(**fields)
+        patient.signals = [PatientSignal(channel_code=code) for code in signals]
+        return patient
+
+    return build
+
+#endregion
+
+#region Repository Fixtures
+
+@pytest.fixture(name="patient_repository")
+def fixture_patient_repository(session):
+    """Provide a patient repository backed by the test database."""
+    return PatientRepository(session)
+
+#endregion
+
+#region Catalog Fakes
+
+class FakeDatasetCatalog:
+    """In-memory dataset catalog that satisfies the DatasetCatalog protocol.
+
+        Records listed in unreadable are known but their file cannot be read.
+    """
+
+    def __init__(self, records=(), unreadable=()):
+        """Initialize the catalog.
+
+        Args:
+            records: Records the catalog knows.
+            unreadable: Identifiers of records whose file cannot be read.
+        """
+        self._records = {item.record: item for item in records}
+        self._unreadable = set(unreadable)
+
+    def list_records(self):
+        """Return every known record."""
+        return tuple(self._records.values())
+
+    def get_record(self, record):
+        """Return one record.
+
+        Args:
+            record: Record identifier.
+
+        Returns:
+            The record metadata.
+
+        Raises:
+            DatasetUnreadableError: If the record is marked as unreadable.
+            DatasetRecordNotFoundError: If the record is unknown.
+        """
+        if record in self._unreadable:
+            raise DatasetUnreadableError(f"Record {record} is unreadable")
+        if record not in self._records:
+            raise DatasetRecordNotFoundError(f"Record {record} not found")
+        return self._records[record]
+
+#endregion
+
+#region Catalog Fixtures
+
+@pytest.fixture(name="record_100")
+def fixture_record_100():
+    """Provide the metadata of the MIT-BIH record 100."""
+    return DatasetRecord(
+        record="100",
+        dataset_source="MIT-BIH Arrhythmia",
+        title="Record 100",
+        description="Two-lead ECG, 30 minutes",
+        signals=(SignalInfo("MLII", "mV"), SignalInfo("V5", "mV")),
+        sample_rate_hz=360.0,
+        sample_count=650000,
+        annotations="Beat annotations",
+    )
+
+
+@pytest.fixture(name="catalog")
+def fixture_catalog(record_100):
+    """Provide a fake catalog with record 100 and an unreadable record named broken."""
+    return FakeDatasetCatalog(records=(record_100,), unreadable=("broken",))
+
+#endregion
+
+#region API Fixtures
+
+@pytest.fixture(name="api_session_factory")
+def fixture_api_session_factory():
+    """Provide a session factory on an in-memory database usable from any thread.
+
+        The routes run in a worker thread, so SQLite must share one connection between threads.
+    """
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    yield sessionmaker(engine, expire_on_commit=False)
+    engine.dispose()
+
+
+@pytest.fixture(name="client")
+def fixture_client(api_session_factory, catalog):
+    """Provide a test client of the application with the test database and the fake catalog."""
+    return TestClient(create_app(session_factory=api_session_factory, catalog=catalog))
+
+
+@pytest.fixture(name="empty_client")
+def fixture_empty_client(api_session_factory):
+    """Provide a test client whose catalog has no records."""
+    return TestClient(create_app(session_factory=api_session_factory, catalog=FakeDatasetCatalog()))
+
+#endregion

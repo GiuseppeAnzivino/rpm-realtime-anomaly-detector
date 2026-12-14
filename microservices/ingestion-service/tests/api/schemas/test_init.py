@@ -1,0 +1,33 @@
+"""TEST SUITE (UNIT TESTS)
+    Description: Tests of the api.schemas package.
+    Responsibility: Verifies the public names and that the re-exported classes are the ones defined in the modules.
+    Independence: No database needed.
+"""
+
+from __future__ import annotations # Defer type annotation evaluation
+
+#region Import
+
+# Api layer
+import api.schemas as package
+from api.schemas import patients, records
+
+#endregion
+
+#region Package Tests
+
+def test_all_lists_the_exported_names():
+    """Verify that __all__ lists the exported schemas."""
+    assert sorted(package.__all__) == [
+        "CreatePatientRequest", "DatasetRecordResponse", "PatientResponse", "SignalInfoResponse",
+    ]
+
+
+def test_exports_are_the_module_classes():
+    """Verify that the re-exported classes are the ones defined in the modules."""
+    assert package.CreatePatientRequest is patients.CreatePatientRequest
+    assert package.PatientResponse is patients.PatientResponse
+    assert package.DatasetRecordResponse is records.DatasetRecordResponse
+    assert package.SignalInfoResponse is records.SignalInfoResponse
+
+#endregion
