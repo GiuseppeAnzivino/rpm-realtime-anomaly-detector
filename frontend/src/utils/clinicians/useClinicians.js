@@ -1,0 +1,60 @@
+import { useClinicianCreate } from "./useClinicianCreate.js";
+import { useClinicianDelete } from "./useClinicianDelete.js";
+import { useClinicianEdit } from "./useClinicianEdit.js";
+import { useClinicianRevoke } from "./useClinicianRevoke.js";
+import { useCliniciansList } from "./useCliniciansList.js";
+
+export function useClinicians() {
+  const list = useCliniciansList();
+
+  const create = useClinicianCreate({
+    accessToken: list.accessToken,
+    reload: list.reload,
+  });
+
+  const edit = useClinicianEdit({
+    accessToken: list.accessToken,
+    selected: list.selected,
+    reload: list.reload,
+  });
+
+  const revoke = useClinicianRevoke({
+    accessToken: list.accessToken,
+    selected: list.selected,
+    reload: list.reload,
+  });
+
+  const remove = useClinicianDelete({
+    accessToken: list.accessToken,
+    selected: list.selected,
+    reload: list.reload,
+    onAfterDelete: () => {
+      list.setSelectedId(null);
+      edit.syncWithClinician(null);
+    },
+  });
+
+  // selecting a row also fills the edit form with that clinician's data
+  function handleSelect(clinician) {
+    list.setSelectedId(clinician.user_id);
+    edit.syncWithClinician(clinician);
+    revoke.resetFeedback();
+    remove.resetFeedback();
+  }
+
+  return {
+    clinicians: list.clinicians,
+    loading: list.loading,
+    loadError: list.loadError,
+    selectedId: list.selectedId,
+    selected: list.selected,
+    canEdit: list.canEdit,
+    canDelete: list.canDelete,
+    reload: list.reload,
+    handleSelect,
+    create,
+    edit,
+    revoke,
+    remove,
+  };
+}
