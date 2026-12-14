@@ -9,4 +9,11 @@
 | --- | --- |
 | `health` | Report that the service is running. |
 
+### `time_utils.py`
+
+| Function / Method | Description |
+| --- | --- |
+| `utc_now` | Return the current time as a timezone-aware UTC datetime. |
+| `ensure_utc` | Return the datetime as timezone-aware UTC. |
+
 <!-- AUTO-GENERATED:END -->

@@ -7,7 +7,6 @@
 
 | Function / Method | Description |
 | --- | --- |
-| `_utc_now` | Return the current time as a timezone-aware UTC datetime. |
 | `Patient.__repr__` | ⚠️ *Docstring mancante* |
 
 <!-- AUTO-GENERATED:END -->

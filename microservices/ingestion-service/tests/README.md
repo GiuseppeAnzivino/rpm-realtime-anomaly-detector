@@ -9,4 +9,14 @@
 | --- | --- |
 | `test_health_returns_ok` | Verify that the health endpoint answers 200 with the status payload. |
 
+### `test_time_utils.py`
+
+| Test | Description |
+| --- | --- |
+| `test_utc_now_is_timezone_aware_utc` | Verify that the current time carries a timezone with a zero offset. |
+| `test_utc_now_returns_the_current_time` | Verify that the value lies between two readings of the system clock. |
+| `test_ensure_utc_interprets_naive_datetime_as_utc` | Verify that a naive datetime becomes UTC keeping the same values. |
+| `test_ensure_utc_leaves_aware_datetime_untouched` | Verify that an aware datetime is returned as the very same object. |
+| `test_ensure_utc_makes_naive_and_aware_values_comparable` | Verify that a normalized naive value can be compared with the current time. |
+
 <!-- AUTO-GENERATED:END -->

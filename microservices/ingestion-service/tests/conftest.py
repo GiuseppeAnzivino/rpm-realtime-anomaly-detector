@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 # Data layer
 from data.models import Base, Patient, PatientSignal
+from data.repositories import PatientRepository
 
 #endregion
 
@@ -67,5 +68,14 @@ def fixture_build_patient():
         return patient
 
     return build
+
+#endregion
+
+#region Repository Fixtures
+
+@pytest.fixture(name="patient_repository")
+def fixture_patient_repository(session):
+    """Provide a patient repository backed by the test database."""
+    return PatientRepository(session)
 
 #endregion
