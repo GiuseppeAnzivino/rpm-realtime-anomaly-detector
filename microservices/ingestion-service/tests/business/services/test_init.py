@@ -1,0 +1,29 @@
+"""TEST SUITE (UNIT TESTS)
+    Description: Tests of the business.services package.
+    Responsibility: Verifies the public names and that the re-exported classes are the ones defined in the modules.
+    Independence: No database needed.
+"""
+
+from __future__ import annotations # Defer type annotation evaluation
+
+#region Import
+
+# Business layer
+import business.services as package
+from business.services import dataset_catalog, patient_service
+
+#endregion
+
+#region Package Tests
+
+def test_all_lists_the_exported_names():
+    """Verify that __all__ lists the exported names."""
+    assert sorted(package.__all__) == ["DatasetCatalog", "PatientService"]
+
+
+def test_exports_are_the_module_classes():
+    """Verify that the re-exported classes are the ones defined in the modules."""
+    assert package.DatasetCatalog is dataset_catalog.DatasetCatalog
+    assert package.PatientService is patient_service.PatientService
+
+#endregion

@@ -17,6 +17,12 @@ from sqlalchemy.orm import Session
 from data.models import Base, Patient, PatientSignal
 from data.repositories import PatientRepository
 
+# Business layer
+from business.models.dataset import DatasetRecord, SignalInfo
+
+# Application exceptions
+from exceptions import DatasetRecordNotFoundError, DatasetUnreadableError
+
 #endregion
 
 #region Database Fixtures
@@ -77,5 +83,72 @@ def fixture_build_patient():
 def fixture_patient_repository(session):
     """Provide a patient repository backed by the test database."""
     return PatientRepository(session)
+
+#endregion
+
+#region Catalog Fakes
+
+class FakeDatasetCatalog:
+    """In-memory dataset catalog that satisfies the DatasetCatalog protocol.
+
+        Records listed in unreadable are known but their file cannot be read.
+    """
+
+    def __init__(self, records=(), unreadable=()):
+        """Initialize the catalog.
+
+        Args:
+            records: Records the catalog knows.
+            unreadable: Identifiers of records whose file cannot be read.
+        """
+        self._records = {item.record: item for item in records}
+        self._unreadable = set(unreadable)
+
+    def list_records(self):
+        """Return every known record."""
+        return tuple(self._records.values())
+
+    def get_record(self, record):
+        """Return one record.
+
+        Args:
+            record: Record identifier.
+
+        Returns:
+            The record metadata.
+
+        Raises:
+            DatasetUnreadableError: If the record is marked as unreadable.
+            DatasetRecordNotFoundError: If the record is unknown.
+        """
+        if record in self._unreadable:
+            raise DatasetUnreadableError(f"Record {record} is unreadable")
+        if record not in self._records:
+            raise DatasetRecordNotFoundError(f"Record {record} not found")
+        return self._records[record]
+
+#endregion
+
+#region Catalog Fixtures
+
+@pytest.fixture(name="record_100")
+def fixture_record_100():
+    """Provide the metadata of the MIT-BIH record 100."""
+    return DatasetRecord(
+        record="100",
+        dataset_source="MIT-BIH Arrhythmia",
+        title="Record 100",
+        description="Two-lead ECG, 30 minutes",
+        signals=(SignalInfo("MLII", "mV"), SignalInfo("V5", "mV")),
+        sample_rate_hz=360.0,
+        sample_count=650000,
+        annotations="Beat annotations",
+    )
+
+
+@pytest.fixture(name="catalog")
+def fixture_catalog(record_100):
+    """Provide a fake catalog with record 100 and an unreadable record named broken."""
+    return FakeDatasetCatalog(records=(record_100,), unreadable=("broken",))
 
 #endregion

@@ -1,0 +1,126 @@
+"""TEST SUITE (UNIT TESTS)
+    Description: Tests of the patient service.
+    Responsibility: Verifies the creation of a patient, the validation against the catalog and the propagation of the catalog and repository errors.
+    Independence: In-memory SQLite database and a fake catalog.
+"""
+
+from __future__ import annotations # Defer type annotation evaluation
+
+#region Import
+
+# Third party
+import pytest
+
+# Business layer
+from business.services.patient_service import PatientService
+
+# Data layer
+from data.models import Patient
+
+# Application exceptions
+from exceptions import (
+    DatasetRecordNotFoundError,
+    DatasetUnreadableError,
+    DuplicatePatientError,
+    InvalidSignalSelectionError,
+)
+
+#endregion
+
+#region Fixtures
+
+@pytest.fixture(name="service")
+def fixture_service(patient_repository, catalog):
+    """Provide a patient service backed by the test database and the fake catalog."""
+    return PatientService(patient_repository, catalog)
+
+#endregion
+
+#region Creation Tests
+
+def test_create_patient_persists_in_idle_state(service, session):
+    """Verify that a valid request persists an IDLE patient with its signals."""
+    patient = service.create_patient("100", ["MLII", "V5"], "Patient 1")
+
+    stored = session.get(Patient, patient.patient_id)
+    assert stored is not None
+    assert stored.ingestion_state.value == "IDLE"
+    assert [signal.channel_code for signal in stored.signals] == ["MLII", "V5"]
+
+
+def test_create_patient_takes_the_source_from_the_catalog(service):
+    """Verify that dataset_source comes from the catalog and source_record from the request."""
+    patient = service.create_patient("100", ["MLII"], "Patient 1")
+
+    assert patient.dataset_source == "MIT-BIH Arrhythmia"
+    assert patient.source_record == "100"
+
+
+def test_create_patient_strips_the_label(service):
+    """Verify that the surrounding spaces are removed from the label."""
+    patient = service.create_patient("100", ["MLII"], "  Patient 1  ")
+
+    assert patient.label == "Patient 1"
+
+
+def test_two_patients_can_share_record_and_signals(service):
+    """Verify that two patients with different labels can use the same record and signals."""
+    first = service.create_patient("100", ["MLII", "V5"], "Patient 1")
+    second = service.create_patient("100", ["MLII", "V5"], "Patient 2")
+
+    assert first.patient_id != second.patient_id
+
+#endregion
+
+#region Catalog Error Tests
+
+def test_create_patient_unknown_record(service, session):
+    """Verify that an unknown record raises and nothing is persisted."""
+    with pytest.raises(DatasetRecordNotFoundError):
+        service.create_patient("999", ["MLII"], "Patient 1")
+
+    assert session.query(Patient).count() == 0
+
+
+def test_create_patient_unreadable_record(service, session):
+    """Verify that an unreadable record raises and nothing is persisted."""
+    with pytest.raises(DatasetUnreadableError):
+        service.create_patient("broken", ["MLII"], "Patient 1")
+
+    assert session.query(Patient).count() == 0
+
+#endregion
+
+#region Signal Selection Tests
+
+def test_create_patient_signal_not_in_record(service, session):
+    """Verify that a signal absent from the record is rejected and nothing is persisted."""
+    with pytest.raises(InvalidSignalSelectionError):
+        service.create_patient("100", ["MLII", "ECG"], "Patient 1")
+
+    assert session.query(Patient).count() == 0
+
+
+def test_create_patient_without_signals(service):
+    """Verify that an empty selection is rejected."""
+    with pytest.raises(InvalidSignalSelectionError):
+        service.create_patient("100", [], "Patient 1")
+
+
+def test_create_patient_duplicate_signals(service):
+    """Verify that a selection with repeated signals is rejected."""
+    with pytest.raises(InvalidSignalSelectionError):
+        service.create_patient("100", ["MLII", "MLII"], "Patient 1")
+
+#endregion
+
+#region Label Tests
+
+def test_create_patient_duplicate_label(service):
+    """Verify that a label already used, ignoring case and spaces, raises DuplicatePatientError."""
+    service.create_patient("100", ["MLII"], "Patient 1")
+
+    with pytest.raises(DuplicatePatientError):
+        service.create_patient("100", ["V5"], " patient 1 ")
+
+#endregion
