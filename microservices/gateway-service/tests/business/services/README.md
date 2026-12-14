@@ -44,6 +44,9 @@
 | `test_unknown_role_is_denied_on_provisioning_routes` | Ensure unrecognized roles are denied access to provisioning routes. |
 | `test_similar_paths_do_not_inherit_the_admin_only_rule` | Ensure non-matching paths like `/api/auth/clinicians-x` fall back to parent rules. |
 | `test_internal_path_is_not_covered_by_any_role_rule` | Ensure `/internal/revocations` has no role rule and denies roles via `is_allowed`. |
+| `test_unknown_role_is_denied_on_ingestion_routes` | Ensure unrecognized roles are denied access to ingestion routes. |
+| `test_ingestion_prefix_respects_segment_boundary` | Ensure `/api/ingestionx` does not inherit the `/api/ingestion` rule. |
+| `test_ingestion_rule_does_not_alter_auth_rules` | Ensure `/api/ingestion` leaves `/api/auth` role rules unchanged. |
 
 ### `test_revocations.py`
 

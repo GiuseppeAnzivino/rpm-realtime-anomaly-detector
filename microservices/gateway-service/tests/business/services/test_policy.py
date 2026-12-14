@@ -28,8 +28,9 @@ ADMIN_ONLY_PATHS = [
     "/api/auth/clinicians",
     "/api/auth/clinicians/3f2b1c1e-0000-0000-0000-000000000001",
     "/api/auth/clinicians/3f2b1c1e-0000-0000-0000-000000000001/revoke",
+    "/api/ingestion/patients",
+    "/api/ingestion/records",
 ]
-
 #endregion
 
 #region Public Route Tests
@@ -123,5 +124,20 @@ def test_internal_path_is_not_covered_by_any_role_rule():
     # public only skips the JWT check: no role gets a rule on this path
     assert not is_allowed(ROLE_ADMIN, "/internal/revocations")
     assert not is_allowed(ROLE_CLINICIAN, "/internal/revocations")
+
+def test_unknown_role_is_denied_on_ingestion_routes():
+    """Ensure unrecognized roles are denied access to ingestion routes."""
+    assert not is_allowed("ROLE_UNKNOWN", "/api/ingestion/patients", ROLE_RULES)
+
+
+def test_ingestion_prefix_respects_segment_boundary():
+    """Ensure `/api/ingestionx` does not inherit the `/api/ingestion` rule."""
+    assert not is_allowed(ROLE_ADMIN, "/api/ingestionx", ROLE_RULES)
+
+
+def test_ingestion_rule_does_not_alter_auth_rules():
+    """Ensure `/api/ingestion` leaves `/api/auth` role rules unchanged."""
+    assert is_allowed(ROLE_CLINICIAN, "/api/auth/me", ROLE_RULES)
+    assert not is_allowed(ROLE_CLINICIAN, "/api/auth/clinicians", ROLE_RULES)
 
 #endregion

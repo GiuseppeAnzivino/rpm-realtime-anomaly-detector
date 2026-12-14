@@ -44,6 +44,11 @@
 | `test_revoked_user_gets_401_and_is_not_forwarded` | Ensure a revoked user is rejected with 401 without forwarding to upstream. |
 | `test_other_users_are_not_affected_by_a_revocation` | Ensure revoking one user does not block requests from other authenticated users. |
 | `test_revoked_user_can_still_reach_the_public_routes` | Ensure revoked user IDs can still access public routes that require no token. |
+| `test_admin_patient_creation_is_forwarded_and_returns_201` | Ensure an admin's patient creation reaches ingestion intact and the 201 comes back. |
+| `test_patient_creation_errors_pass_through_unchanged` | Ensure the ingestion service's domain errors reach the client unchanged. |
+| `test_patient_creation_without_token_is_not_forwarded` | Ensure an anonymous patient creation gets 401 and never reaches ingestion. |
+| `test_clinician_cannot_create_a_patient` | Ensure a clinician gets 403 and the request never reaches ingestion. |
+| `test_revoked_admin_cannot_create_a_patient` | Ensure a revoked admin gets 401 and the request never reaches ingestion. |
 
 ### `test_ws.py`
 

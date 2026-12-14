@@ -110,12 +110,14 @@ services:
       - ./microservices/gateway-service/.env
     environment:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
-      # Comma-separated list of prefix=url pairs (the ingestion route is added in the gateway branch)
-      UPSTREAM_ROUTES: ${UPSTREAM_ROUTES:-/api/auth=http://auth-service:8000}
+      # Comma-separated list of prefix=url pairs
+      UPSTREAM_ROUTES: ${UPSTREAM_ROUTES:-/api/auth=http://auth-service:8000,/api/ingestion=http://ingestion-service:8000}
     ports:
       - "8000:8000"
     depends_on:
       auth-service:
+        condition: service_healthy
+      ingestion-service:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]

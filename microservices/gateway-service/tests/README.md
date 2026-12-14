@@ -18,7 +18,9 @@
 | `test_load_settings_requires_jwt_secret` | Ensure missing `JWT_SECRET` raises `RuntimeError`. |
 | `test_load_settings_rejects_short_jwt_secret` | Ensure a `JWT_SECRET` shorter than the minimum length raises `RuntimeError`. |
 | `test_load_settings_reads_the_internal_api_key` | Ensure `INTERNAL_API_KEY` from the environment is stored on `Settings`. |
-| `test_internal_api_key_is_empty_when_not_set` | Ensure `internal_api_key` defaults to an empty string when unset. |
+| `test_load_settings_requires_the_internal_api_key` | Ensure a missing, empty or blank `INTERNAL_API_KEY` raises `RuntimeError`. |
+| `test_load_settings_reads_the_access_token_ttl` | Ensure `ACCESS_TOKEN_TTL` from the environment is stored on `Settings`. |
+| `test_load_settings_rejects_invalid_numbers` | Ensure non-positive, non-finite or non-numeric values raise `ValueError` naming the variable. |
 
 ### `test_main.py`
 
