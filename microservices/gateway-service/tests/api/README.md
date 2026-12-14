@@ -7,63 +7,63 @@
 
 | Test | Description |
 | --- | --- |
-| `test_without_the_key_returns_401` | ⚠️ *Docstring mancante* |
-| `test_with_a_wrong_key_returns_401` | ⚠️ *Docstring mancante* |
-| `test_a_jwt_does_not_replace_the_internal_key` | ⚠️ *Docstring mancante* |
-| `test_an_empty_configured_key_rejects_everything` | ⚠️ *Docstring mancante* |
-| `test_invalid_body_returns_422` | ⚠️ *Docstring mancante* |
-| `test_valid_notice_for_an_unknown_user_returns_204` | ⚠️ *Docstring mancante* |
-| `test_valid_notice_closes_the_websocket_of_that_user` | ⚠️ *Docstring mancante* |
-| `test_wrong_key_does_not_close_the_connection` | ⚠️ *Docstring mancante* |
-| `test_notice_for_another_user_leaves_the_connection_open` | ⚠️ *Docstring mancante* |
-| `test_valid_notice_records_the_revocation` | ⚠️ *Docstring mancante* |
-| `test_wrong_key_does_not_record_the_revocation` | ⚠️ *Docstring mancante* |
-| `test_notice_for_another_user_does_not_revoke_this_one` | ⚠️ *Docstring mancante* |
+| `test_without_the_key_returns_401` | Ensure requests omitting the internal key header are rejected with 401. |
+| `test_with_a_wrong_key_returns_401` | Ensure requests with an incorrect internal key are rejected with 401. |
+| `test_a_jwt_does_not_replace_the_internal_key` | Ensure a valid bearer JWT cannot authenticate calls to the internal endpoint. |
+| `test_an_empty_configured_key_rejects_everything` | Ensure an empty configured internal API key rejects requests even when empty header is sent. |
+| `test_invalid_body_returns_422` | Ensure malformed, incomplete, or unexpected-field payloads return 422. |
+| `test_valid_notice_for_an_unknown_user_returns_204` | Ensure a valid revocation notice for an unconnected or unknown user returns 204. |
+| `test_valid_notice_closes_the_websocket_of_that_user` | Ensure a valid revocation closes active WebSocket connections with code 1008. |
+| `test_wrong_key_does_not_close_the_connection` | Ensure an unauthorized revocation attempt leaves an authenticated WebSocket open. |
+| `test_notice_for_another_user_leaves_the_connection_open` | Ensure revoking a different user does not close the active WebSocket of another user. |
+| `test_valid_notice_records_the_revocation` | Ensure a valid revocation request marks the user ID as revoked in app state. |
+| `test_wrong_key_does_not_record_the_revocation` | Ensure an invalid internal key does not record a revocation for the target user. |
+| `test_notice_for_another_user_does_not_revoke_this_one` | Ensure revoking one user does not mark a different user ID as revoked. |
 
 ### `test_proxy.py`
 
 | Test | Description |
 | --- | --- |
-| `test_forwards_request_to_upstream` | ⚠️ *Docstring mancante* |
-| `test_returns_404_when_no_route` | ⚠️ *Docstring mancante* |
-| `test_upstream_errors_pass_through_unchanged` | ⚠️ *Docstring mancante* |
-| `test_returns_504_on_timeout` | ⚠️ *Docstring mancante* |
-| `test_returns_502_when_upstream_unreachable` | ⚠️ *Docstring mancante* |
-| `test_hop_by_hop_headers_are_not_forwarded` | ⚠️ *Docstring mancante* |
-| `test_multiple_set_cookie_headers_are_preserved` | ⚠️ *Docstring mancante* |
-| `test_public_routes_need_no_token` | ⚠️ *Docstring mancante* |
-| `test_missing_token_gets_401_and_is_not_forwarded` | ⚠️ *Docstring mancante* |
-| `test_malformed_authorization_header_gets_401` | ⚠️ *Docstring mancante* |
-| `test_token_with_wrong_signature_gets_401` | ⚠️ *Docstring mancante* |
-| `test_expired_token_gets_401` | ⚠️ *Docstring mancante* |
-| `test_refresh_type_token_gets_401` | ⚠️ *Docstring mancante* |
-| `test_clinician_is_allowed_on_auth_prefix` | ⚠️ *Docstring mancante* |
-| `test_prefix_without_a_rule_gets_403` | ⚠️ *Docstring mancante* |
-| `test_preflight_needs_no_token` | ⚠️ *Docstring mancante* |
-| `test_forwards_delete_clinician_to_upstream_and_returns_204` | ⚠️ *Docstring mancante* |
-| `test_revoked_user_gets_401_and_is_not_forwarded` | ⚠️ *Docstring mancante* |
-| `test_other_users_are_not_affected_by_a_revocation` | ⚠️ *Docstring mancante* |
-| `test_revoked_user_can_still_reach_the_public_routes` | ⚠️ *Docstring mancante* |
+| `test_forwards_request_to_upstream` | Ensure incoming requests and query strings are forwarded to the matching upstream URL. |
+| `test_returns_404_when_no_route` | Ensure a 404 response is returned when no upstream route matches the path. |
+| `test_upstream_errors_pass_through_unchanged` | Ensure non-network HTTP errors returned by upstream services pass through intact. |
+| `test_returns_504_on_timeout` | Ensure downstream timeouts map to a 504 Gateway Timeout response. |
+| `test_returns_502_when_upstream_unreachable` | Ensure downstream connection errors map to a 502 Bad Gateway response. |
+| `test_hop_by_hop_headers_are_not_forwarded` | Ensure hop-by-hop headers are stripped while custom headers are forwarded. |
+| `test_multiple_set_cookie_headers_are_preserved` | Ensure multiple Set-Cookie headers from upstream responses are all preserved. |
+| `test_public_routes_need_no_token` | Ensure public auth endpoints succeed without a bearer token. |
+| `test_missing_token_gets_401_and_is_not_forwarded` | Ensure protected routes reject missing tokens with 401 before calling upstream. |
+| `test_malformed_authorization_header_gets_401` | Ensure a non-Bearer Authorization header is rejected with 401. |
+| `test_token_with_wrong_signature_gets_401` | Ensure tokens signed with an invalid secret are rejected with 401. |
+| `test_expired_token_gets_401` | Ensure expired access tokens are rejected with 401. |
+| `test_refresh_type_token_gets_401` | Ensure tokens with type other than access are rejected with 401. |
+| `test_clinician_is_allowed_on_auth_prefix` | Ensure a clinician role is permitted on the /api/auth prefix. |
+| `test_prefix_without_a_rule_gets_403` | Ensure authenticated requests to unconfigured policy prefixes return 403. |
+| `test_preflight_needs_no_token` | Ensure CORS preflight OPTIONS requests succeed without a bearer token. |
+| `test_forwards_delete_clinician_to_upstream_and_returns_204` | Ensure DELETE requests to clinician endpoints forward properly and return 204. |
+| `test_revoked_user_gets_401_and_is_not_forwarded` | Ensure a revoked user is rejected with 401 without forwarding to upstream. |
+| `test_other_users_are_not_affected_by_a_revocation` | Ensure revoking one user does not block requests from other authenticated users. |
+| `test_revoked_user_can_still_reach_the_public_routes` | Ensure revoked user IDs can still access public routes that require no token. |
 
 ### `test_ws.py`
 
 | Test | Description |
 | --- | --- |
-| `test_valid_token_then_ping_gets_pong` | ⚠️ *Docstring mancante* |
-| `test_wrong_signature_closes_with_1008` | ⚠️ *Docstring mancante* |
-| `test_first_message_that_is_not_json_closes_with_1008` | ⚠️ *Docstring mancante* |
-| `test_silent_client_is_closed_after_the_timeout` | ⚠️ *Docstring mancante* |
-| `test_connection_is_tracked_only_after_auth_and_cleaned_up` | ⚠️ *Docstring mancante* |
-| `test_manager_tracks_several_sockets_of_the_same_user` | ⚠️ *Docstring mancante* |
-| `test_manager_disconnect_removes_only_that_socket` | ⚠️ *Docstring mancante* |
-| `test_manager_disconnect_of_an_unknown_socket_does_nothing` | ⚠️ *Docstring mancante* |
-| `test_close_user_closes_only_the_sockets_of_that_user` | ⚠️ *Docstring mancante* |
-| `test_close_user_of_an_unknown_user_returns_zero` | ⚠️ *Docstring mancante* |
-| `test_close_user_ignores_a_socket_that_is_already_closing` | ⚠️ *Docstring mancante* |
-| `test_close_at_expiry_closes_with_the_token_expired_code` | ⚠️ *Docstring mancante* |
-| `test_close_at_expiry_ignores_a_socket_that_is_already_closing` | ⚠️ *Docstring mancante* |
-| `test_connection_is_closed_when_the_access_token_expires` | ⚠️ *Docstring mancante* |
-| `test_revoked_user_cannot_open_a_connection` | ⚠️ *Docstring mancante* |
-| `test_other_users_can_still_connect_when_someone_is_revoked` | ⚠️ *Docstring mancante* |
+| `test_valid_token_then_ping_gets_pong` | Ensure a valid bearer token authenticates the WebSocket and ping replies with pong. |
+| `test_wrong_signature_closes_with_1008` | Ensure a token signed with an invalid secret closes the socket with code 1008. |
+| `test_first_message_that_is_not_json_closes_with_1008` | Ensure a non-JSON initial message fails authentication and closes with code 1008. |
+| `test_silent_client_is_closed_after_the_timeout` | Ensure a client that sends no auth message before timeout is closed with 1008. |
+| `test_connection_is_tracked_only_after_auth_and_cleaned_up` | Ensure connections register after authentication and are removed on disconnect. |
+| `test_manager_tracks_several_sockets_of_the_same_user` | Ensure ConnectionManager counts multiple sockets belonging to one user. |
+| `test_manager_disconnect_removes_only_that_socket` | Ensure disconnecting one socket leaves other sockets of the same user active. |
+| `test_manager_disconnect_of_an_unknown_socket_does_nothing` | Ensure disconnecting an unregistered socket is a no-op. |
+| `test_close_user_closes_only_the_sockets_of_that_user` | Ensure `close_user` closes target user sockets while leaving other users open. |
+| `test_close_user_of_an_unknown_user_returns_zero` | Ensure closing connections for a user with no active sockets returns 0. |
+| `test_close_user_ignores_a_socket_that_is_already_closing` | Ensure `close_user` suppresses `RuntimeError` when a socket is already closing. |
+| `test_close_at_expiry_closes_with_the_token_expired_code` | Ensure `_close_at_expiry` closes an expired socket with `TOKEN_EXPIRED`. |
+| `test_close_at_expiry_ignores_a_socket_that_is_already_closing` | Ensure `_close_at_expiry` ignores `RuntimeError` if closing fails mid-tear-down. |
+| `test_connection_is_closed_when_the_access_token_expires` | Ensure an open WebSocket is closed with `TOKEN_EXPIRED` when its token expires. |
+| `test_revoked_user_cannot_open_a_connection` | Ensure a revoked user is rejected with code 1008 after authentication. |
+| `test_other_users_can_still_connect_when_someone_is_revoked` | Ensure revoking another user does not block a non-revoked user from connecting. |
 
 <!-- AUTO-GENERATED:END -->

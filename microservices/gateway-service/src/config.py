@@ -1,13 +1,32 @@
-"""Gateway settings, read from environment variables."""
+"""CONFIGURATION (SETTINGS)
+    Description: Environment-driven configuration model and loader for the Gateway-Service microservice.
+    Responsibility: Parses and validates gateway settings such as JWT secret, CORS origins, upstream routes, timeouts, and revocation TTL.
+    Independence: Depends only on Python standard library modules, never on transport layers, business logic, or other microservices code.
+"""
+
+from __future__ import annotations
+
+#region Import
+
+# Standard library
 import os
 from dataclasses import dataclass, field
+
+#endregion
+
+#region Configuration Constants
 
 MIN_SECRET_LENGTH = 32
 JWT_ALGORITHM = "HS256"
 
+#endregion
+
+#region Settings Model
 
 @dataclass(frozen=True)
 class Settings:
+    """Immutable runtime configuration for the Gateway-Service microservice."""
+
     cors_origins: list[str]
     # Secret shared with the auth-service: the gateway only verifies signatures
     jwt_secret: str
@@ -22,9 +41,22 @@ class Settings:
     # the access token lifetime of the auth-service (access_token_minutes * 60).
     access_token_ttl: float = 15 * 60
 
+#endregion
+
+#region Parsing and Loading
 
 def parse_routes(raw: str) -> dict[str, str]:
-    """Parse "/api/auth=http://auth-service:8000,/api/other=http://svc:8000"."""
+    """Parse "/api/auth=http://auth-service:8000,/api/other=http://svc:8000".
+
+    Args:
+        raw: Comma-separated string of `prefix=upstream_url` entries from environment configuration.
+
+    Returns:
+        Mapping from normalized path prefixes to downstream service base URLs.
+
+    Raises:
+        ValueError: Raised when a non-empty entry lacks `=` or has an empty prefix or URL.
+    """
     routes: dict[str, str] = {}
     for item in raw.split(","):
         item = item.strip()
@@ -35,11 +67,24 @@ def parse_routes(raw: str) -> dict[str, str]:
             raise ValueError(
                 f"Invalid route entry {item!r}: expected /prefix=http://host:port"
             )
+        # Strip trailing slashes so downstream URL joins never produce duplicate slashes
         routes[prefix.strip().rstrip("/")] = url.strip().rstrip("/")
     return routes
 
 
 def load_settings(env=None) -> Settings:
+    """Load and validate Gateway-Service settings from a mapping or `os.environ`.
+
+    Args:
+        env: Optional environment mapping; defaults to `os.environ` when omitted.
+
+    Returns:
+        Validated immutable `Settings` instance.
+
+    Raises:
+        RuntimeError: Raised when `JWT_SECRET` is missing or shorter than `MIN_SECRET_LENGTH`.
+        ValueError: Raised when `UPSTREAM_ROUTES`, `UPSTREAM_TIMEOUT`, or `ACCESS_TOKEN_TTL` cannot be parsed.
+    """
     env = os.environ if env is None else env
     secret = env.get("JWT_SECRET", "")
     if not secret:
@@ -61,3 +106,5 @@ def load_settings(env=None) -> Settings:
         internal_api_key=env.get("INTERNAL_API_KEY", ""),
         access_token_ttl=float(env.get("ACCESS_TOKEN_TTL", str(15 * 60))),
     )
+
+#endregion
