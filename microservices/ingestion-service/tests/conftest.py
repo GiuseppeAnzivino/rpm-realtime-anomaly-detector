@@ -1,6 +1,6 @@
 """TEST CONFIGURATION (SHARED FIXTURES)
     Description: Fixtures shared by the Ingestion-Service tests.
-    Responsibility: Provides isolated in-memory databases and factories of test data.
+    Responsibility: Provides isolated in-memory databases, factories of test data, a fake dataset catalog and API test clients.
     Independence: SQLite in memory, no external services.
 """
 
@@ -10,18 +10,26 @@ from __future__ import annotations # Defer type annotation evaluation
 
 # Third party
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 # Data layer
 from data.models import Base, Patient, PatientSignal
 from data.repositories import PatientRepository
 
 # Business layer
-from business.models.dataset import DatasetRecord, SignalInfo
+from business.models import DatasetRecord, SignalInfo
+
+# Integration layer
+from integration import WfdbDatasetCatalog
 
 # Application exceptions
 from exceptions import DatasetRecordNotFoundError, DatasetUnreadableError
+
+# Main
+from main import create_app
 
 #endregion
 
@@ -150,5 +158,32 @@ def fixture_record_100():
 def fixture_catalog(record_100):
     """Provide a fake catalog with record 100 and an unreadable record named broken."""
     return FakeDatasetCatalog(records=(record_100,), unreadable=("broken",))
+
+#endregion
+
+#region API Fixtures
+
+@pytest.fixture(name="api_session_factory")
+def fixture_api_session_factory():
+    """Provide a session factory on an in-memory database usable from any thread.
+
+        The routes run in a worker thread, so SQLite must share one connection between threads.
+    """
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    yield sessionmaker(engine, expire_on_commit=False)
+    engine.dispose()
+
+
+@pytest.fixture(name="client")
+def fixture_client(api_session_factory, catalog):
+    """Provide a test client of the application with the test database and the fake catalog."""
+    return TestClient(create_app(session_factory=api_session_factory, catalog=catalog))
+
+
+@pytest.fixture(name="empty_client")
+def fixture_empty_client(api_session_factory, tmp_path):
+    """Provide a test client whose catalog finds no readable record (empty data directory)."""
+    return TestClient(create_app(session_factory=api_session_factory, catalog=WfdbDatasetCatalog(tmp_path)))
 
 #endregion

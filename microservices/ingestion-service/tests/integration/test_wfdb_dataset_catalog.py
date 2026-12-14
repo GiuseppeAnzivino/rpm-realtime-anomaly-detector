@@ -12,7 +12,7 @@ from __future__ import annotations # Defer type annotation evaluation
 import pytest
 
 # Business layer
-from business.services.dataset_catalog import DatasetCatalog
+from business.services import DatasetCatalog
 
 # Integration layer
 from integration.wfdb_dataset_catalog import WfdbDatasetCatalog

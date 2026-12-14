@@ -1,0 +1,57 @@
+"""TEST SUITE (UNIT TESTS)
+    Description: Tests of the API dependencies.
+    Responsibility: Verifies that the session is taken from the factory and closed, that the catalog comes from the state and that the service is built on both.
+    Independence: A fake request with an application state, in-memory database.
+"""
+
+from __future__ import annotations # Defer type annotation evaluation
+
+#region Import
+
+# Standard library
+from types import SimpleNamespace
+
+# Third party
+import pytest
+from sqlalchemy.orm import Session
+
+# Api layer
+from api.dependencies import get_catalog, get_patient_service, get_session
+
+# Business layer
+from business.services import PatientService
+
+#endregion
+
+#region Fixtures
+
+@pytest.fixture(name="fake_request")
+def fixture_fake_request(api_session_factory, catalog):
+    """Provide an object that looks like a request whose application state is configured."""
+    state = SimpleNamespace(session_factory=api_session_factory, catalog=catalog)
+    return SimpleNamespace(app=SimpleNamespace(state=state))
+
+#endregion
+
+#region Dependency Tests
+
+def test_get_session_yields_a_session_and_closes_it(fake_request):
+    """Verify that the dependency yields a session from the factory and then closes it."""
+    generator = get_session(fake_request)
+    session = next(generator)
+
+    assert isinstance(session, Session)
+    with pytest.raises(StopIteration):
+        next(generator)
+
+
+def test_get_catalog_returns_the_state_catalog(fake_request, catalog):
+    """Verify that the catalog is the one stored in the application state."""
+    assert get_catalog(fake_request) is catalog
+
+
+def test_get_patient_service_builds_the_service(session, catalog):
+    """Verify that the service is built with the given session and catalog."""
+    assert isinstance(get_patient_service(session, catalog), PatientService)
+
+#endregion

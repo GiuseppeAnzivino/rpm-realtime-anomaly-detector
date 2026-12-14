@@ -8,6 +8,9 @@
 | Test | Description |
 | --- | --- |
 | `test_health_returns_ok` | Verify that the health endpoint answers 200 with the status payload. |
+| `test_routes_are_registered` | Verify that the patient and record routes are exposed. |
+| `test_startup_builds_the_dependencies_from_the_environment` | Verify that startup creates the session factory and the catalog from the environment. |
+| `test_startup_fails_without_database_url` | Verify that startup fails when DATABASE_URL is not set. |
 
 ### `test_time_utils.py`
 

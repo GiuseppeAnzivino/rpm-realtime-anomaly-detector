@@ -17,7 +17,7 @@ from pathlib import Path
 import wfdb
 
 # Business layer
-from business.models.dataset import DatasetRecord, SignalInfo
+from business.models import DatasetRecord, SignalInfo
 
 # Application exceptions
 from exceptions import DatasetRecordNotFoundError, DatasetUnreadableError

@@ -7,7 +7,7 @@
 
 | Function / Method | Description |
 | --- | --- |
-| `health` | Report that the service is running. |
+| `create_app` | Create the application. |
 
 ### `time_utils.py`
 

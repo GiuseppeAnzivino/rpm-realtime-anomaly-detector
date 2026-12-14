@@ -1,0 +1,68 @@
+"""API LAYER (DEPENDENCIES)
+    Description: FastAPI dependencies of the Ingestion-Service routes.
+    Responsibility: Provides a database session per request, the dataset catalog and the patient service built on them.
+    Independence: Reads the session factory and the catalog from the application state, set by the composition root.
+"""
+
+from __future__ import annotations # Defer type annotation evaluation
+
+#region Import
+
+# Standard library
+from collections.abc import Iterator
+
+# Third party
+from fastapi import Depends, Request
+from sqlalchemy.orm import Session
+
+# Business layer
+from business.services import DatasetCatalog, PatientService
+
+# Data layer
+from data.repositories import PatientRepository
+
+#endregion
+
+#region Dependencies
+
+def get_session(request: Request) -> Iterator[Session]:
+    """Provide a database session that is closed at the end of the request.
+
+    Args:
+        request: Current request.
+
+    Yields:
+        A session created by the application session factory.
+    """
+    with request.app.state.session_factory() as session:
+        yield session
+
+
+def get_catalog(request: Request) -> DatasetCatalog:
+    """Provide the dataset catalog of the application.
+
+    Args:
+        request: Current request.
+
+    Returns:
+        The catalog stored in the application state.
+    """
+    return request.app.state.catalog
+
+
+def get_patient_service(
+    session: Session = Depends(get_session),
+    catalog: DatasetCatalog = Depends(get_catalog),
+) -> PatientService:
+    """Provide a patient service bound to the request session.
+
+    Args:
+        session: Session of the request.
+        catalog: Dataset catalog.
+
+    Returns:
+        The patient service.
+    """
+    return PatientService(PatientRepository(session), catalog)
+
+#endregion
