@@ -1,0 +1,33 @@
+/* ---------- Bottoni ---------- */
+.btn {
+  position: relative; overflow: hidden;
+  font: inherit; font-weight: 500; padding: .6rem 1rem; border: 0; border-radius: 4px;
+  background: var(--signal); color: #fff; cursor: pointer;
+  transition: background .2s, transform .15s, box-shadow .2s;
+}
+.btn:hover:not(:disabled) { background: var(--signal-dark); transform: translateY(-1px); box-shadow: 0 6px 16px rgb(14 124 107 / .3); }
+.btn:active:not(:disabled) { transform: translateY(0) scale(.98); box-shadow: none; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn:not(.btn-quiet)::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / .35) 50%, transparent 70%);
+  transform: translateX(-100%);
+}
+.btn:not(.btn-quiet):hover:not(:disabled)::after { transform: translateX(100%); transition: transform .6s; }
+
+.btn-quiet { background: transparent; color: #fff; border: 1px solid #3b505a; padding: .35rem .8rem; }
+.btn-quiet:hover:not(:disabled) { background: #1d3640; box-shadow: none; }
+
+.btn-icon { width: 2.5rem; padding: 0; display: grid; place-items: center; margin-top: 0; }
+
+/* colori dei pulsanti per operazione */
+.btn.btn-create { background: var(--signal); }
+.btn.btn-edit { background: #2563a8; }
+.btn.btn-danger { background: #b3261e; }
+.btn.btn-warn { background: #c27803; }
+.btn.btn-neutral { background: #546e7a; }
+.btn.btn-create:hover:not(:disabled) { background: var(--signal-dark); }
+.btn.btn-edit:hover:not(:disabled) { background: #1b4d84; box-shadow: 0 6px 16px rgb(37 99 168 / .3); }
+.btn.btn-danger:hover:not(:disabled) { background: #8c1d18; box-shadow: 0 6px 16px rgb(179 38 30 / .3); }
+.btn.btn-warn:hover:not(:disabled) { background: #9a5f02; box-shadow: 0 6px 16px rgb(194 120 3 / .3); }
+.btn.btn-neutral:hover:not(:disabled) { background: #3f545d; box-shadow: 0 6px 16px rgb(84 110 122 / .3); }
