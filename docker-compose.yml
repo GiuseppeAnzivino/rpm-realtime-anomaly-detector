@@ -1,23 +1,62 @@
+# RPM Realtime Anomaly Detector - local stack
+#
+# Services:
+#   auth-postgres       PostgreSQL of the auth-service (database per service)
+#   ingestion-postgres  PostgreSQL + TimescaleDB of the ingestion-service
+#   auth-service        accounts, login, refresh tokens
+#   ingestion-service   patients and (later) the simulated ingestion
+#   gateway-service     single entry point of the API (JWT, roles, proxy, WebSocket)
+#   frontend            React application served by nginx
+#   proxy               optional HTTPS reverse proxy (profile "tls")
+#
+# Shared variables are read from the root .env (see .env.example);
+# the variables specific to a service live in the .env of its folder.
+
 services:
-  postgres:
+  # ---------------------------------------------------------------------------
+  # Databases (one per service: no service reads the database of another)
+  # ---------------------------------------------------------------------------
+  auth-postgres:
     image: postgres:17-alpine
-    container_name: rpm-postgres
+    container_name: rpm-auth-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-rpm_user}
       # No default: the password must be set in the root .env (see .env.example)
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
-      POSTGRES_DB: ${POSTGRES_DB:-rpm_auth_db}
+      POSTGRES_DB: ${AUTH_POSTGRES_DB:-rpm_auth_db}
     ports:
       # Reachable only from this machine
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${AUTH_POSTGRES_PORT:-5432}:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - auth_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rpm_user} -d ${POSTGRES_DB:-rpm_auth_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rpm_user} -d ${AUTH_POSTGRES_DB:-rpm_auth_db}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
+  ingestion-postgres:
+    # TimescaleDB is PostgreSQL with a time-series extension, needed later for the signal samples
+    image: timescale/timescaledb:latest-pg17
+    container_name: rpm-ingestion-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rpm_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+      POSTGRES_DB: ${INGESTION_POSTGRES_DB:-rpm_ingestion_db}
+    ports:
+      # Reachable only from this machine; another host port to avoid clashing with auth-postgres
+      - "127.0.0.1:${INGESTION_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - ingestion_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rpm_user} -d ${INGESTION_POSTGRES_DB:-rpm_ingestion_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # Backend services
+  # ---------------------------------------------------------------------------
   auth-service:
     build:
       context: ./microservices/auth-service
@@ -27,16 +66,36 @@ services:
     env_file:
       - ./microservices/auth-service/.env
     environment:
-      # Built from the shared database variables of the root .env
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rpm_user}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}@postgres:5432/${POSTGRES_DB:-rpm_auth_db}
+      # Built from the shared credentials of the root .env and the database of this service
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rpm_user}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}@auth-postgres:5432/${AUTH_POSTGRES_DB:-rpm_auth_db}
       GATEWAY_URL: http://gateway-service:8000
     ports:
       - "8001:8000"
     depends_on:
-      postgres:
+      auth-postgres:
         condition: service_healthy
     healthcheck:
       # The slim image has no curl, so the check uses Python
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ingestion-service:
+    build:
+      context: ./microservices/ingestion-service
+      dockerfile: Dockerfile
+    container_name: rpm-ingestion-service
+    environment:
+      # Built from the shared credentials of the root .env and the database of this service
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rpm_user}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}@ingestion-postgres:5432/${INGESTION_POSTGRES_DB:-rpm_ingestion_db}
+    ports:
+      # Published to try the service directly; the frontend reaches it through the gateway
+      - "8002:8000"
+    depends_on:
+      ingestion-postgres:
+        condition: service_healthy
+    healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 5s
@@ -51,6 +110,7 @@ services:
       - ./microservices/gateway-service/.env
     environment:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      # Comma-separated list of prefix=url pairs (the ingestion route is added in the gateway branch)
       UPSTREAM_ROUTES: ${UPSTREAM_ROUTES:-/api/auth=http://auth-service:8000}
     ports:
       - "8000:8000"
@@ -63,11 +123,15 @@ services:
       timeout: 5s
       retries: 5
 
+  # ---------------------------------------------------------------------------
+  # Frontend and HTTPS proxy
+  # ---------------------------------------------------------------------------
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
+        # The API address is baked into the build, so it is a build argument
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     container_name: rpm-frontend
     ports:
@@ -99,5 +163,6 @@ services:
         condition: service_healthy
 
 volumes:
-  pgdata:
+  auth_pgdata:
+  ingestion_pgdata:
   caddy_data:
