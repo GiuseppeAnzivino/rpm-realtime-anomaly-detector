@@ -1,8 +1,8 @@
 /**
- * TEST SUITE (REGISTER PATIENT CARD)
- * Description: Integration tests for registering patients, dataset/record selection, error alerts, and loading states.
- * Responsibility: Verifies successful patient registration with status feedback and form reset, error mapping across HTTP/network statuses while keeping form values, and submit button disabling during requests.
- * Independence: Uses Vitest, Testing Library, `user-event`, and mocked auth/ingestion service modules.
+- TEST SUITE (REGISTER PATIENT CARD)
+- Description: Integration tests for registering patients, dataset/record selection, error alerts, and loading states.
+- Responsibility: Verifies successful patient registration with status feedback and form reset, error mapping across HTTP/network statuses while keeping form values, and submit button disabling during requests.
+- Independence: Uses Vitest, Testing Library, `user-event`, and mocked auth/ingestion service modules.
  */
 
 //#region Import
@@ -21,7 +21,7 @@ import { createPatient } from "../../../src/services/ingestionService.js";
 //#region Mocks & Setup
 
 vi.mock("../../../src/context/AuthContext.jsx", () => ({
-  useAuth: () => ({ token: "tok" }),
+  useAuth: () => ({ accessToken: "tok", token: "tok" }),
 }));
 
 vi.mock("../../../src/services/ingestionService.js", () => ({
@@ -83,6 +83,7 @@ describe("RegisterPatientCard", () => {
       expect.objectContaining({
         label: "P-004",
         record: "mitdb/100",
+        signals: ["MLII", "V5"],
       })
     );
     expect(await card.findByRole("status")).toHaveTextContent("P-004");

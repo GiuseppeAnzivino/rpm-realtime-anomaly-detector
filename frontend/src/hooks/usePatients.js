@@ -23,8 +23,8 @@ import { usePatientCreate } from "./usePatientCreate.js";
  * @returns {object} Patient state, selection placeholders, and sub-hook controller (`register`).
  */
 export function usePatients() {
-  const { token } = useAuth();
-  const register = usePatientCreate({ accessToken: token });
+  const { accessToken } = useAuth();
+  const register = usePatientCreate({ accessToken });
 
   return {
     patients: [],

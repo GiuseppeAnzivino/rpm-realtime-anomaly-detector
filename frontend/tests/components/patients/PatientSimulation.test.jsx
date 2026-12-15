@@ -1,8 +1,8 @@
 /**
- * TEST SUITE (PATIENT SIMULATION)
- * Description: Integration tests for `PatientSimulation` rendering and patient creation flow.
- * Responsibility: Verifies presence of the patients table and operation cards, and confirms creating a patient sends the expected payload and handles errors.
- * Independence: Uses Vitest, Testing Library, `user-event`, and mocked auth/ingestion modules.
+- TEST SUITE (PATIENT SIMULATION)
+- Description: Integration tests for `PatientSimulation` rendering and patient creation flow.
+- Responsibility: Verifies presence of the patients table and operation cards, and confirms creating a patient sends the expected payload and handles errors.
+- Independence: Uses Vitest, Testing Library, `user-event`, and mocked auth/ingestion modules.
  */
 
 //#region Import
@@ -21,7 +21,7 @@ import { createPatient } from "../../../src/services/ingestionService.js";
 //#region Mocks & Setup
 
 vi.mock("../../../src/context/AuthContext.jsx", () => ({
-  useAuth: () => ({ token: "test-token" }),
+  useAuth: () => ({ accessToken: "test-token", token: "test-token" }),
 }));
 
 vi.mock("../../../src/services/ingestionService.js", () => ({
@@ -79,6 +79,7 @@ describe("PatientSimulation", () => {
       expect.objectContaining({
         label: "P-004",
         record: "mitdb/100",
+        signals: ["MLII", "V5"],
       })
     );
     expect(await screen.findByText(/IDLE/i)).toBeInTheDocument();

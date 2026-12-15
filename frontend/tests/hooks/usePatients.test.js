@@ -1,8 +1,8 @@
 /**
- * TEST SUITE (USE PATIENTS ORCHESTRATOR HOOK)
- * Description: Integration tests for the `usePatients` hook composing patient registration state and placeholder list/selection state.
- * Responsibility: Verifies initial state defaults and delegation of patient creation form updates and submission to `createPatient`.
- * Independence: Uses Vitest, Testing Library `renderHook`/`act`, and mocked auth/ingestion service modules.
+- TEST SUITE (USE PATIENTS ORCHESTRATOR HOOK)
+- Description: Integration tests for the `usePatients` hook composing patient registration state and placeholder list/selection state.
+- Responsibility: Verifies initial state defaults and delegation of patient creation form updates and submission to `createPatient`.
+- Independence: Uses Vitest, Testing Library `renderHook`/`act`, and mocked auth/ingestion service modules.
  */
 
 //#region Import
@@ -20,7 +20,7 @@ import { usePatients } from "../../src/hooks/usePatients.js";
 //#region Mocks & Setup
 
 vi.mock("../../src/context/AuthContext.jsx", () => ({
-  useAuth: () => ({ token: "tok" }),
+  useAuth: () => ({ accessToken: "tok", token: "tok" }),
 }));
 
 vi.mock("../../src/services/ingestionService.js", () => ({
@@ -77,6 +77,7 @@ describe("usePatients", () => {
       expect.objectContaining({
         label: "P-004",
         record: "mitdb/100",
+        signals: ["MLII", "V5"],
       })
     );
     expect(result.current.register.created).toEqual(createdPayload);
