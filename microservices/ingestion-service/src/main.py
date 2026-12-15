@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 # Api layer
 from api.exception_handlers import register_exception_handlers
-from api.routes import patients_router, records_router
+from api.routes import router as ingestion_router
 
 # Business layer
 from business.services import DatasetCatalog
@@ -62,8 +62,7 @@ def create_app(
         application.state.catalog = catalog
 
     register_exception_handlers(application)
-    application.include_router(patients_router)
-    application.include_router(records_router)
+    application.include_router(ingestion_router)
 
     @application.get("/health")
     def health() -> dict[str, str]:
