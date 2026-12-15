@@ -13,47 +13,6 @@
 | `errorMessage helpers > revokeErrorMessage for status %i` | Checks revokeErrorMessage outputs for 401, 403, 404, network (0), and 500 statuses. |
 | `errorMessage helpers > deleteErrorMessage for status %i` | Checks deleteErrorMessage outputs for 401, 403, 404, 409, network (0), and 500 statuses. |
 
-### `clinicians/useClinicianCreate.test.js`
-
-| Test | Description |
-| --- | --- |
-| `blocks creation when password is missing` | Checks that submitting without a generated password sets an error and skips createClinician and reload. |
-| `creates clinician, resets form fields, stores created info and reloads` | Checks that valid submission creates the clinician, records created credentials, clears fields, and reloads. |
-| `sets error when create fails` | Checks that a 409 conflict error from createClinician populates the duplicate-email error state. |
-
-### `clinicians/useClinicianDelete.test.js`
-
-| Test | Description |
-| --- | --- |
-| `asks confirmation, deletes clinician, runs onAfterDelete and reloads` | Checks that onAskConfirm sets confirm state and onConfirm deletes the clinician, records deletedName, and triggers callbacks. |
-
-### `clinicians/useClinicianEdit.test.js`
-
-| Test | Description |
-| --- | --- |
-| `syncs fields with selected clinician and rejects empty changes` | Checks that syncWithClinician populates name and email, and submitting without changes sets an error and skips updateClinician. |
-| `sends only changed fields and reloads on success` | Checks that modified fields are trimmed and sent in the update payload, recording updated info, resetting password, and reloading. |
-
-### `clinicians/useClinicianRevoke.test.js`
-
-| Test | Description |
-| --- | --- |
-| `asks confirmation, revokes clinician, reloads and resets feedback` | Checks that onAskConfirm sets confirm state, onConfirm revokes the clinician and reloads, and resetFeedback clears revokedName. |
-
-### `clinicians/useClinicians.test.js`
-
-| Test | Description |
-| --- | --- |
-| `composes list, create, edit, revoke and delete hooks and resets state on selection` | Checks that useClinicians loads clinicians, coordinates edit/revoke/delete flows, and resets selection state appropriately. |
-
-### `clinicians/useCliniciansList.test.js`
-
-| Test | Description |
-| --- | --- |
-| `loads clinicians and exposes accessToken and reload` | Checks that useCliniciansList loads clinicians initially, exposes accessToken, and refreshes state on reload. |
-| `sets loadError when loading fails` | Checks that a 500 error from listClinicians populates loadError after loading finishes. |
-| `computes selected, canEdit and canDelete from selectedId` | Checks that changing selectedId updates selected and sets canEdit/canDelete according to clinician status. |
-
 ### `jwt.test.js`
 
 | Test | Description |
@@ -61,9 +20,11 @@
 | `decodeJwt > returns the payload of a valid token` | Checks that decodeJwt parses and returns the payload object of a well-formed JWT. |
 | `decodeJwt > handles base64url characters and missing padding` | Checks that base64url replacements (- and _) and omitted "=" padding decode properly. |
 | `decodeJwt > returns null for a malformed token` | Checks that malformed, empty, or undefined tokens return null instead of throwing. |
+| `decodeJwt > returns null when the payload is %s` | Checks that a payload that is valid JSON but not an object is treated as an invalid token. |
 | `getRole > returns the role claim` | Checks that getRole returns the role claim when present in the token payload. |
 | `getRole > returns null when the token has no role` | Checks that getRole returns null when the payload omits the role claim. |
 | `getRole > returns null for a malformed token` | Checks that getRole returns null when given an invalid or non-JWT string. |
+| `getRole > returns null for the payload %s` | Checks that getRole never throws and returns null for payloads that are not claims objects. |
 
 ### `password.test.js`
 

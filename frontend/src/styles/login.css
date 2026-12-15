@@ -65,7 +65,7 @@
   transition: border-color .2s, box-shadow .2s;
 }
 .login input:focus {
-  outline: none; border-color: var(--signal);
+  outline: 2px solid transparent; border-color: var(--signal);
   box-shadow: 0 0 0 3px rgb(14 124 107 / .18);
 }
 .login .btn { margin-top: 1rem; }

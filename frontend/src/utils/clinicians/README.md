@@ -13,40 +13,4 @@
 | `revokeErrorMessage` | Resolve a user-facing error message when revoking a clinician account fails. |
 | `deleteErrorMessage` | Resolve a user-facing error message when deleting a clinician account fails. |
 
-### `useClinicianCreate.js`
-
-| Function / Component / Method | Description |
-| --- | --- |
-| `useClinicianCreate` | Manage state and submission logic for creating a new clinician account. |
-
-### `useClinicianDelete.js`
-
-| Function / Component / Method | Description |
-| --- | --- |
-| `useClinicianDelete` | Manage confirmation and deletion workflow for a selected clinician account. |
-
-### `useClinicianEdit.js`
-
-| Function / Component / Method | Description |
-| --- | --- |
-| `useClinicianEdit` | Manage state and submission logic for updating a selected clinician account. |
-
-### `useClinicianRevoke.js`
-
-| Function / Component / Method | Description |
-| --- | --- |
-| `useClinicianRevoke` | Manage confirmation and revocation workflow for a selected clinician account. |
-
-### `useClinicians.js`
-
-| Function / Component / Method | Description |
-| --- | --- |
-| `useClinicians` | Coordinate clinician list state, selection synchronization, and CRUD sub-hooks. |
-
-### `useCliniciansList.js`
-
-| Function / Component / Method | Description |
-| --- | --- |
-| `useCliniciansList` | Manage clinician account list state, selection, permissions, and reload lifecycle. |
-
 <!-- AUTO-GENERATED:END -->

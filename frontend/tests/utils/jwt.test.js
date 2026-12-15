@@ -67,6 +67,19 @@ describe("decodeJwt", () => {
     expect(decodeJwt("")).toBeNull();
     expect(decodeJwt(undefined)).toBeNull();
   });
+
+  // Checks that a payload that is valid JSON but not an object is treated as an invalid token.
+  it.each([
+    ["json null", "null"],
+    ["a json number", "1"],
+    ["a json string", '"admin"'],
+    ["a json array", "[]"],
+    ["not json at all", "not json"],
+  ])("returns null when the payload is %s", (_label, payload) => {
+    const token = `x.${btoa(payload).replace(/=+$/, "")}.y`;
+
+    expect(decodeJwt(token)).toBeNull();
+  });
 });
 
 // Groups unit tests for extracting the role claim from a JWT.
@@ -85,6 +98,16 @@ describe("getRole", () => {
   it("returns null for a malformed token", () => {
     expect(getRole("garbage")).toBeNull();
   });
+
+  // Checks that getRole never throws and returns null for payloads that are not claims objects.
+  it.each(["null", "1", '"admin"', "[]", "not json"])(
+    "returns null for the payload %s",
+    (payload) => {
+      const token = `x.${btoa(payload).replace(/=+$/, "")}.y`;
+
+      expect(getRole(token)).toBeNull();
+    },
+  );
 });
 
 //#endregion

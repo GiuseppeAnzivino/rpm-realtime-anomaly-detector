@@ -75,6 +75,42 @@
 | `AuthProvider` | Provide authentication state and login/logout actions to descendant components. |
 | `useAuth` | Access the authentication context value inside an AuthProvider subtree. |
 
+### `hooks/useClinicianCreate.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `useClinicianCreate` | Manage state and submission logic for creating a new clinician account. |
+
+### `hooks/useClinicianDelete.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `useClinicianDelete` | Manage confirmation and deletion workflow for a selected clinician account. |
+
+### `hooks/useClinicianEdit.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `useClinicianEdit` | Manage state and submission logic for updating a selected clinician account. |
+
+### `hooks/useClinicianRevoke.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `useClinicianRevoke` | Manage confirmation and revocation workflow for a selected clinician account. |
+
+### `hooks/useClinicians.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `useClinicians` | Coordinate clinician list state, selection synchronization, and CRUD sub-hooks. |
+
+### `hooks/useCliniciansList.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `useCliniciansList` | Manage clinician account list state, selection, permissions, and reload lifecycle. |
+
 ### `pages/AdminPage.jsx`
 
 | Function / Component / Method | Description |
@@ -127,47 +163,11 @@
 | `revokeErrorMessage` | Resolve a user-facing error message when revoking a clinician account fails. |
 | `deleteErrorMessage` | Resolve a user-facing error message when deleting a clinician account fails. |
 
-### `utils/clinicians/useClinicianCreate.js`
-
-| Function / Component / Method | Description |
-| --- | --- |
-| `useClinicianCreate` | Manage state and submission logic for creating a new clinician account. |
-
-### `utils/clinicians/useClinicianDelete.js`
-
-| Function / Component / Method | Description |
-| --- | --- |
-| `useClinicianDelete` | Manage confirmation and deletion workflow for a selected clinician account. |
-
-### `utils/clinicians/useClinicianEdit.js`
-
-| Function / Component / Method | Description |
-| --- | --- |
-| `useClinicianEdit` | Manage state and submission logic for updating a selected clinician account. |
-
-### `utils/clinicians/useClinicianRevoke.js`
-
-| Function / Component / Method | Description |
-| --- | --- |
-| `useClinicianRevoke` | Manage confirmation and revocation workflow for a selected clinician account. |
-
-### `utils/clinicians/useClinicians.js`
-
-| Function / Component / Method | Description |
-| --- | --- |
-| `useClinicians` | Coordinate clinician list state, selection synchronization, and CRUD sub-hooks. |
-
-### `utils/clinicians/useCliniciansList.js`
-
-| Function / Component / Method | Description |
-| --- | --- |
-| `useCliniciansList` | Manage clinician account list state, selection, permissions, and reload lifecycle. |
-
 ### `utils/jwt.js`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `decodeJwt` | Reads the payload of a JWT. The signature is NOT verified here: that is the backend's job. The frontend only uses the payload to pick the right page. |
+| `decodeJwt` | Read and decode the payload segment of a JWT without verifying its signature. |
 | `getRole` | Extract the string `role` claim from a JWT payload. |
 
 ### `utils/password.js`
