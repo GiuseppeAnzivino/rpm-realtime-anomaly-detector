@@ -1,0 +1,77 @@
+/**
+ * STYLESHEET (LAYOUT)
+ * Description: Application shell, navigation sidebar, main content panels, and responsive layout rules.
+ * Responsibility: Defines centered/splash containers, topbar, sidebar navigation indicators, panel/section grids, and mobile layout while preserving rule order.
+ * Independence: Layout stylesheet relying on custom properties and keyframe animations defined in base.css and animations.css.
+ */
+
+/* Base and centered containers */
+.splash, .centered {
+  min-height: 100vh; display: grid; place-content: center; justify-items: center;
+  gap: .75rem; padding: 1rem;
+}
+.page { animation: page-in .35s ease-out both; }
+
+/* Protected area shell */
+@keyframes slide-down { from { transform: translateY(-100%); } }
+
+.shell {
+  min-height: 100vh; display: grid;
+  grid-template-columns: 14rem 1fr; grid-template-rows: auto 1fr;
+  grid-template-areas: "top top" "side main";
+}
+.topbar {
+  grid-area: top; display: flex; align-items: center; gap: 1rem;
+  padding: .75rem 1.25rem; background: var(--ink); color: #fff;
+  animation: slide-down .5s var(--ease-out) both;
+}
+.brand { font-weight: 600; letter-spacing: .04em; color: #7fd6c6; }
+.topbar-title { flex: 1; }
+.topbar-user { font-size: .875rem; color: #b9c8cc; }
+
+/* Sidebar navigation */
+.sidebar {
+  grid-area: side; display: flex; flex-direction: column; padding: 1rem; gap: .25rem;
+  border-right: 1px solid var(--line); background: var(--panel);
+}
+.sidebar a {
+  position: relative; padding: .5rem .75rem; border-radius: 4px;
+  text-decoration: none; color: var(--ink);
+  transition: background .2s, padding-left .2s, color .2s;
+  animation: rise .5s both;
+}
+.sidebar a:nth-child(1) { animation-delay: .2s; }
+.sidebar a:nth-child(2) { animation-delay: .28s; }
+.sidebar a:nth-child(3) { animation-delay: .36s; }
+.sidebar a::before {
+  content: ""; position: absolute; left: 0; top: 20%; bottom: 20%; width: 3px;
+  background: var(--signal); border-radius: 2px;
+  transform: scaleY(0); transition: transform .2s;
+}
+.sidebar a:hover { background: var(--paper); padding-left: 1rem; color: var(--signal-dark); }
+.sidebar a:hover::before { transform: scaleY(1); }
+.sidebar a[aria-current="page"] { background: var(--paper); color: var(--signal-dark); font-weight: 500; }
+.sidebar a[aria-current="page"]::before { transform: scaleY(1); }
+
+/* Main content panels and sections */
+.content { grid-area: main; padding: 1.5rem; display: grid; gap: 1.5rem; align-content: start; }
+.panel {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: 1.25rem; min-height: 10rem;
+  animation: rise .6s var(--ease-out) both;
+  transition: box-shadow .25s, transform .25s, border-color .25s;
+}
+.panel:nth-child(1) { animation-delay: .25s; }
+.panel:nth-child(2) { animation-delay: .35s; }
+.panel:nth-child(3) { animation-delay: .45s; }
+.panel:hover { transform: translateY(-2px); border-color: var(--signal); box-shadow: 0 8px 24px rgb(18 38 47 / .08); }
+.panel h2 { font-size: 1.125rem; }
+
+.section { display: grid; gap: 1rem; align-content: start; animation: rise .6s var(--ease-out) both; }
+.section h2 { font-size: 1.125rem; }
+
+/* Responsive breakpoints */
+@media (max-width: 640px) {
+  .shell { grid-template-columns: 1fr; grid-template-areas: "top" "side" "main"; }
+  .sidebar { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
+}

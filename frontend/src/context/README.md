@@ -7,9 +7,9 @@
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `readStoredToken` | sessionStorage can throw (private mode, disabled storage): never crash the app |
-| `writeStoredToken` | ⚠️ *Commento mancante* |
-| `AuthProvider` | ⚠️ *Commento mancante* |
-| `useAuth` | ⚠️ *Commento mancante* |
+| `readStoredToken` | Read the stored refresh token from sessionStorage without throwing. |
+| `writeStoredToken` | Persist or remove the refresh token in sessionStorage without throwing. |
+| `AuthProvider` | Provide authentication state and login/logout actions to descendant components. |
+| `useAuth` | Access the authentication context value inside an AuthProvider subtree. |
 
 <!-- AUTO-GENERATED:END -->

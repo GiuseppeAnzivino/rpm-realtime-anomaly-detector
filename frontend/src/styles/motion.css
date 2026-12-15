@@ -1,0 +1,18 @@
+/**
+ * STYLESHEET (MOTION)
+ * Description: Reduced-motion overrides respecting user system preferences for minimal animation and smooth scroll disabling.
+ * Responsibility: Neutralizes animations, transitions, delays, and smooth scrolling under prefers-reduced-motion while preserving rule order.
+ * Independence: Override stylesheet imported after base and component animations to enforce reduced-motion accessibility.
+ */
+
+/* Reduced-motion accessibility overrides */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .trace polyline { stroke-dashoffset: 0; }
+}

@@ -1,0 +1,110 @@
+/**
+ * STYLESHEET (LOGIN)
+ * Description: Styles and keyframe animations for the sign-in screen, ambient ECG monitor backdrop, and password toggle control.
+ * Responsibility: Defines login page keyframes, blurred ambient layers, scrolling/pulsing ECG graphics, form inputs, and visibility toggle while preserving rule order.
+ * Independence: Page stylesheet relying on custom properties and keyframe animations defined in base.css and animations.css.
+ */
+
+/* Login page keyframes */
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes drift { to { transform: translate(4rem, 3rem) scale(1.15); } }
+@keyframes heartbeat {
+  0%, 100% { filter: drop-shadow(0 0 2px rgb(14 124 107 / .3)); }
+  50%      { filter: drop-shadow(0 0 9px rgb(14 124 107 / .9)); }
+}
+@keyframes ecg-scroll {
+  from { transform: translate(0, -50%); }
+  to   { transform: translate(-240px, -50%); }
+}
+
+/* Ambient monitor backdrop */
+.monitor { position: relative; overflow: hidden; }
+
+/* Blurred ambient glows drifting slowly */
+.monitor::before,
+.monitor::after {
+  content: ""; position: absolute; border-radius: 50%;
+  filter: blur(70px); opacity: .35; pointer-events: none;
+}
+.monitor::before {
+  width: 28rem; height: 28rem; top: -8rem; left: -6rem;
+  background: radial-gradient(circle, #7fd6c6, transparent 70%);
+  animation: drift 14s ease-in-out infinite alternate;
+}
+.monitor::after {
+  width: 24rem; height: 24rem; bottom: -8rem; right: -5rem;
+  background: radial-gradient(circle, #9ec9ff, transparent 70%);
+  animation: drift 18s ease-in-out infinite alternate-reverse;
+}
+
+/* Background ECG trace with faded edges */
+.ecg-bg {
+  position: absolute; top: 50%; left: 0;
+  width: calc(100% + 240px); height: 120px;
+  opacity: .22; pointer-events: none;
+  transform: translateY(-50%);
+  animation: ecg-scroll 4s linear infinite;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+}
+.ecg-bg polyline { fill: none; stroke: var(--signal); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+
+/* Login card and form controls */
+.login {
+  position: relative; z-index: 1;
+  width: min(22rem, 100%); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 2rem;
+  display: grid; gap: .5rem;
+  box-shadow: 0 1px 2px rgb(18 38 47 / .06), 0 12px 40px rgb(18 38 47 / .10);
+  animation: card-in .7s var(--ease-out) both;
+}
+.login h1 { font-size: 1.5rem; margin-bottom: .75rem; }
+.login label { font-size: .875rem; font-weight: 500; margin-top: .5rem; }
+.login input {
+  font: inherit; padding: .55rem .65rem; border: 1px solid var(--line); border-radius: 4px;
+  transition: border-color .2s, box-shadow .2s;
+}
+.login input:focus {
+  outline: 2px solid transparent; border-color: var(--signal);
+  box-shadow: 0 0 0 3px rgb(14 124 107 / .18);
+}
+.login .btn { margin-top: 1rem; }
+
+/* Password input with embedded visibility toggle */
+.password-field { position: relative; display: grid; }
+.login .password-field input { padding-right: 2.75rem; }
+.password-field input::-ms-reveal { display: none; }
+.toggle-password {
+  position: absolute; top: 50%; right: .4rem; transform: translateY(-50%);
+  width: 2rem; height: 2rem; padding: 0; display: grid; place-items: center;
+  background: transparent; border: 0; border-radius: 4px;
+  color: var(--muted); cursor: pointer;
+  transition: color .2s, background .2s;
+}
+.toggle-password:hover { color: var(--signal-dark); background: var(--paper); }
+.toggle-password[aria-pressed="true"] { color: var(--signal-dark); }
+.temp { font-size: .8rem; color: var(--muted); margin: .75rem 0 0; }
+
+/* Staggered entrance of child elements (update delays if child count changes) */
+.login > * { animation: rise .5s var(--ease-out) both; }
+.login > :nth-child(1) { animation-delay: .15s; }
+.login > :nth-child(2) { animation-delay: .25s; }
+.login > :nth-child(3) { animation-delay: .32s; }
+.login > :nth-child(4) { animation-delay: .39s; }
+.login > :nth-child(5) { animation-delay: .46s; }
+.login > :nth-child(6) { animation-delay: .53s; }
+.login > :nth-child(7) { animation-delay: .60s; }
+
+/* ECG trace: draws in, then pulses */
+.trace { width: 100%; height: 2.5rem; filter: drop-shadow(0 0 4px rgb(14 124 107 / .5)); }
+.login > .trace {
+  animation:
+    rise .5s var(--ease-out) .15s both,
+    heartbeat 1.6s ease-in-out 1.8s infinite;
+}
+.trace polyline {
+  fill: none; stroke: var(--signal); stroke-width: 2;
+  stroke-linejoin: round; stroke-linecap: round;
+  stroke-dasharray: 600; stroke-dashoffset: 600;
+  animation: draw 1.6s ease-out forwards;
+}

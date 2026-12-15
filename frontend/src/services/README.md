@@ -7,15 +7,15 @@
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `AuthError` | ⚠️ *Commento mancante* |
-| `AuthError.constructor` | ⚠️ *Commento mancante* |
-| `request` | ⚠️ *Commento mancante* |
-| `login` | ⚠️ *Commento mancante* |
-| `refresh` | ⚠️ *Commento mancante* |
-| `logout` | ⚠️ *Commento mancante* |
-| `listClinicians` | ⚠️ *Commento mancante* |
-| `createClinician` | ⚠️ *Commento mancante* |
-| `updateClinician` | Update a clinician. Only the fields that are present are sent, so an omitted field is left unchanged by the backend. |
+| `AuthError` | Error raised when an authentication or clinician management request fails. |
+| `AuthError.constructor` | Create a new AuthError instance with a message and HTTP or transport status. |
+| `request` | Send an HTTP request to the /api/auth backend and return parsed JSON or null. |
+| `login` | Authenticate a user with email and password. |
+| `refresh` | Exchange a refresh token for a new token pair. |
+| `logout` | Invalidate a session using its refresh token. |
+| `listClinicians` | Fetch the list of clinician accounts. |
+| `createClinician` | Create a new clinician account. |
+| `updateClinician` | Update a clinician. |
 | `revokeClinician` | Revoke a clinician account (idempotent, answers 204). |
 | `deleteClinician` | Delete a revoked clinician account for good (answers 204). |
 

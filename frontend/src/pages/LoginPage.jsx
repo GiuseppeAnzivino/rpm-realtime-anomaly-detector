@@ -1,18 +1,58 @@
+/**
+ * PAGE (LOGIN PAGE)
+ * Description: Sign-in page authenticating users and redirecting them to their role home route.
+ * Responsibility: Manages credentials form state, password visibility toggle, login submission, and error feedback.
+ * Independence: Relies on React Router navigation and AuthContext for authentication.
+ */
+
+//#region Import
+
+// React
 import { useState } from "react";
+
+// Third party
 import { useNavigate } from "react-router-dom";
+
+// Application context
 import { useAuth } from "../context/AuthContext.jsx";
 
+//#endregion
+
+//#region Constants
+
+// Target home path for each recognized user role after sign-in.
 const HOME_BY_ROLE = {
   admin: "/admin",
   clinician: "/clinician",
 };
 
+//#endregion
+
+//#region Helpers
+
+/**
+ * Map a sign-in error object to a user-facing message.
+ *
+ * @param {object} error - Error thrown during login, potentially containing a status code.
+ * @returns {string} Friendly error message for display.
+ */
 function errorMessage(error) {
   if (error.status === 401) return "Invalid email or password";
   if (error.status === 0) return "Unable to reach the server. Try again later.";
   return "Something went wrong. Try again.";
 }
 
+//#endregion
+
+//#region Icons
+
+/**
+ * Render an eye icon, optionally crossed out when password text is visible.
+ *
+ * @param {object} props - Component props.
+ * @param {boolean} props.crossed - Whether to draw a diagonal slash over the eye.
+ * @returns {import("react").JSX.Element} Decorative SVG eye icon.
+ */
 function EyeIcon({ crossed }) {
   return (
     <svg
@@ -33,6 +73,15 @@ function EyeIcon({ crossed }) {
   );
 }
 
+//#endregion
+
+//#region Components
+
+/**
+ * Render the login screen with credential inputs, password visibility toggle, and error reporting.
+ *
+ * @returns {import("react").JSX.Element} The rendered login page.
+ */
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -113,3 +162,5 @@ export default function LoginPage() {
     </div>
   );
 }
+
+//#endregion

@@ -7,27 +7,57 @@
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `AppLayout` | Struttura comune delle aree protette: barra superiore con logout, indice delle sezioni a sinistra e, a destra, solo la sezione selezionata. |
+| `AppLayout` | Render the shared layout shell for a protected area and show the active section. |
 
-### `ClinicianAccounts.jsx`
+### `PasswordField.jsx`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `statusOf` | ⚠️ *Commento mancante* |
-| `formatDate` | ⚠️ *Commento mancante* |
-| `listErrorMessage` | ⚠️ *Commento mancante* |
-| `createErrorMessage` | ⚠️ *Commento mancante* |
-| `updateErrorMessage` | ⚠️ *Commento mancante* |
-| `revokeErrorMessage` | ⚠️ *Commento mancante* |
-| `deleteErrorMessage` | ⚠️ *Commento mancante* |
-| `GenerateIcon` | ⚠️ *Commento mancante* |
-| `PasswordField` | Campo password di sola lettura con pulsante a icona per generarla. Senza `onGenerate` il pulsante è disabilitato. |
-| `ClinicianAccounts` | ⚠️ *Commento mancante* |
+| `GenerateIcon` | Render the refresh-style icon for password generation. |
+| `PasswordField` | Render a read-only password field with a password generation button. |
 
 ### `ProtectedRoute.jsx`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `ProtectedRoute` | Protegge un gruppo di route. - Sessione in ripristino (dopo un ricaricamento): mostra un'attesa, senza reindirizzare. - Non autenticato: rimanda a /login. - Ruolo non consentito: rimanda all'area del proprio ruolo. |
+| `ProtectedRoute` | Guard a group of nested routes based on authentication status and optional role. |
+
+### `clinicians/ClinicianAccounts.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `ClinicianAccounts` | Render the clinician management layout with a selection table and operation cards. |
+
+### `clinicians/ClinicianTable.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `statusOf` | Determine the display status label for a clinician record. |
+| `formatDate` | Format an ISO date string for display, or a dash when missing. |
+| `ClinicianTable` | Render the clinicians table inside a card container. |
+
+### `clinicians/CreateClinicianCard.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `CreateClinicianCard` | Render the card form used to create a clinician account. |
+
+### `clinicians/DeleteClinicianCard.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `DeleteClinicianCard` | Render the card form used to permanently delete a clinician account. |
+
+### `clinicians/EditClinicianCard.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `EditClinicianCard` | Render the card form used to edit a selected clinician account. |
+
+### `clinicians/RevokeClinicianCard.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `RevokeClinicianCard` | Render the card form used to revoke a selected clinician account. |
 
 <!-- AUTO-GENERATED:END -->
