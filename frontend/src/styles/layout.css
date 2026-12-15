@@ -1,11 +1,18 @@
-/* ---------- Layout base ---------- */
+/**
+ * STYLESHEET (LAYOUT)
+ * Description: Application shell, navigation sidebar, main content panels, and responsive layout rules.
+ * Responsibility: Defines centered/splash containers, topbar, sidebar navigation indicators, panel/section grids, and mobile layout while preserving rule order.
+ * Independence: Layout stylesheet relying on custom properties and keyframe animations defined in base.css and animations.css.
+ */
+
+/* Base and centered containers */
 .splash, .centered {
   min-height: 100vh; display: grid; place-content: center; justify-items: center;
   gap: .75rem; padding: 1rem;
 }
 .page { animation: page-in .35s ease-out both; }
 
-/* ---------- Area protetta ---------- */
+/* Protected area shell */
 @keyframes slide-down { from { transform: translateY(-100%); } }
 
 .shell {
@@ -22,6 +29,7 @@
 .topbar-title { flex: 1; }
 .topbar-user { font-size: .875rem; color: #b9c8cc; }
 
+/* Sidebar navigation */
 .sidebar {
   grid-area: side; display: flex; flex-direction: column; padding: 1rem; gap: .25rem;
   border-right: 1px solid var(--line); background: var(--panel);
@@ -45,6 +53,7 @@
 .sidebar a[aria-current="page"] { background: var(--paper); color: var(--signal-dark); font-weight: 500; }
 .sidebar a[aria-current="page"]::before { transform: scaleY(1); }
 
+/* Main content panels and sections */
 .content { grid-area: main; padding: 1.5rem; display: grid; gap: 1.5rem; align-content: start; }
 .panel {
   background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
@@ -61,6 +70,7 @@
 .section { display: grid; gap: 1rem; align-content: start; animation: rise .6s var(--ease-out) both; }
 .section h2 { font-size: 1.125rem; }
 
+/* Responsive breakpoints */
 @media (max-width: 640px) {
   .shell { grid-template-columns: 1fr; grid-template-areas: "top" "side" "main"; }
   .sidebar { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }

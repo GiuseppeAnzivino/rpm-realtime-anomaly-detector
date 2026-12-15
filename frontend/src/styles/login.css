@@ -1,4 +1,11 @@
-/* ---------- Login ---------- */
+/**
+ * STYLESHEET (LOGIN)
+ * Description: Styles and keyframe animations for the sign-in screen, ambient ECG monitor backdrop, and password toggle control.
+ * Responsibility: Defines login page keyframes, blurred ambient layers, scrolling/pulsing ECG graphics, form inputs, and visibility toggle while preserving rule order.
+ * Independence: Page stylesheet relying on custom properties and keyframe animations defined in base.css and animations.css.
+ */
+
+/* Login page keyframes */
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes drift { to { transform: translate(4rem, 3rem) scale(1.15); } }
 @keyframes heartbeat {
@@ -10,9 +17,10 @@
   to   { transform: translate(-240px, -50%); }
 }
 
+/* Ambient monitor backdrop */
 .monitor { position: relative; overflow: hidden; }
 
-/* aloni sfocati che si muovono lentamente */
+/* Blurred ambient glows drifting slowly */
 .monitor::before,
 .monitor::after {
   content: ""; position: absolute; border-radius: 50%;
@@ -29,7 +37,7 @@
   animation: drift 18s ease-in-out infinite alternate-reverse;
 }
 
-/* ECG di sfondo, con bordi sfumati */
+/* Background ECG trace with faded edges */
 .ecg-bg {
   position: absolute; top: 50%; left: 0;
   width: calc(100% + 240px); height: 120px;
@@ -41,7 +49,7 @@
 }
 .ecg-bg polyline { fill: none; stroke: var(--signal); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 
-/* card */
+/* Login card and form controls */
 .login {
   position: relative; z-index: 1;
   width: min(22rem, 100%); background: var(--panel);
@@ -61,7 +69,8 @@
   box-shadow: 0 0 0 3px rgb(14 124 107 / .18);
 }
 .login .btn { margin-top: 1rem; }
-/* campo password con occhio dentro l'input */
+
+/* Password input with embedded visibility toggle */
 .password-field { position: relative; display: grid; }
 .login .password-field input { padding-right: 2.75rem; }
 .password-field input::-ms-reveal { display: none; }
@@ -76,7 +85,7 @@
 .toggle-password[aria-pressed="true"] { color: var(--signal-dark); }
 .temp { font-size: .8rem; color: var(--muted); margin: .75rem 0 0; }
 
-/* ingresso a cascata degli elementi interni (aggiorna i delay se cambi il numero di figli) */
+/* Staggered entrance of child elements (update delays if child count changes) */
 .login > * { animation: rise .5s var(--ease-out) both; }
 .login > :nth-child(1) { animation-delay: .15s; }
 .login > :nth-child(2) { animation-delay: .25s; }
@@ -86,7 +95,7 @@
 .login > :nth-child(6) { animation-delay: .53s; }
 .login > :nth-child(7) { animation-delay: .60s; }
 
-/* tracciato ECG: si disegna, poi pulsa */
+/* ECG trace: draws in, then pulses */
 .trace { width: 100%; height: 2.5rem; filter: drop-shadow(0 0 4px rgb(14 124 107 / .5)); }
 .login > .trace {
   animation:

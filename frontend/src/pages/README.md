@@ -7,26 +7,26 @@
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `AdminPage` | ⚠️ *Commento mancante* |
+| `AdminPage` | Render the administrator area page inside the shared layout shell. |
 
 ### `ClinicianPage.jsx`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `ClinicianPage` | ⚠️ *Commento mancante* |
+| `ClinicianPage` | Render the clinician area page inside the shared layout shell. |
 
 ### `LoginPage.jsx`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `errorMessage` | ⚠️ *Commento mancante* |
-| `EyeIcon` | ⚠️ *Commento mancante* |
-| `LoginPage` | ⚠️ *Commento mancante* |
+| `errorMessage` | Map a sign-in error object to a user-facing message. |
+| `EyeIcon` | Render an eye icon, optionally crossed out when password text is visible. |
+| `LoginPage` | Render the login screen with credential inputs, password visibility toggle, and error reporting. |
 
 ### `NotFoundPage.jsx`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `NotFoundPage` | ⚠️ *Commento mancante* |
+| `NotFoundPage` | Render the fallback not-found page with a link back to the home route. |
 
 <!-- AUTO-GENERATED:END -->

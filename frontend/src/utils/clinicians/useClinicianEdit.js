@@ -1,8 +1,34 @@
+/**
+ * HOOK (USE CLINICIAN EDIT)
+ * Description: Custom React hook managing form state, change detection, and submission for editing a clinician account.
+ * Responsibility: Synchronizes name/email fields with the selected clinician, computes partial updates, calls updateClinician, and exposes update feedback.
+ * Independence: Depends on authService for updates, errorMessage utilities for status mapping, and React state hooks.
+ */
+
+//#region Import
+
+// React
 import { useState } from "react";
 
+// Services
 import { updateClinician } from "../../services/authService.js";
+
+// Utilities
 import { updateErrorMessage } from "./errorMessage.js";
 
+//#endregion
+
+//#region Hooks
+
+/**
+ * Manage state and submission logic for updating a selected clinician account.
+ *
+ * @param {object} params - Hook configuration parameters.
+ * @param {string} params.accessToken - Administrator bearer access token.
+ * @param {object} params.selected - Currently selected clinician record containing user_id, full_name, and email.
+ * @param {Function} params.reload - Callback invoked to refresh the clinician list after saving changes.
+ * @returns {object} Editable form state, save status, error/updated feedback, submit handler, and sync helper.
+ */
 export function useClinicianEdit({ accessToken, selected, reload }) {
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
@@ -64,3 +90,5 @@ export function useClinicianEdit({ accessToken, selected, reload }) {
     syncWithClinician,
   };
 }
+
+//#endregion

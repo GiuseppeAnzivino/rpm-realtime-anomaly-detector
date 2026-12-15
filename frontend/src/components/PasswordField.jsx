@@ -1,3 +1,17 @@
+/**
+ * COMPONENT (PASSWORD FIELD)
+ * Description: Read-only password input paired with an icon button to generate a password.
+ * Responsibility: Displays the current password value and triggers password generation when enabled.
+ * Independence: Pure presentational component with no external service or context dependencies.
+ */
+
+//#region Icons
+
+/**
+ * Render the refresh-style icon for password generation.
+ *
+ * @returns {import("react").JSX.Element} Decorative SVG icon element.
+ */
 function GenerateIcon() {
   return (
     <svg
@@ -18,9 +32,19 @@ function GenerateIcon() {
   );
 }
 
+//#endregion
+
+//#region Components
+
 /**
- * Campo password di sola lettura con pulsante a icona per generarla.
- * Senza `onGenerate` il pulsante è disabilitato.
+ * Render a read-only password field with a password generation button.
+ *
+ * @param {object} props - Component props.
+ * @param {string} props.id - Input identifier linked to the label element.
+ * @param {string} props.label - Visible label text for the password field.
+ * @param {string} [props.value=""] - Current password value shown in the input.
+ * @param {(() => void) | undefined} props.onGenerate - Callback invoked on button click; disables the button when omitted.
+ * @returns {import("react").JSX.Element} The rendered password field.
  */
 export default function PasswordField({ id, label, value = "", onGenerate }) {
   return (
@@ -50,3 +74,5 @@ export default function PasswordField({ id, label, value = "", onGenerate }) {
     </div>
   );
 }
+
+//#endregion

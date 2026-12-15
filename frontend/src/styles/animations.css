@@ -1,4 +1,11 @@
-/* ---------- Keyframes condivisi ---------- */
+/**
+ * STYLESHEET (ANIMATIONS)
+ * Description: Shared keyframe animations used across layouts, cards, and form feedback.
+ * Responsibility: Defines entrance, rise, and horizontal shake keyframe animations without altering rule order or selectors.
+ * Independence: Standalone CSS keyframe definitions imported by application stylesheets.
+ */
+
+/* Shared keyframes */
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes page-in { from { opacity: 0; } }
 @keyframes card-in { from { opacity: 0; transform: translateY(24px) scale(.97); } }

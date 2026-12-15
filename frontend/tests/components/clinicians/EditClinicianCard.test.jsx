@@ -1,7 +1,21 @@
+/**
+ * TEST SUITE (EDIT CLINICIAN CARD)
+ * Description: Integration tests for editing active clinician accounts, password generation, partial updates, error handling, and row switching.
+ * Responsibility: Verifies disabled state before selection or for revoked accounts, form population on selection, password generation, delta-only payload submission, list reload, HTTP/network error alerts, pending button state, and form reset when selecting another row.
+ * Independence: Uses Vitest, Testing Library, `user-event`, shared clinician test helpers, and mocked auth/service/password modules.
+ */
+
+//#region Import
+
+// Testing
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
+
+// Services Under Test
 import { listClinicians, updateClinician } from "../../../src/services/authService.js";
+
+// Test Helpers
 import {
   ADA,
   editCard,
@@ -11,12 +25,21 @@ import {
   setupClinicianTests,
 } from "../../testHelpers.jsx";
 
+//#endregion
+
+//#region Mocks & Setup
+
 vi.mock("../../../src/context/AuthContext.jsx");
 vi.mock("../../../src/services/authService.js");
 vi.mock("../../../src/utils/password.js");
 
 setupClinicianTests();
 
+//#endregion
+
+//#region Tests
+
+// Checks that edit inputs and action buttons stay disabled until a clinician is selected.
 test("the edit form is disabled until a clinician is selected", async () => {
   renderClinicianAccounts([ADA]);
   await screen.findByText("Ada Lovelace");
@@ -29,6 +52,7 @@ test("the edit form is disabled until a clinician is selected", async () => {
   expect(card.getByRole("button", { name: "Save changes" })).toBeDisabled();
 });
 
+// Checks that selecting a clinician fills name and email inputs, clears new password, and enables password generation.
 test("selecting a row fills the edit form", async () => {
   const user = userEvent.setup();
 
@@ -40,6 +64,7 @@ test("selecting a row fills the edit form", async () => {
   expect(card.getByRole("button", { name: "Generate password" })).toBeEnabled();
 });
 
+// Checks that clicking Generate password populates the New password field in the edit card.
 test("generates a new password for the edit form", async () => {
   const user = userEvent.setup();
   const card = await renderAndSelectAda(user);
@@ -49,6 +74,7 @@ test("generates a new password for the edit form", async () => {
   expect(card.getByLabelText("New password")).toHaveValue("Generated-Pass-16");
 });
 
+// Checks that selecting a revoked clinician disables editing and displays a modification warning.
 test("a revoked clinician cannot be edited", async () => {
   const user = userEvent.setup();
   renderClinicianAccounts([GRACE]);
@@ -62,6 +88,7 @@ test("a revoked clinician cannot be edited", async () => {
   expect(card.getByRole("button", { name: "Save changes" })).toBeDisabled();
 });
 
+// Checks that saving only a changed name sends fullName alone, reloads the list, and updates status without mentioning a password.
 test("saves only the changed name and reloads the list", async () => {
   const user = userEvent.setup();
   listClinicians
@@ -84,6 +111,7 @@ test("saves only the changed name and reloads the list", async () => {
   expect(card.getByRole("status")).not.toHaveTextContent("New password");
 });
 
+// Checks that updating email and generating a password submits both, displays the password once, and clears New password.
 test("saves a new email and shows the new password once", async () => {
   const user = userEvent.setup();
   updateClinician.mockResolvedValue(ADA);
@@ -102,6 +130,7 @@ test("saves a new email and shows the new password once", async () => {
   expect(card.getByLabelText("New password")).toHaveValue("");
 });
 
+// Checks that clicking Save changes without edits shows an alert and skips updateClinician.
 test("does not call the backend when nothing changed", async () => {
   const user = userEvent.setup();
   const card = await renderAndSelectAda(user);
@@ -112,6 +141,7 @@ test("does not call the backend when nothing changed", async () => {
   expect(updateClinician).not.toHaveBeenCalled();
 });
 
+// Checks error alerts across 401, 403, 404, 409 (generic and duplicate email), 422, network (0), and 500 statuses.
 test.each([
   [401, undefined, "Your session has expired"],
   [403, undefined, "do not have permission to edit"],
@@ -135,6 +165,7 @@ test.each([
   expect(listClinicians).toHaveBeenCalledTimes(1);
 });
 
+// Checks that Save changes displays "Saving..." and is disabled while updateClinician is pending.
 test("disables the save button while the request is in progress", async () => {
   const user = userEvent.setup();
   let finish;
@@ -149,6 +180,7 @@ test("disables the save button while the request is in progress", async () => {
   expect(await card.findByRole("button", { name: "Save changes" })).toBeEnabled();
 });
 
+// Checks that clicking another clinician row updates the edit inputs with the new selection and clears password.
 test("selecting another row replaces the edit form data", async () => {
   const user = userEvent.setup();
   renderClinicianAccounts([ADA, { ...GRACE, revoked_at: null, is_active: true }]);
@@ -161,3 +193,5 @@ test("selecting another row replaces the edit form data", async () => {
   expect(editCard().getByLabelText("Email")).toHaveValue("grace@example.com");
   expect(editCard().getByLabelText("New password")).toHaveValue("");
 });
+
+//#endregion

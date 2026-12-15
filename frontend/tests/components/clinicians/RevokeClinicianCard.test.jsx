@@ -1,8 +1,22 @@
+/**
+ * TEST SUITE (REVOKE CLINICIAN CARD)
+ * Description: Integration tests for revoking active clinician accounts, confirmation flow, error handling, and row switching.
+ * Responsibility: Verifies confirmation prompt and cancellation, list reload and revoked status update on confirm, already-revoked guard, HTTP/network error alerts, pending button states, and confirmation reset on row change.
+ * Independence: Uses Vitest, Testing Library, `user-event`, shared clinician test helpers, and mocked auth/service/password modules.
+ */
+
+//#region Import
+
+// Testing
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
+
+// Component & Services Under Test
 import ClinicianAccounts from "../../../src/components/clinicians/ClinicianAccounts.jsx";
 import { listClinicians, revokeClinician } from "../../../src/services/authService.js";
+
+// Test Helpers
 import {
   ADA,
   editCard,
@@ -13,12 +27,21 @@ import {
   setupClinicianTests,
 } from "../../testHelpers.jsx";
 
+//#endregion
+
+//#region Mocks & Setup
+
 vi.mock("../../../src/context/AuthContext.jsx");
 vi.mock("../../../src/services/authService.js");
 vi.mock("../../../src/utils/password.js");
 
 setupClinicianTests();
 
+//#endregion
+
+//#region Tests
+
+// Checks that clicking Revoke asks for confirmation before calling revokeClinician.
 test("revoking asks for confirmation before calling the backend", async () => {
   const user = userEvent.setup();
   await renderAndSelectAda(user);
@@ -31,6 +54,7 @@ test("revoking asks for confirmation before calling the backend", async () => {
   expect(revokeClinician).not.toHaveBeenCalled();
 });
 
+// Checks that cancelling the revocation confirmation restores Revoke without calling the backend.
 test("cancelling the confirmation does not revoke", async () => {
   const user = userEvent.setup();
   await renderAndSelectAda(user);
@@ -43,6 +67,7 @@ test("cancelling the confirmation does not revoke", async () => {
   expect(revokeClinician).not.toHaveBeenCalled();
 });
 
+// Checks that confirming revocation calls revokeClinician, reloads the list, marks status revoked, and disables editing.
 test("confirming revokes the clinician and reloads the list", async () => {
   const user = userEvent.setup();
   const revokedAda = { ...ADA, is_active: false, revoked_at: "2026-11-29T10:00:00Z" };
@@ -66,6 +91,7 @@ test("confirming revokes the clinician and reloads the list", async () => {
   expect(editCard().getByLabelText("Full name")).toBeDisabled();
 });
 
+// Checks that selecting an already revoked clinician displays a notice and keeps Revoke disabled.
 test("a revoked clinician cannot be revoked again", async () => {
   const user = userEvent.setup();
   renderClinicianAccounts([GRACE]);
@@ -76,6 +102,7 @@ test("a revoked clinician cannot be revoked again", async () => {
   expect(revokeCard().getByRole("button", { name: "Revoke" })).toBeDisabled();
 });
 
+// Checks error alerts across 401, 403, 404, network (0), and 500 statuses without reloading the list.
 test.each([
   [401, "Your session has expired"],
   [403, "do not have permission to revoke"],
@@ -95,6 +122,7 @@ test.each([
   expect(listClinicians).toHaveBeenCalledTimes(1);
 });
 
+// Checks that Confirm revoke and Cancel are disabled with "Revoking..." while the request is in progress.
 test("disables the revoke buttons while the request is in progress", async () => {
   const user = userEvent.setup();
   let finish;
@@ -110,6 +138,7 @@ test("disables the revoke buttons while the request is in progress", async () =>
   expect(await revokeCard().findByRole("status")).toBeInTheDocument();
 });
 
+// Checks that selecting another row dismisses an open revocation confirmation prompt.
 test("selecting another row closes the revoke confirmation", async () => {
   const user = userEvent.setup();
   renderClinicianAccounts([ADA, { ...GRACE, revoked_at: null, is_active: true }]);
@@ -121,3 +150,5 @@ test("selecting another row closes the revoke confirmation", async () => {
   expect(revokeCard().queryByRole("button", { name: "Confirm revoke" })).not.toBeInTheDocument();
   expect(revokeCard().getByRole("button", { name: "Revoke" })).toBeEnabled();
 });
+
+//#endregion

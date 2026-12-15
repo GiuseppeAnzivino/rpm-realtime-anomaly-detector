@@ -1,4 +1,11 @@
-/* ---------- Bottoni ---------- */
+/**
+ * STYLESHEET (BUTTONS)
+ * Description: Button variants, interactive states, shimmer effect, and action color modifiers.
+ * Responsibility: Styles base buttons, quiet/icon variants, hover/active/disabled states, and operation colors while preserving rule order.
+ * Independence: Component stylesheet relying on custom properties defined in base.css.
+ */
+
+/* Base button and interaction states */
 .btn {
   position: relative; overflow: hidden;
   font: inherit; font-weight: 500; padding: .6rem 1rem; border: 0; border-radius: 4px;
@@ -15,12 +22,13 @@
 }
 .btn:not(.btn-quiet):hover:not(:disabled)::after { transform: translateX(100%); transition: transform .6s; }
 
+/* Quiet and icon button modifiers */
 .btn-quiet { background: transparent; color: #fff; border: 1px solid #3b505a; padding: .35rem .8rem; }
 .btn-quiet:hover:not(:disabled) { background: #1d3640; box-shadow: none; }
 
 .btn-icon { width: 2.5rem; padding: 0; display: grid; place-items: center; margin-top: 0; }
 
-/* colori dei pulsanti per operazione */
+/* Operation button colors */
 .btn.btn-create { background: var(--signal); }
 .btn.btn-edit { background: #2563a8; }
 .btn.btn-danger { background: #b3261e; }

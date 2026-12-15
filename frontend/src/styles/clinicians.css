@@ -1,4 +1,11 @@
-/* ---------- Gestione clinician ---------- */
+/**
+ * STYLESHEET (CLINICIANS)
+ * Description: Layout, cards, scrollable data table, status badges, and responsive rules for clinician account management.
+ * Responsibility: Defines grid structures, card hover elevation, sticky-header table scrolling, and status badges while preserving rule order.
+ * Independence: Component stylesheet relying on custom properties defined in base.css.
+ */
+
+/* Clinician management layout and cards */
 .accounts-layout { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; align-items: stretch; }
 .ops-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; align-content: start; }
 
@@ -10,7 +17,7 @@
 .card h3 { font-size: 1rem; margin: 0 0 .75rem; }
 .op-card { min-height: 10rem; }
 
-/* tabella scorrevole in verticale */
+/* Vertical scrolling table */
 .accounts-list { display: flex; flex-direction: column; min-height: 30rem; }
 .table-scroll { flex: 1; min-height: 0; max-height: 36rem; overflow: auto; border: 1px solid var(--line); border-radius: 4px; }
 .data-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
@@ -21,6 +28,7 @@
 .data-table tbody tr.selected { background: rgb(14 124 107 / .12); }
 .data-table .empty { text-align: center; color: var(--muted); cursor: default; padding: 2rem; }
 
+/* Account status badges */
 .badge {
   padding: .1rem .5rem; border-radius: 999px; font-size: .7rem; font-weight: 600;
   text-transform: uppercase; letter-spacing: .04em;
@@ -29,6 +37,7 @@
 .badge-revoked { background: rgb(180 64 12 / .15); color: var(--alert); }
 .badge-disabled { background: var(--paper); color: var(--muted); }
 
+/* Responsive breakpoints */
 @media (max-width: 1200px) {
   .accounts-layout { grid-template-columns: 1fr; }
 }

@@ -7,92 +7,168 @@
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `App` | ⚠️ *Commento mancante* |
+| `App` | Render top-level application routes and role-based access guards. |
 
 ### `components/AppLayout.jsx`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `AppLayout` | Struttura comune delle aree protette: barra superiore con logout, indice delle sezioni a sinistra e, a destra, solo la sezione selezionata. |
+| `AppLayout` | Render the shared layout shell for a protected area and show the active section. |
 
-### `components/ClinicianAccounts.jsx`
+### `components/PasswordField.jsx`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `statusOf` | ⚠️ *Commento mancante* |
-| `formatDate` | ⚠️ *Commento mancante* |
-| `listErrorMessage` | ⚠️ *Commento mancante* |
-| `createErrorMessage` | ⚠️ *Commento mancante* |
-| `updateErrorMessage` | ⚠️ *Commento mancante* |
-| `revokeErrorMessage` | ⚠️ *Commento mancante* |
-| `deleteErrorMessage` | ⚠️ *Commento mancante* |
-| `GenerateIcon` | ⚠️ *Commento mancante* |
-| `PasswordField` | Campo password di sola lettura con pulsante a icona per generarla. Senza `onGenerate` il pulsante è disabilitato. |
-| `ClinicianAccounts` | ⚠️ *Commento mancante* |
+| `GenerateIcon` | Render the refresh-style icon for password generation. |
+| `PasswordField` | Render a read-only password field with a password generation button. |
 
 ### `components/ProtectedRoute.jsx`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `ProtectedRoute` | Protegge un gruppo di route. - Sessione in ripristino (dopo un ricaricamento): mostra un'attesa, senza reindirizzare. - Non autenticato: rimanda a /login. - Ruolo non consentito: rimanda all'area del proprio ruolo. |
+| `ProtectedRoute` | Guard a group of nested routes based on authentication status and optional role. |
+
+### `components/clinicians/ClinicianAccounts.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `ClinicianAccounts` | Render the clinician management layout with a selection table and operation cards. |
+
+### `components/clinicians/ClinicianTable.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `statusOf` | Determine the display status label for a clinician record. |
+| `formatDate` | Format an ISO date string for display, or a dash when missing. |
+| `ClinicianTable` | Render the clinicians table inside a card container. |
+
+### `components/clinicians/CreateClinicianCard.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `CreateClinicianCard` | Render the card form used to create a clinician account. |
+
+### `components/clinicians/DeleteClinicianCard.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `DeleteClinicianCard` | Render the card form used to permanently delete a clinician account. |
+
+### `components/clinicians/EditClinicianCard.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `EditClinicianCard` | Render the card form used to edit a selected clinician account. |
+
+### `components/clinicians/RevokeClinicianCard.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `RevokeClinicianCard` | Render the card form used to revoke a selected clinician account. |
 
 ### `context/AuthContext.jsx`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `readStoredToken` | sessionStorage can throw (private mode, disabled storage): never crash the app |
-| `writeStoredToken` | ⚠️ *Commento mancante* |
-| `AuthProvider` | ⚠️ *Commento mancante* |
-| `useAuth` | ⚠️ *Commento mancante* |
+| `readStoredToken` | Read the stored refresh token from sessionStorage without throwing. |
+| `writeStoredToken` | Persist or remove the refresh token in sessionStorage without throwing. |
+| `AuthProvider` | Provide authentication state and login/logout actions to descendant components. |
+| `useAuth` | Access the authentication context value inside an AuthProvider subtree. |
 
 ### `pages/AdminPage.jsx`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `AdminPage` | ⚠️ *Commento mancante* |
+| `AdminPage` | Render the administrator area page inside the shared layout shell. |
 
 ### `pages/ClinicianPage.jsx`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `ClinicianPage` | ⚠️ *Commento mancante* |
+| `ClinicianPage` | Render the clinician area page inside the shared layout shell. |
 
 ### `pages/LoginPage.jsx`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `errorMessage` | ⚠️ *Commento mancante* |
-| `EyeIcon` | ⚠️ *Commento mancante* |
-| `LoginPage` | ⚠️ *Commento mancante* |
+| `errorMessage` | Map a sign-in error object to a user-facing message. |
+| `EyeIcon` | Render an eye icon, optionally crossed out when password text is visible. |
+| `LoginPage` | Render the login screen with credential inputs, password visibility toggle, and error reporting. |
 
 ### `pages/NotFoundPage.jsx`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `NotFoundPage` | ⚠️ *Commento mancante* |
+| `NotFoundPage` | Render the fallback not-found page with a link back to the home route. |
 
 ### `services/authService.js`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `AuthError` | ⚠️ *Commento mancante* |
-| `AuthError.constructor` | ⚠️ *Commento mancante* |
-| `request` | ⚠️ *Commento mancante* |
-| `login` | ⚠️ *Commento mancante* |
-| `refresh` | ⚠️ *Commento mancante* |
-| `logout` | ⚠️ *Commento mancante* |
-| `listClinicians` | ⚠️ *Commento mancante* |
-| `createClinician` | ⚠️ *Commento mancante* |
-| `updateClinician` | Update a clinician. Only the fields that are present are sent, so an omitted field is left unchanged by the backend. |
+| `AuthError` | Error raised when an authentication or clinician management request fails. |
+| `AuthError.constructor` | Create a new AuthError instance with a message and HTTP or transport status. |
+| `request` | Send an HTTP request to the /api/auth backend and return parsed JSON or null. |
+| `login` | Authenticate a user with email and password. |
+| `refresh` | Exchange a refresh token for a new token pair. |
+| `logout` | Invalidate a session using its refresh token. |
+| `listClinicians` | Fetch the list of clinician accounts. |
+| `createClinician` | Create a new clinician account. |
+| `updateClinician` | Update a clinician. |
 | `revokeClinician` | Revoke a clinician account (idempotent, answers 204). |
 | `deleteClinician` | Delete a revoked clinician account for good (answers 204). |
+
+### `utils/clinicians/errorMessage.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `listErrorMessage` | Resolve a user-facing error message when listing clinician accounts fails. |
+| `createErrorMessage` | Resolve a user-facing error message when creating a clinician account fails. |
+| `updateErrorMessage` | Resolve a user-facing error message when updating a clinician account fails. |
+| `revokeErrorMessage` | Resolve a user-facing error message when revoking a clinician account fails. |
+| `deleteErrorMessage` | Resolve a user-facing error message when deleting a clinician account fails. |
+
+### `utils/clinicians/useClinicianCreate.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `useClinicianCreate` | Manage state and submission logic for creating a new clinician account. |
+
+### `utils/clinicians/useClinicianDelete.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `useClinicianDelete` | Manage confirmation and deletion workflow for a selected clinician account. |
+
+### `utils/clinicians/useClinicianEdit.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `useClinicianEdit` | Manage state and submission logic for updating a selected clinician account. |
+
+### `utils/clinicians/useClinicianRevoke.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `useClinicianRevoke` | Manage confirmation and revocation workflow for a selected clinician account. |
+
+### `utils/clinicians/useClinicians.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `useClinicians` | Coordinate clinician list state, selection synchronization, and CRUD sub-hooks. |
+
+### `utils/clinicians/useCliniciansList.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `useCliniciansList` | Manage clinician account list state, selection, permissions, and reload lifecycle. |
 
 ### `utils/jwt.js`
 
 | Function / Component / Method | Description |
 | --- | --- |
 | `decodeJwt` | Reads the payload of a JWT. The signature is NOT verified here: that is the backend's job. The frontend only uses the payload to pick the right page. |
-| `getRole` | ⚠️ *Commento mancante* |
+| `getRole` | Extract the string `role` claim from a JWT payload. |
 
 ### `utils/password.js`
 

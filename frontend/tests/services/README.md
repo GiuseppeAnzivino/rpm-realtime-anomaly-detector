@@ -7,32 +7,32 @@
 
 | Test | Description |
 | --- | --- |
-| `login > posts email and password and returns the tokens` | — |
-| `login > sends JSON and no Authorization header` | — |
-| `login > throws an AuthError with the backend message on 401` | — |
-| `login > uses a generic message when the error body is not JSON` | — |
-| `login > reports status 0 when the gateway is unreachable` | — |
-| `refresh > posts the refresh token and returns the new tokens` | — |
-| `refresh > throws on an invalid refresh token` | — |
-| `logout > posts the refresh token and returns null on 204` | — |
-| `listClinicians > gets the list with the bearer token and no body` | — |
-| `listClinicians > throws an AuthError with the status on 403` | — |
-| `listClinicians > reports status 0 when the gateway is unreachable` | — |
-| `createClinician > posts the data with the bearer token and returns the new clinician` | — |
-| `createClinician > throws an AuthError with the status on a duplicate email` | — |
-| `createClinician > keeps a generic message on a validation error` | — |
-| `updateClinician > patches only the given fields with the bearer token` | — |
-| `updateClinician > maps every field to the backend names` | — |
-| `updateClinician > throws an AuthError with the backend message on 409` | — |
-| `updateClinician > reports 404 for an unknown clinician` | — |
-| `revokeClinician > posts to the revoke endpoint with the bearer token and no body` | — |
-| `revokeClinician > reports 404 for an unknown clinician` | — |
-| `revokeClinician > reports 403 when the caller is not an administrator` | — |
-| `deleteClinician > sends a DELETE with the bearer token and no body, and returns null on 204` | — |
-| `deleteClinician > does not call the revoke endpoint` | — |
-| `deleteClinician > reports 404 for an unknown clinician` | — |
-| `deleteClinician > throws an AuthError with the backend message on 409 for an account that is not revoked` | Adjust the message to the one chosen in the backend for a non-revoked account. |
-| `deleteClinician > reports 403 when the caller is not an administrator` | — |
-| `deleteClinician > reports status 0 when the gateway is unreachable` | — |
+| `login > posts email and password and returns the tokens` | Checks that login sends POST /api/auth/login with email and password and returns tokens. |
+| `login > sends JSON and no Authorization header` | Checks that login sets Content-Type application/json and omits Authorization. |
+| `login > throws an AuthError with the backend message on 401` | Checks that a 401 response throws an AuthError with status 401 and backend detail message. |
+| `login > uses a generic message when the error body is not JSON` | Checks that non-JSON error responses preserve status and fall back to "Request failed". |
+| `login > reports status 0 when the gateway is unreachable` | Checks that a network rejection produces an AuthError with status 0. |
+| `refresh > posts the refresh token and returns the new tokens` | Checks that refresh posts refresh_token to /api/auth/refresh and returns refreshed tokens. |
+| `refresh > throws on an invalid refresh token` | Checks that a 401 refresh error rejects with status 401. |
+| `logout > posts the refresh token and returns null on 204` | Checks that logout posts refresh_token to /api/auth/logout and resolves to null on HTTP 204. |
+| `listClinicians > gets the list with the bearer token and no body` | Checks that listClinicians sends GET with Bearer token and no Content-Type or body, returning clinicians. |
+| `listClinicians > throws an AuthError with the status on 403` | Checks that HTTP 403 throws an AuthError with status 403 and the backend permission message. |
+| `listClinicians > reports status 0 when the gateway is unreachable` | Checks that a fetch failure rejects with status 0. |
+| `createClinician > posts the data with the bearer token and returns the new clinician` | Checks that createClinician posts snake_case fields with Bearer auth and returns the created record. |
+| `createClinician > throws an AuthError with the status on a duplicate email` | Checks that a 409 conflict throws an AuthError with the duplicate email message. |
+| `createClinician > keeps a generic message on a validation error` | Checks that a 422 validation error with non-string detail keeps a generic error message. |
+| `updateClinician > patches only the given fields with the bearer token` | Checks that updateClinician sends only provided fields in snake_case via PATCH with Bearer auth. |
+| `updateClinician > maps every field to the backend names` | Checks that email, fullName, and password map to their backend payload keys. |
+| `updateClinician > throws an AuthError with the backend message on 409` | Checks that a 409 response throws an AuthError carrying the backend conflict reason. |
+| `updateClinician > reports 404 for an unknown clinician` | Checks that a 404 response rejects with status 404 for an unknown clinician ID. |
+| `revokeClinician > posts to the revoke endpoint with the bearer token and no body` | Checks that revokeClinician posts to /revoke with Bearer token and no body, returning null on 204. |
+| `revokeClinician > reports 404 for an unknown clinician` | Checks that a 404 response rejects with status 404 for a non-existent clinician. |
+| `revokeClinician > reports 403 when the caller is not an administrator` | Checks that a 403 response throws an AuthError with status 403 when lacking admin privileges. |
+| `deleteClinician > sends a DELETE with the bearer token and no body, and returns null on 204` | Checks that deleteClinician sends DELETE with Bearer token and no body, returning null on 204. |
+| `deleteClinician > does not call the revoke endpoint` | Checks that deleteClinician targets the base clinician resource rather than /revoke. |
+| `deleteClinician > reports 404 for an unknown clinician` | Checks that a 404 response rejects with status 404 when the clinician is missing. |
+| `deleteClinician > throws an AuthError with the backend message on 409 for an account that is not revoked` | Adjust the message to the one chosen in the backend for a non-revoked account. Checks that a 409 response throws an AuthError with status 409 and the non-revoked account message. |
+| `deleteClinician > reports 403 when the caller is not an administrator` | Checks that a 403 response throws an AuthError with status 403 for non-admin callers. |
+| `deleteClinician > reports status 0 when the gateway is unreachable` | Checks that a network error while calling DELETE rejects with status 0. |
 
 <!-- AUTO-GENERATED:END -->

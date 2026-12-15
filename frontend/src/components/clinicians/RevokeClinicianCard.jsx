@@ -1,3 +1,27 @@
+/**
+ * COMPONENT (REVOKE CLINICIAN CARD)
+ * Description: Card form for revoking an active clinician account with two-step confirmation.
+ * Responsibility: Displays selection and revocation status hints, requests confirmation, and triggers account revocation.
+ * Independence: Pure UI component driven by props passed from the parent clinician management view.
+ */
+
+//#region Components
+
+/**
+ * Render the card form used to revoke a selected clinician account.
+ *
+ * @param {object} props - Component props.
+ * @param {object | null | undefined} props.selected - Currently selected clinician record, if any.
+ * @param {boolean} props.canEdit - Whether the selected clinician account can be revoked.
+ * @param {boolean} props.confirm - Whether the two-step confirmation controls are visible.
+ * @param {(value: boolean) => void} props.setConfirm - Setter toggling the confirmation state.
+ * @param {boolean} props.revoking - Whether revocation is currently in progress.
+ * @param {string | null | undefined} props.error - Error message shown when revocation fails.
+ * @param {string | null | undefined} props.revokedName - Full name of the most recently revoked clinician.
+ * @param {(event: object) => void} props.onAskConfirm - Form submit handler that requests confirmation.
+ * @param {() => void} props.onConfirm - Handler that executes the revocation.
+ * @returns {object} The rendered revoke clinician card.
+ */
 export default function RevokeClinicianCard({
   selected,
   canEdit,
@@ -55,3 +79,5 @@ export default function RevokeClinicianCard({
     </section>
   );
 }
+
+//#endregion

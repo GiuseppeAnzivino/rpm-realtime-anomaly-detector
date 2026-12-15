@@ -1,6 +1,40 @@
+/**
+ * COMPONENT (EDIT CLINICIAN CARD)
+ * Description: Card form for editing an active clinician account and optionally resetting its password.
+ * Responsibility: Displays editable name, email, and generated password fields when allowed, submits updates, and shows status feedback.
+ * Independence: Relies on password generator utility, PasswordField, and parent-supplied form state handlers.
+ */
+
+//#region Import
+
+// Utilities
 import { generatePassword } from "../../utils/password.js";
+
+// Components
 import PasswordField from "../PasswordField.jsx";
 
+//#endregion
+
+//#region Components
+
+/**
+ * Render the card form used to edit a selected clinician account.
+ *
+ * @param {object} props - Component props.
+ * @param {object | null | undefined} props.selected - Currently selected clinician record, if any.
+ * @param {boolean} props.canEdit - Whether the selected clinician account can be modified.
+ * @param {string} props.name - Clinician full name input value.
+ * @param {(value: string) => void} props.setName - Setter for the clinician full name.
+ * @param {string} props.email - Clinician email input value.
+ * @param {(value: string) => void} props.setEmail - Setter for the clinician email.
+ * @param {string} props.password - New password value passed to the password field.
+ * @param {(value: string) => void} props.setPassword - Setter for the new password value.
+ * @param {boolean} props.saving - Whether saving changes is currently in progress.
+ * @param {string | null | undefined} props.error - Error message shown when saving fails.
+ * @param {{ email: string, password?: string } | null | undefined} props.updated - Updated clinician details, including optional one-time password.
+ * @param {(event: object) => void} props.onSubmit - Form submit handler.
+ * @returns {object} The rendered edit clinician card.
+ */
 export default function EditClinicianCard({
   selected,
   canEdit,
@@ -73,3 +107,5 @@ export default function EditClinicianCard({
     </section>
   );
 }
+
+//#endregion

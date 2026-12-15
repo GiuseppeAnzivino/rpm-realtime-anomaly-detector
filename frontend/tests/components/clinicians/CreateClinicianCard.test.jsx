@@ -1,8 +1,22 @@
+/**
+ * TEST SUITE (CREATE CLINICIAN CARD)
+ * Description: Integration tests for creating clinician accounts, password generation, validation, error alerts, and loading states.
+ * Responsibility: Verifies password generation input, successful creation with list reload and single-shown generated password, missing-password guard, HTTP/network error handling, and submit button disabling during requests.
+ * Independence: Uses Vitest, Testing Library, `user-event`, shared clinician test helpers, and mocked auth/service/password modules.
+ */
+
+//#region Import
+
+// Testing
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
+
+// Component & Services Under Test
 import ClinicianAccounts from "../../../src/components/clinicians/ClinicianAccounts.jsx";
 import { createClinician, listClinicians } from "../../../src/services/authService.js";
+
+// Test Helpers
 import {
   ADA,
   createCard,
@@ -11,12 +25,21 @@ import {
   setupClinicianTests,
 } from "../../testHelpers.jsx";
 
+//#endregion
+
+//#region Mocks & Setup
+
 vi.mock("../../../src/context/AuthContext.jsx");
 vi.mock("../../../src/services/authService.js");
 vi.mock("../../../src/utils/password.js");
 
 setupClinicianTests();
 
+//#endregion
+
+//#region Tests
+
+// Checks that clicking Generate password populates the create form password input.
 test("generates a password for the create form", async () => {
   const user = userEvent.setup();
   renderClinicianAccounts([]);
@@ -27,6 +50,7 @@ test("generates a password for the create form", async () => {
   expect(createCard().getByLabelText("Password")).toHaveValue("Generated-Pass-16");
 });
 
+// Checks that submitting valid data creates the clinician, reloads the list, displays the generated password once, and resets inputs.
 test("creates a clinician, reloads the list and shows the password once", async () => {
   const user = userEvent.setup();
   listClinicians
@@ -54,6 +78,7 @@ test("creates a clinician, reloads the list and shows the password once", async 
   expect(card.getByLabelText("Password")).toHaveValue("");
 });
 
+// Checks that submitting without a generated password shows an alert and skips createClinician.
 test("asks for a generated password before creating", async () => {
   const user = userEvent.setup();
   renderClinicianAccounts([]);
@@ -66,6 +91,7 @@ test("asks for a generated password before creating", async () => {
   expect(createClinician).not.toHaveBeenCalled();
 });
 
+// Checks error alerts across 409, 401, 403, 422, network (0), and 500 statuses while preserving form values.
 test.each([
   [409, "already exists"],
   [401, "Your session has expired"],
@@ -89,6 +115,7 @@ test.each([
   expect(listClinicians).toHaveBeenCalledTimes(1);
 });
 
+// Checks that the submit button shows "Creating..." and is disabled while createClinician is pending.
 test("disables the create button while the request is in progress", async () => {
   const user = userEvent.setup();
   renderClinicianAccounts([]);
@@ -103,3 +130,5 @@ test("disables the create button while the request is in progress", async () => 
   finish(ADA);
   expect(await card.findByRole("button", { name: "Create" })).toBeEnabled();
 });
+
+//#endregion

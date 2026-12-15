@@ -1,11 +1,22 @@
+/**
+ * STYLESHEET (INDEX)
+ * Description: Root stylesheet entry point importing base tokens, layout, components, page styles, and animations in cascade order.
+ * Responsibility: Orchestrates CSS module imports while strictly preserving declaration and cascade order.
+ * Independence: Entry stylesheet loaded by the application root to compose all modular CSS files.
+ */
+
+/* Base and layout */
 @import "./base.css";
 @import "./layout.css";
 
+/* UI components */
 @import "./buttons.css";
 @import "./forms.css";
 
+/* Page and feature styles */
 @import "./clinicians.css";
 @import "./login.css";
 
+/* Keyframes and reduced-motion rules */
 @import "./animations.css";
 @import "./motion.css";

@@ -1,22 +1,39 @@
+/**
+ * COMPONENT (APP LAYOUT)
+ * Description: Shared shell for protected areas with a top bar, sidebar index, and active section.
+ * Responsibility: Renders navigation links from URL hashes, handles sign-out, and displays the selected section.
+ * Independence: Relies on React Router, AuthContext, and parent-supplied section definitions.
+ */
+
+//#region Import
+
+// Third party
 import { Link, useLocation, useNavigate } from "react-router-dom";
+
+// Application context
 import { useAuth } from "../context/AuthContext.jsx";
 
+//#endregion
+
+//#region Components
+
 /**
- * Struttura comune delle aree protette: barra superiore con logout, indice delle sezioni
- * a sinistra e, a destra, solo la sezione selezionata.
+ * Render the shared layout shell for a protected area and show the active section.
  *
- * `sections` è un elenco di { id, label, content? }. La sezione attiva è quella indicata
- * dall'hash dell'URL (#id); se l'hash manca o non corrisponde a nessuna voce, è la prima.
- * Una sezione senza `content` è mostrata come un unico pannello; una con `content` mostra
- * il titolo e lascia al contenuto la composizione delle proprie schede.
+ * @param {object} props - Component props.
+ * @param {string} props.title - Area title displayed in the top bar.
+ * @param {Array<{ id: string, label: string, content?: import("react").ReactNode }>} props.sections - Available sections for sidebar navigation and content rendering.
+ * @returns {import("react").JSX.Element} The rendered layout shell.
  */
 export default function AppLayout({ title, sections }) {
   const navigate = useNavigate();
   const { hash } = useLocation();
   const { logout } = useAuth();
 
+  // Default to the first section when the URL hash is missing or does not match any section.
   const active = sections.find((section) => `#${section.id}` === hash) ?? sections[0];
 
+  // Clear the session before redirecting so protected routes do not bounce back.
   async function handleLogout() {
     await logout();
     navigate("/login", { replace: true });
@@ -58,3 +75,5 @@ export default function AppLayout({ title, sections }) {
     </div>
   );
 }
+
+//#endregion

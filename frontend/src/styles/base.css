@@ -1,3 +1,11 @@
+/**
+ * STYLESHEET (BASE)
+ * Description: Global design tokens, reset rules, and typography defaults for the application.
+ * Responsibility: Defines CSS custom properties and baseline element styles while preserving declaration order and cascade.
+ * Independence: Foundational stylesheet imported before layout and component stylesheets.
+ */
+
+/* Design tokens and base element rules */
 :root {
   --ink: #12262f; --muted: #5b6e75; --paper: #f1f4f3; --panel: #ffffff;
   --line: #d3dcda; --signal: #0e7c6b; --signal-dark: #0a5f52; --alert: #b4400c;

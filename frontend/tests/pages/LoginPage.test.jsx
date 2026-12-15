@@ -1,14 +1,35 @@
+/**
+ * TEST SUITE (LOGIN PAGE)
+ * Description: Integration tests for `LoginPage` sign-in form, role-based navigation, error handling, and password visibility toggle.
+ * Responsibility: Verifies form rendering, credential submission, routing to admin or clinician areas, 401/network/unknown-role error alerts, and password show/hide toggle without form submission.
+ * Independence: Uses Vitest, Testing Library, `user-event`, React Router `MemoryRouter`, and mocked `AuthContext`.
+ */
+
+//#region Import
+
+// Testing
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
+
+// Page & Context Under Test
 import LoginPage from "../../src/pages/LoginPage.jsx";
 import { useAuth } from "../../src/context/AuthContext.jsx";
+
+//#endregion
+
+//#region Fixtures & Mocks
 
 vi.mock("../../src/context/AuthContext.jsx");
 
 const login = vi.fn();
 
+/**
+ * Render `LoginPage` inside a `MemoryRouter` with `/admin` and `/clinician` target routes.
+ *
+ * @returns {ReturnType<typeof render>} Testing Library render result.
+ */
 function renderPage() {
   return render(
     <MemoryRouter
@@ -24,6 +45,11 @@ function renderPage() {
   );
 }
 
+/**
+ * Fill email and password inputs with sample credentials and submit the sign-in form.
+ *
+ * @returns {Promise<void>} Resolves once typing and button click complete.
+ */
 async function fillAndSubmit() {
   const user = userEvent.setup();
   await user.type(screen.getByLabelText("Email"), "a@b.c");
@@ -31,11 +57,20 @@ async function fillAndSubmit() {
   await user.click(screen.getByRole("button", { name: "Sign in" }));
 }
 
+//#endregion
+
+//#region Lifecycle
+
 beforeEach(() => {
   vi.resetAllMocks();
   useAuth.mockReturnValue({ login });
 });
 
+//#endregion
+
+//#region Tests
+
+// Checks that the sign-in heading, email/password fields, and Sign in button render.
 test("renders the sign-in form", () => {
   renderPage();
 
@@ -45,6 +80,7 @@ test("renders the sign-in form", () => {
   expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
 });
 
+// Checks that valid admin credentials call login and navigate to the admin route.
 test("sends the credentials and goes to the admin area for an admin", async () => {
   login.mockResolvedValue("admin");
   renderPage();
@@ -55,6 +91,7 @@ test("sends the credentials and goes to the admin area for an admin", async () =
   expect(await screen.findByText("admin page")).toBeInTheDocument();
 });
 
+// Checks that valid clinician credentials navigate to the clinician route.
 test("goes to the clinician area for a clinician", async () => {
   login.mockResolvedValue("clinician");
   renderPage();
@@ -64,6 +101,7 @@ test("goes to the clinician area for a clinician", async () => {
   expect(await screen.findByText("clinician page")).toBeInTheDocument();
 });
 
+// Checks that a 401 error displays an invalid credentials alert and keeps Sign in enabled.
 test("shows an error on wrong credentials", async () => {
   login.mockRejectedValue({ status: 401 });
   renderPage();
@@ -74,6 +112,7 @@ test("shows an error on wrong credentials", async () => {
   expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
 });
 
+// Checks that a network error (status 0) displays an unreachable server alert.
 test("shows an error when the server is unreachable", async () => {
   login.mockRejectedValue({ status: 0 });
   renderPage();
@@ -83,6 +122,7 @@ test("shows an error when the server is unreachable", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Unable to reach the server");
 });
 
+// Checks that an unrecognized role rejects access and shows an alert.
 test("rejects a role the app does not know", async () => {
   login.mockResolvedValue("nurse");
   renderPage();
@@ -94,6 +134,7 @@ test("rejects a role the app does not know", async () => {
   );
 });
 
+// Checks that the password input starts masked and the visibility toggle has aria-pressed="false".
 test("hides the password by default", () => {
   renderPage();
 
@@ -102,6 +143,7 @@ test("hides the password by default", () => {
   expect(toggle).toHaveAttribute("aria-pressed", "false");
 });
 
+// Checks that clicking the visibility button switches between password and text while preserving the value.
 test("toggles the password visibility", async () => {
   const user = userEvent.setup();
   renderPage();
@@ -125,6 +167,7 @@ test("toggles the password visibility", async () => {
   );
 });
 
+// Checks that toggling password visibility does not submit the form or call login.
 test("the visibility toggle does not submit the form", async () => {
   const user = userEvent.setup();
   renderPage();
@@ -135,3 +178,5 @@ test("the visibility toggle does not submit the form", async () => {
 
   expect(login).not.toHaveBeenCalled();
 });
+
+//#endregion

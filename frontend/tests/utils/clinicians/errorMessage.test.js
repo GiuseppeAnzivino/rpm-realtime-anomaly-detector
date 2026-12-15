@@ -1,4 +1,16 @@
+/**
+ * TEST SUITE (CLINICIAN ERROR MESSAGES)
+ * Description: Unit tests for clinician error message mapping helpers across HTTP and network statuses.
+ * Responsibility: Verifies status-to-message translation for `listErrorMessage`, `createErrorMessage`, `updateErrorMessage` (including custom conflict overrides), `revokeErrorMessage`, and `deleteErrorMessage`.
+ * Independence: Uses Vitest parameterized `test.each` cases without external dependencies.
+ */
+
+//#region Import
+
+// Testing
 import { describe, expect, test } from "vitest";
+
+// Utilities Under Test
 import {
   createErrorMessage,
   deleteErrorMessage,
@@ -7,7 +19,13 @@ import {
   updateErrorMessage,
 } from "../../../src/utils/clinicians/errorMessage.js";
 
+//#endregion
+
+//#region Tests
+
+// Groups parameterized tests for clinician error message helpers.
 describe("errorMessage helpers", () => {
+  // Checks listErrorMessage outputs for 401, 403, network (0), and 500 statuses.
   test.each([
     [401, "Your session has expired. Sign in again."],
     [403, "You do not have permission to view clinicians."],
@@ -17,6 +35,7 @@ describe("errorMessage helpers", () => {
     expect(listErrorMessage({ status })).toBe(expected);
   });
 
+  // Checks createErrorMessage outputs for 401, 403, 409, 422, network (0), and 500 statuses.
   test.each([
     [401, "Your session has expired. Sign in again."],
     [403, "You do not have permission to create clinicians."],
@@ -28,6 +47,7 @@ describe("errorMessage helpers", () => {
     expect(createErrorMessage({ status })).toBe(expected);
   });
 
+  // Checks updateErrorMessage outputs across statuses and custom error message overrides.
   test.each([
     [401, undefined, "Your session has expired. Sign in again."],
     [403, undefined, "You do not have permission to edit clinicians."],
@@ -41,6 +61,7 @@ describe("errorMessage helpers", () => {
     expect(updateErrorMessage({ status, message })).toBe(expected);
   });
 
+  // Checks revokeErrorMessage outputs for 401, 403, 404, network (0), and 500 statuses.
   test.each([
     [401, "Your session has expired. Sign in again."],
     [403, "You do not have permission to revoke clinicians."],
@@ -51,6 +72,7 @@ describe("errorMessage helpers", () => {
     expect(revokeErrorMessage({ status })).toBe(expected);
   });
 
+  // Checks deleteErrorMessage outputs for 401, 403, 404, 409, network (0), and 500 statuses.
   test.each([
     [401, "Your session has expired. Sign in again."],
     [403, "You do not have permission to delete clinicians."],
@@ -62,3 +84,5 @@ describe("errorMessage helpers", () => {
     expect(deleteErrorMessage({ status })).toBe(expected);
   });
 });
+
+//#endregion

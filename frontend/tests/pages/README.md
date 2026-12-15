@@ -7,35 +7,35 @@
 
 | Test | Description |
 | --- | --- |
-| `shows the administrator area title` | — |
-| `offers the three administration sections` | — |
-| `opens on Clinician Management with its operations` | — |
-| `the hash %s shows only that section` | — |
+| `shows the administrator area title` | Checks that the Administrator Area title renders on the page. |
+| `offers the three administration sections` | Checks that navigation links for Clinician Management, Ingestion Management, and Analytic Overview appear in order. |
+| `opens on Clinician Management with its operations` | Checks that the page defaults to Clinician Management with Create clinician visible and Ingestion hidden. |
+| `the hash %s shows only that section` | Checks that navigating with #ingestion or #analytics displays only the matching section heading. |
 
 ### `ClinicianPage.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `renders the clinician area and its sections` | — |
+| `renders the clinician area and its sections` | Checks that Clinician Area renders with Real-time anomalies and History links pointing to #anomalies and #history. |
 
 ### `LoginPage.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `renders the sign-in form` | — |
-| `sends the credentials and goes to the admin area for an admin` | — |
-| `goes to the clinician area for a clinician` | — |
-| `shows an error on wrong credentials` | — |
-| `shows an error when the server is unreachable` | — |
-| `rejects a role the app does not know` | — |
-| `hides the password by default` | — |
-| `toggles the password visibility` | — |
-| `the visibility toggle does not submit the form` | — |
+| `renders the sign-in form` | Checks that the sign-in heading, email/password fields, and Sign in button render. |
+| `sends the credentials and goes to the admin area for an admin` | Checks that valid admin credentials call login and navigate to the admin route. |
+| `goes to the clinician area for a clinician` | Checks that valid clinician credentials navigate to the clinician route. |
+| `shows an error on wrong credentials` | Checks that a 401 error displays an invalid credentials alert and keeps Sign in enabled. |
+| `shows an error when the server is unreachable` | Checks that a network error (status 0) displays an unreachable server alert. |
+| `rejects a role the app does not know` | Checks that an unrecognized role rejects access and shows an alert. |
+| `hides the password by default` | Checks that the password input starts masked and the visibility toggle has aria-pressed="false". |
+| `toggles the password visibility` | Checks that clicking the visibility button switches between password and text while preserving the value. |
+| `the visibility toggle does not submit the form` | Checks that toggling password visibility does not submit the form or call login. |
 
 ### `NotFoundPage.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `shows the not found message and a link home` | — |
+| `shows the not found message and a link home` | Checks that NotFoundPage renders the "Page not found" heading and a "Back to home" link to "/". |
 
 <!-- AUTO-GENERATED:END -->

@@ -1,9 +1,28 @@
+/**
+ * HOOK (USE CLINICIANS)
+ * Description: Composite React hook coordinating clinician list state, row selection, and create/edit/revoke/delete workflows.
+ * Responsibility: Composes list, create, edit, revoke, and delete hooks and synchronizes selection state and feedback across operations.
+ * Independence: Depends on sub-hooks within src/utils/clinicians/ without direct network or DOM logic.
+ */
+
+//#region Import
+
+// Hooks
 import { useClinicianCreate } from "./useClinicianCreate.js";
 import { useClinicianDelete } from "./useClinicianDelete.js";
 import { useClinicianEdit } from "./useClinicianEdit.js";
 import { useClinicianRevoke } from "./useClinicianRevoke.js";
 import { useCliniciansList } from "./useCliniciansList.js";
 
+//#endregion
+
+//#region Hooks
+
+/**
+ * Coordinate clinician list state, selection synchronization, and CRUD sub-hooks.
+ *
+ * @returns {object} List state, selection helpers, reload trigger, and sub-hook controllers (`create`, `edit`, `revoke`, `remove`).
+ */
 export function useClinicians() {
   const list = useCliniciansList();
 
@@ -58,3 +77,5 @@ export function useClinicians() {
     remove,
   };
 }
+
+//#endregion

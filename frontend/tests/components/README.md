@@ -7,64 +7,98 @@
 
 | Test | Description |
 | --- | --- |
-| `shows the title and one link per section` | — |
-| `shows only the first section when there is no hash` | — |
-| `shows only the section selected by the hash` | — |
-| `falls back to the first section when the hash matches nothing` | — |
-| `marks only the active link as the current page` | — |
-| `clicking a link switches the visible section` | — |
-| `a section with content is not wrapped in a panel` | — |
-| `a section without content is shown as a panel` | — |
-| `sign out calls logout and goes to the login page` | — |
+| `shows the title and one link per section` | Checks that the page title and all section navigation links render in order. |
+| `shows only the first section when there is no hash` | Checks that only the first section is visible when the URL has no hash. |
+| `shows only the section selected by the hash` | Checks that the section matching the URL hash is shown instead of the first. |
+| `falls back to the first section when the hash matches nothing` | Checks fallback to the first section when the URL hash does not match any section. |
+| `marks only the active link as the current page` | Checks that aria-current="page" is applied only to the active section link. |
+| `clicking a link switches the visible section` | Checks that clicking a section link switches the displayed section and active link. |
+| `a section with content is not wrapped in a panel` | Checks that a section with content uses the "section" class rather than "panel". |
+| `a section without content is shown as a panel` | Checks that a section without content renders with the "panel" class. |
+| `sign out calls logout and goes to the login page` | Checks that clicking Sign out invokes logout once and navigates to /login. |
 
-### `ClinicianAccounts.test.jsx`
+### `PasswordField.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `shows a loading message and then the clinicians` | — |
-| `loads the list with the access token` | — |
-| `shows the status of each clinician` | — |
-| `shows a message when there are no clinicians` | — |
-| `shows an error for status %i` | — |
-| `retries loading the list` | — |
-| `selecting a row enables edit and revoke` | — |
-| `generates a password for the create form` | — |
-| `creates a clinician, reloads the list and shows the password once` | — |
-| `asks for a generated password before creating` | — |
-| `shows a create error for status %i and keeps the form` | — |
-| `disables the create button while the request is in progress` | — |
-| `the edit form is disabled until a clinician is selected` | — |
-| `selecting a row fills the edit form` | — |
-| `generates a new password for the edit form` | — |
-| `a revoked clinician cannot be edited` | — |
-| `saves only the changed name and reloads the list` | — |
-| `saves a new email and shows the new password once` | — |
-| `does not call the backend when nothing changed` | — |
-| `shows an edit error for status %i and keeps the form` | — |
-| `disables the save button while the request is in progress` | — |
-| `selecting another row replaces the edit form data` | — |
-| `revoking asks for confirmation before calling the backend` | — |
-| `cancelling the confirmation does not revoke` | — |
-| `confirming revokes the clinician and reloads the list` | — |
-| `a revoked clinician cannot be revoked again` | — |
-| `shows a revoke error for status %i` | — |
-| `disables the revoke buttons while the request is in progress` | — |
-| `selecting another row closes the revoke confirmation` | — |
-| `delete is disabled until a revoked clinician is selected` | — |
-| `deleting asks for confirmation before calling the backend` | — |
-| `cancelling the confirmation does not delete` | — |
-| `confirming deletes the clinician, clears the selection and reloads the list` | — |
-| `shows a delete error for status %i` | — |
-| `disables the delete buttons while the request is in progress` | — |
-| `selecting another row closes the delete confirmation` | — |
+| `renders a readonly field and disables generate when onGenerate is omitted` | Checks that the password input is readonly with its value and the generate button is disabled without onGenerate. |
+| `calls onGenerate when the generate button is clicked` | Checks that clicking the generate button invokes the provided onGenerate callback once. |
 
 ### `ProtectedRoute.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `redirects to login when not authenticated` | — |
-| `shows a waiting message while the session is restored` | — |
-| `lets an admin into the admin area` | — |
-| `sends a clinician back to the clinician area` | — |
+| `redirects to login when not authenticated` | Checks that unauthenticated users accessing a protected route are redirected to /login. |
+| `shows a waiting message while the session is restored` | Checks that a status indicator with "Loading" appears while session restoration is in progress. |
+| `lets an admin into the admin area` | Checks that an authenticated user with the required role can access the protected route. |
+| `sends a clinician back to the clinician area` | Checks that an authenticated user with a different role is redirected to their own area. |
+
+### `clinicians/ClinicianAccounts.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `renders the clinicians table and all four operation cards` | Checks that the clinicians heading, all four operation regions, and loaded clinician rows render. |
+| `revoking an account unlocks delete for that clinician` | Checks that revoking a selected clinician marks the account revoked, locks editing, and enables deletion. |
+
+### `clinicians/ClinicianTable.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `shows a loading message and then the clinicians` | Checks that a loading state appears while fetching and is replaced by rendered clinician rows. |
+| `loads the list with the access token` | Checks that listClinicians is called with the active access token. |
+| `shows the status of each clinician` | Checks that active and revoked status labels render for each clinician. |
+| `shows a message when there are no clinicians` | Checks that an empty state message renders when no clinicians are returned. |
+| `shows an error for status %i` | Checks error alert messages across 401, 403, network (0), and 500 failure statuses. |
+| `retries loading the list` | Checks that clicking Retry triggers a second fetch, clears the error alert, and renders rows. |
+| `selecting a row enables edit and revoke` | Checks that clicking a clinician row updates selection labels and enables edit and revoke actions. |
+
+### `clinicians/CreateClinicianCard.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `generates a password for the create form` | Checks that clicking Generate password populates the create form password input. |
+| `creates a clinician, reloads the list and shows the password once` | Checks that submitting valid data creates the clinician, reloads the list, displays the generated password once, and resets inputs. |
+| `asks for a generated password before creating` | Checks that submitting without a generated password shows an alert and skips createClinician. |
+| `shows a create error for status %i and keeps the form` | Checks error alerts across 409, 401, 403, 422, network (0), and 500 statuses while preserving form values. |
+| `disables the create button while the request is in progress` | Checks that the submit button shows "Creating..." and is disabled while createClinician is pending. |
+
+### `clinicians/DeleteClinicianCard.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `delete is disabled until a revoked clinician is selected` | Checks that Delete stays disabled until a revoked clinician is selected and shows a warning for active accounts. |
+| `deleting asks for confirmation before calling the backend` | Checks that clicking Delete opens confirmation controls without calling deleteClinician yet. |
+| `cancelling the confirmation does not delete` | Checks that cancelling confirmation restores the Delete button and does not call deleteClinician. |
+| `confirming deletes the clinician, clears the selection and reloads the list` | Checks that confirming deletion removes the clinician, reloads the list, shows status, and resets selection and edit inputs. |
+| `shows a delete error for status %i` | Checks error alerts across 401, 403, 404, 409, network (0), and 500 statuses while keeping the clinician in the list. |
+| `disables the delete buttons while the request is in progress` | Checks that Confirm delete and Cancel become disabled with "Deleting..." while the request is pending. |
+| `selecting another row closes the delete confirmation` | Checks that selecting another row closes the open delete confirmation state. |
+
+### `clinicians/EditClinicianCard.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `the edit form is disabled until a clinician is selected` | Checks that edit inputs and action buttons stay disabled until a clinician is selected. |
+| `selecting a row fills the edit form` | Checks that selecting a clinician fills name and email inputs, clears new password, and enables password generation. |
+| `generates a new password for the edit form` | Checks that clicking Generate password populates the New password field in the edit card. |
+| `a revoked clinician cannot be edited` | Checks that selecting a revoked clinician disables editing and displays a modification warning. |
+| `saves only the changed name and reloads the list` | Checks that saving only a changed name sends fullName alone, reloads the list, and updates status without mentioning a password. |
+| `saves a new email and shows the new password once` | Checks that updating email and generating a password submits both, displays the password once, and clears New password. |
+| `does not call the backend when nothing changed` | Checks that clicking Save changes without edits shows an alert and skips updateClinician. |
+| `shows an edit error for status %i and keeps the form` | Checks error alerts across 401, 403, 404, 409 (generic and duplicate email), 422, network (0), and 500 statuses. |
+| `disables the save button while the request is in progress` | Checks that Save changes displays "Saving..." and is disabled while updateClinician is pending. |
+| `selecting another row replaces the edit form data` | Checks that clicking another clinician row updates the edit inputs with the new selection and clears password. |
+
+### `clinicians/RevokeClinicianCard.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `revoking asks for confirmation before calling the backend` | Checks that clicking Revoke asks for confirmation before calling revokeClinician. |
+| `cancelling the confirmation does not revoke` | Checks that cancelling the revocation confirmation restores Revoke without calling the backend. |
+| `confirming revokes the clinician and reloads the list` | Checks that confirming revocation calls revokeClinician, reloads the list, marks status revoked, and disables editing. |
+| `a revoked clinician cannot be revoked again` | Checks that selecting an already revoked clinician displays a notice and keeps Revoke disabled. |
+| `shows a revoke error for status %i` | Checks error alerts across 401, 403, 404, network (0), and 500 statuses without reloading the list. |
+| `disables the revoke buttons while the request is in progress` | Checks that Confirm revoke and Cancel are disabled with "Revoking..." while the request is in progress. |
+| `selecting another row closes the revoke confirmation` | Checks that selecting another row dismisses an open revocation confirmation prompt. |
 
 <!-- AUTO-GENERATED:END -->

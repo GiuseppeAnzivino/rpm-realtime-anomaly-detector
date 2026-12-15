@@ -1,9 +1,33 @@
+/**
+ * HOOK (USE CLINICIANS LIST)
+ * Description: Custom React hook managing clinician list fetching, selection state, action permissions, and reloads.
+ * Responsibility: Loads clinician records for the authenticated user, tracks selected clinician and edit/delete eligibility, and triggers reloads.
+ * Independence: Depends on AuthContext for accessToken, authService for listing, errorMessage utilities for status mapping, and React hooks.
+ */
+
+//#region Import
+
+// React
 import { useEffect, useState } from "react";
 
+// Context
 import { useAuth } from "../../context/AuthContext.jsx";
+
+// Services
 import { listClinicians } from "../../services/authService.js";
+
+// Utilities
 import { listErrorMessage } from "./errorMessage.js";
 
+//#endregion
+
+//#region Hooks
+
+/**
+ * Manage clinician account list state, selection, permissions, and reload lifecycle.
+ *
+ * @returns {object} Auth token, list data, loading/error states, selection state and derived permissions, and reload callback.
+ */
 export function useCliniciansList() {
   const { accessToken } = useAuth();
   const [clinicians, setClinicians] = useState([]);
@@ -53,3 +77,5 @@ export function useCliniciansList() {
     reload,
   };
 }
+
+//#endregion

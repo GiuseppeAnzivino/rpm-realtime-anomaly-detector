@@ -1,6 +1,38 @@
+/**
+ * COMPONENT (CREATE CLINICIAN CARD)
+ * Description: Card form for creating a new clinician account and displaying the one-time password.
+ * Responsibility: Captures name, email, and generated password inputs, submits creation, and renders feedback.
+ * Independence: Relies on password generator utility, PasswordField, and parent-supplied form state handlers.
+ */
+
+//#region Import
+
+// Utilities
 import { generatePassword } from "../../utils/password.js";
+
+// Components
 import PasswordField from "../PasswordField.jsx";
 
+//#endregion
+
+//#region Components
+
+/**
+ * Render the card form used to create a clinician account.
+ *
+ * @param {object} props - Component props.
+ * @param {string} props.name - Clinician full name input value.
+ * @param {(value: string) => void} props.setName - Setter for the clinician full name.
+ * @param {string} props.email - Clinician email input value.
+ * @param {(value: string) => void} props.setEmail - Setter for the clinician email.
+ * @param {string} props.password - Password value passed to the password field.
+ * @param {(value: string) => void} props.setPassword - Setter for the password value.
+ * @param {boolean} props.creating - Whether creation is currently in progress.
+ * @param {string | null | undefined} props.error - Error message shown when creation fails.
+ * @param {{ email: string, password: string } | null | undefined} props.created - Newly created clinician details containing one-time password.
+ * @param {(event: import("react").FormEvent<HTMLFormElement>) => void} props.onSubmit - Form submit handler.
+ * @returns {import("react").JSX.Element} The rendered create clinician card.
+ */
 export default function CreateClinicianCard({
   name,
   setName,
@@ -59,3 +91,5 @@ export default function CreateClinicianCard({
     </section>
   );
 }
+
+//#endregion

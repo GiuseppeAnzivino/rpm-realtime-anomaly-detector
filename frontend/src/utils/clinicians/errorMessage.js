@@ -1,3 +1,18 @@
+/**
+ * UTILITY (CLINICIAN ERROR MESSAGES)
+ * Description: Maps clinician management API errors to user-facing messages by operation and status code.
+ * Responsibility: Translates HTTP/transport error statuses into localized English feedback for list, create, update, revoke, and delete actions.
+ * Independence: Pure helper module with no React or network dependencies.
+ */
+
+//#region Error Messages
+
+/**
+ * Resolve a user-facing error message when listing clinician accounts fails.
+ *
+ * @param {object} error - Error object carrying an HTTP or transport status code.
+ * @returns {string} Friendly error message for the list operation.
+ */
 export function listErrorMessage(error) {
   if (error.status === 401) return "Your session has expired. Sign in again.";
   if (error.status === 403) return "You do not have permission to view clinicians.";
@@ -5,6 +20,12 @@ export function listErrorMessage(error) {
   return "Unable to load clinicians.";
 }
 
+/**
+ * Resolve a user-facing error message when creating a clinician account fails.
+ *
+ * @param {object} error - Error object carrying an HTTP or transport status code.
+ * @returns {string} Friendly error message for the create operation.
+ */
 export function createErrorMessage(error) {
   if (error.status === 401) return "Your session has expired. Sign in again.";
   if (error.status === 403) return "You do not have permission to create clinicians.";
@@ -14,6 +35,12 @@ export function createErrorMessage(error) {
   return "Unable to create the clinician.";
 }
 
+/**
+ * Resolve a user-facing error message when updating a clinician account fails.
+ *
+ * @param {object} error - Error object carrying an HTTP or transport status code and optional message.
+ * @returns {string} Friendly error message for the update operation.
+ */
 export function updateErrorMessage(error) {
   if (error.status === 401) return "Your session has expired. Sign in again.";
   if (error.status === 403) return "You do not have permission to edit clinicians.";
@@ -26,6 +53,12 @@ export function updateErrorMessage(error) {
   return "Unable to save the changes.";
 }
 
+/**
+ * Resolve a user-facing error message when revoking a clinician account fails.
+ *
+ * @param {object} error - Error object carrying an HTTP or transport status code.
+ * @returns {string} Friendly error message for the revoke operation.
+ */
 export function revokeErrorMessage(error) {
   if (error.status === 401) return "Your session has expired. Sign in again.";
   if (error.status === 403) return "You do not have permission to revoke clinicians.";
@@ -34,6 +67,12 @@ export function revokeErrorMessage(error) {
   return "Unable to revoke the clinician.";
 }
 
+/**
+ * Resolve a user-facing error message when deleting a clinician account fails.
+ *
+ * @param {object} error - Error object carrying an HTTP or transport status code.
+ * @returns {string} Friendly error message for the delete operation.
+ */
 export function deleteErrorMessage(error) {
   if (error.status === 401) return "Your session has expired. Sign in again.";
   if (error.status === 403) return "You do not have permission to delete clinicians.";
@@ -42,3 +81,5 @@ export function deleteErrorMessage(error) {
   if (error.status === 0) return "Unable to reach the server.";
   return "Unable to delete the clinician.";
 }
+
+//#endregion

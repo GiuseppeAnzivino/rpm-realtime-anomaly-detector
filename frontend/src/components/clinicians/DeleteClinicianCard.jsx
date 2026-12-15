@@ -1,3 +1,27 @@
+/**
+ * COMPONENT (DELETE CLINICIAN CARD)
+ * Description: Card form for permanently deleting a revoked clinician account with confirmation.
+ * Responsibility: Shows selection and deletion eligibility hints, asks for confirmation, and triggers permanent removal.
+ * Independence: Pure UI component driven by props passed from the parent clinician management view.
+ */
+
+//#region Components
+
+/**
+ * Render the card form used to permanently delete a clinician account.
+ *
+ * @param {object} props - Component props.
+ * @param {object | null | undefined} props.selected - Currently selected clinician record, if any.
+ * @param {boolean} props.canDelete - Whether the selected clinician account is eligible for deletion.
+ * @param {boolean} props.confirm - Whether the two-step confirmation controls are visible.
+ * @param {(value: boolean) => void} props.setConfirm - Setter toggling the confirmation state.
+ * @param {boolean} props.deleting - Whether permanent deletion is currently in progress.
+ * @param {string | null | undefined} props.error - Error message shown when deletion fails.
+ * @param {string | null | undefined} props.deletedName - Full name of the most recently deleted clinician.
+ * @param {(event: object) => void} props.onAskConfirm - Form submit handler that requests confirmation.
+ * @param {() => void} props.onConfirm - Handler that executes the permanent deletion.
+ * @returns {object} The rendered delete clinician card.
+ */
 export default function DeleteClinicianCard({
   selected,
   canDelete,
@@ -57,3 +81,5 @@ export default function DeleteClinicianCard({
     </section>
   );
 }
+
+//#endregion

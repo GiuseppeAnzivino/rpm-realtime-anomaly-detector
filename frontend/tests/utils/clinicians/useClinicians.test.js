@@ -1,5 +1,17 @@
+/**
+ * TEST SUITE (USE CLINICIANS ORCHESTRATOR HOOK)
+ * Description: Integration tests for the `useClinicians` hook composing list, create, edit, revoke, and delete state and selection resets.
+ * Responsibility: Verifies initial clinician list loading, row selection syncing edit state, partial edit submission, confirmation reset and edit sync when switching rows, and selection/edit state clearing after delete confirmation.
+ * Independence: Uses Vitest, Testing Library `renderHook`/`act`/`waitFor`, shared clinician test helpers, and mocked auth/service/password modules.
+ */
+
+//#region Import
+
+// Testing
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+
+// Services & Hook Under Test
 import {
   createClinician,
   deleteClinician,
@@ -8,7 +20,13 @@ import {
   updateClinician,
 } from "../../../src/services/authService.js";
 import { useClinicians } from "../../../src/utils/clinicians/useClinicians.js";
+
+// Test Helpers
 import { ADA, GRACE, setupClinicianTests } from "../../testHelpers.jsx";
+
+//#endregion
+
+//#region Mocks & Setup
 
 vi.mock("../../../src/context/AuthContext.jsx");
 vi.mock("../../../src/services/authService.js");
@@ -16,6 +34,11 @@ vi.mock("../../../src/utils/password.js");
 
 setupClinicianTests();
 
+//#endregion
+
+//#region Tests
+
+// Checks that useClinicians loads clinicians, coordinates edit/revoke/delete flows, and resets selection state appropriately.
 test("composes list, create, edit, revoke and delete hooks and resets state on selection", async () => {
   listClinicians.mockResolvedValue([ADA, GRACE]);
   createClinician.mockResolvedValue(ADA);
@@ -59,3 +82,5 @@ test("composes list, create, edit, revoke and delete hooks and resets state on s
   expect(result.current.selectedId).toBeNull();
   expect(result.current.edit.name).toBe("");
 });
+
+//#endregion

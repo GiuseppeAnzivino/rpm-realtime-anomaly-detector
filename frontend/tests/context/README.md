@@ -7,13 +7,13 @@
 
 | Test | Description |
 | --- | --- |
-| `AuthProvider > starts unauthenticated when nothing is stored` | — |
-| `AuthProvider > login stores the session and returns the role` | — |
-| `AuthProvider > login failure rethrows and stays unauthenticated` | — |
-| `AuthProvider > logout revokes the refresh token and clears the session` | — |
-| `AuthProvider > logout clears the session even if the server call fails` | — |
-| `AuthProvider > restores the session from a stored refresh token` | — |
-| `AuthProvider > drops an invalid stored refresh token` | — |
-| `useAuth > throws when used outside an AuthProvider` | — |
+| `AuthProvider > starts unauthenticated when nothing is stored` | Checks that the auth state starts unauthenticated with no role when sessionStorage is empty. |
+| `AuthProvider > login stores the session and returns the role` | Checks that a successful login stores the refresh token and sets authenticated state and role. |
+| `AuthProvider > login failure rethrows and stays unauthenticated` | Checks that a failed login rethrows the error and keeps the user unauthenticated without storing a token. |
+| `AuthProvider > logout revokes the refresh token and clears the session` | Checks that logout calls authService.logout with the stored refresh token and resets session state. |
+| `AuthProvider > logout clears the session even if the server call fails` | Checks that local session state is still cleared when the backend logout request rejects. |
+| `AuthProvider > restores the session from a stored refresh token` | Checks that a stored refresh token triggers loading, refreshes tokens, and authenticates the session. |
+| `AuthProvider > drops an invalid stored refresh token` | Checks that a failing stored refresh token clears storage and leaves the session unauthenticated. |
+| `useAuth > throws when used outside an AuthProvider` | Checks that calling useAuth outside AuthProvider throws the expected guard error. |
 
 <!-- AUTO-GENERATED:END -->

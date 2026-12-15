@@ -1,8 +1,15 @@
-/* ---------- Messaggi ---------- */
+/**
+ * STYLESHEET (FORM)
+ * Description: Styles for validation messages, operation forms, confirmation rows, and password inputs.
+ * Responsibility: Defines error/hint feedback, form controls, focus rings, action rows, and password field layouts while preserving rule order.
+ * Independence: Component stylesheet relying on custom properties and animations defined in base.css and animations.css.
+ */
+
+/* Feedback messages */
 .error { margin: .5rem 0 0; color: var(--alert); font-size: .875rem; animation: shake .4s; }
 .hint { margin: 0; font-size: .8125rem; color: var(--muted); }
 
-/* ---------- Form delle operazioni ---------- */
+/* Operation forms and inputs */
 .op-form { display: grid; gap: .5rem; }
 .op-form label { display: grid; gap: .25rem; font-size: .8125rem; font-weight: 500; }
 .op-form input {
@@ -12,10 +19,11 @@
 .op-form input:focus { outline: none; border-color: var(--signal); box-shadow: 0 0 0 3px rgb(14 124 107 / .18); }
 .op-form .btn { justify-self: start; margin-top: .25rem; }
 
+/* Confirmation action rows */
 .confirm-row { display: flex; gap: .5rem; flex-wrap: wrap; }
 .op-form .confirm-row .btn { margin-top: .25rem; }
 
-/* campo password con pulsante a icona */
+/* Password field with icon button */
 .password-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
 .password-row input { min-width: 0; width: 100%; }
 .password-row input[readonly] { background: var(--paper); color: var(--muted); }

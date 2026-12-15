@@ -7,164 +7,249 @@
 
 | Test | Description |
 | --- | --- |
-| `shows the title and one link per section` | — |
-| `shows only the first section when there is no hash` | — |
-| `shows only the section selected by the hash` | — |
-| `falls back to the first section when the hash matches nothing` | — |
-| `marks only the active link as the current page` | — |
-| `clicking a link switches the visible section` | — |
-| `a section with content is not wrapped in a panel` | — |
-| `a section without content is shown as a panel` | — |
-| `sign out calls logout and goes to the login page` | — |
+| `shows the title and one link per section` | Checks that the page title and all section navigation links render in order. |
+| `shows only the first section when there is no hash` | Checks that only the first section is visible when the URL has no hash. |
+| `shows only the section selected by the hash` | Checks that the section matching the URL hash is shown instead of the first. |
+| `falls back to the first section when the hash matches nothing` | Checks fallback to the first section when the URL hash does not match any section. |
+| `marks only the active link as the current page` | Checks that aria-current="page" is applied only to the active section link. |
+| `clicking a link switches the visible section` | Checks that clicking a section link switches the displayed section and active link. |
+| `a section with content is not wrapped in a panel` | Checks that a section with content uses the "section" class rather than "panel". |
+| `a section without content is shown as a panel` | Checks that a section without content renders with the "panel" class. |
+| `sign out calls logout and goes to the login page` | Checks that clicking Sign out invokes logout once and navigates to /login. |
 
-### `components/ClinicianAccounts.test.jsx`
+### `components/PasswordField.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `shows a loading message and then the clinicians` | — |
-| `loads the list with the access token` | — |
-| `shows the status of each clinician` | — |
-| `shows a message when there are no clinicians` | — |
-| `shows an error for status %i` | — |
-| `retries loading the list` | — |
-| `selecting a row enables edit and revoke` | — |
-| `generates a password for the create form` | — |
-| `creates a clinician, reloads the list and shows the password once` | — |
-| `asks for a generated password before creating` | — |
-| `shows a create error for status %i and keeps the form` | — |
-| `disables the create button while the request is in progress` | — |
-| `the edit form is disabled until a clinician is selected` | — |
-| `selecting a row fills the edit form` | — |
-| `generates a new password for the edit form` | — |
-| `a revoked clinician cannot be edited` | — |
-| `saves only the changed name and reloads the list` | — |
-| `saves a new email and shows the new password once` | — |
-| `does not call the backend when nothing changed` | — |
-| `shows an edit error for status %i and keeps the form` | — |
-| `disables the save button while the request is in progress` | — |
-| `selecting another row replaces the edit form data` | — |
-| `revoking asks for confirmation before calling the backend` | — |
-| `cancelling the confirmation does not revoke` | — |
-| `confirming revokes the clinician and reloads the list` | — |
-| `a revoked clinician cannot be revoked again` | — |
-| `shows a revoke error for status %i` | — |
-| `disables the revoke buttons while the request is in progress` | — |
-| `selecting another row closes the revoke confirmation` | — |
-| `delete is disabled until a revoked clinician is selected` | — |
-| `deleting asks for confirmation before calling the backend` | — |
-| `cancelling the confirmation does not delete` | — |
-| `confirming deletes the clinician, clears the selection and reloads the list` | — |
-| `shows a delete error for status %i` | — |
-| `disables the delete buttons while the request is in progress` | — |
-| `selecting another row closes the delete confirmation` | — |
+| `renders a readonly field and disables generate when onGenerate is omitted` | Checks that the password input is readonly with its value and the generate button is disabled without onGenerate. |
+| `calls onGenerate when the generate button is clicked` | Checks that clicking the generate button invokes the provided onGenerate callback once. |
 
 ### `components/ProtectedRoute.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `redirects to login when not authenticated` | — |
-| `shows a waiting message while the session is restored` | — |
-| `lets an admin into the admin area` | — |
-| `sends a clinician back to the clinician area` | — |
+| `redirects to login when not authenticated` | Checks that unauthenticated users accessing a protected route are redirected to /login. |
+| `shows a waiting message while the session is restored` | Checks that a status indicator with "Loading" appears while session restoration is in progress. |
+| `lets an admin into the admin area` | Checks that an authenticated user with the required role can access the protected route. |
+| `sends a clinician back to the clinician area` | Checks that an authenticated user with a different role is redirected to their own area. |
+
+### `components/clinicians/ClinicianAccounts.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `renders the clinicians table and all four operation cards` | Checks that the clinicians heading, all four operation regions, and loaded clinician rows render. |
+| `revoking an account unlocks delete for that clinician` | Checks that revoking a selected clinician marks the account revoked, locks editing, and enables deletion. |
+
+### `components/clinicians/ClinicianTable.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `shows a loading message and then the clinicians` | Checks that a loading state appears while fetching and is replaced by rendered clinician rows. |
+| `loads the list with the access token` | Checks that listClinicians is called with the active access token. |
+| `shows the status of each clinician` | Checks that active and revoked status labels render for each clinician. |
+| `shows a message when there are no clinicians` | Checks that an empty state message renders when no clinicians are returned. |
+| `shows an error for status %i` | Checks error alert messages across 401, 403, network (0), and 500 failure statuses. |
+| `retries loading the list` | Checks that clicking Retry triggers a second fetch, clears the error alert, and renders rows. |
+| `selecting a row enables edit and revoke` | Checks that clicking a clinician row updates selection labels and enables edit and revoke actions. |
+
+### `components/clinicians/CreateClinicianCard.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `generates a password for the create form` | Checks that clicking Generate password populates the create form password input. |
+| `creates a clinician, reloads the list and shows the password once` | Checks that submitting valid data creates the clinician, reloads the list, displays the generated password once, and resets inputs. |
+| `asks for a generated password before creating` | Checks that submitting without a generated password shows an alert and skips createClinician. |
+| `shows a create error for status %i and keeps the form` | Checks error alerts across 409, 401, 403, 422, network (0), and 500 statuses while preserving form values. |
+| `disables the create button while the request is in progress` | Checks that the submit button shows "Creating..." and is disabled while createClinician is pending. |
+
+### `components/clinicians/DeleteClinicianCard.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `delete is disabled until a revoked clinician is selected` | Checks that Delete stays disabled until a revoked clinician is selected and shows a warning for active accounts. |
+| `deleting asks for confirmation before calling the backend` | Checks that clicking Delete opens confirmation controls without calling deleteClinician yet. |
+| `cancelling the confirmation does not delete` | Checks that cancelling confirmation restores the Delete button and does not call deleteClinician. |
+| `confirming deletes the clinician, clears the selection and reloads the list` | Checks that confirming deletion removes the clinician, reloads the list, shows status, and resets selection and edit inputs. |
+| `shows a delete error for status %i` | Checks error alerts across 401, 403, 404, 409, network (0), and 500 statuses while keeping the clinician in the list. |
+| `disables the delete buttons while the request is in progress` | Checks that Confirm delete and Cancel become disabled with "Deleting..." while the request is pending. |
+| `selecting another row closes the delete confirmation` | Checks that selecting another row closes the open delete confirmation state. |
+
+### `components/clinicians/EditClinicianCard.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `the edit form is disabled until a clinician is selected` | Checks that edit inputs and action buttons stay disabled until a clinician is selected. |
+| `selecting a row fills the edit form` | Checks that selecting a clinician fills name and email inputs, clears new password, and enables password generation. |
+| `generates a new password for the edit form` | Checks that clicking Generate password populates the New password field in the edit card. |
+| `a revoked clinician cannot be edited` | Checks that selecting a revoked clinician disables editing and displays a modification warning. |
+| `saves only the changed name and reloads the list` | Checks that saving only a changed name sends fullName alone, reloads the list, and updates status without mentioning a password. |
+| `saves a new email and shows the new password once` | Checks that updating email and generating a password submits both, displays the password once, and clears New password. |
+| `does not call the backend when nothing changed` | Checks that clicking Save changes without edits shows an alert and skips updateClinician. |
+| `shows an edit error for status %i and keeps the form` | Checks error alerts across 401, 403, 404, 409 (generic and duplicate email), 422, network (0), and 500 statuses. |
+| `disables the save button while the request is in progress` | Checks that Save changes displays "Saving..." and is disabled while updateClinician is pending. |
+| `selecting another row replaces the edit form data` | Checks that clicking another clinician row updates the edit inputs with the new selection and clears password. |
+
+### `components/clinicians/RevokeClinicianCard.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `revoking asks for confirmation before calling the backend` | Checks that clicking Revoke asks for confirmation before calling revokeClinician. |
+| `cancelling the confirmation does not revoke` | Checks that cancelling the revocation confirmation restores Revoke without calling the backend. |
+| `confirming revokes the clinician and reloads the list` | Checks that confirming revocation calls revokeClinician, reloads the list, marks status revoked, and disables editing. |
+| `a revoked clinician cannot be revoked again` | Checks that selecting an already revoked clinician displays a notice and keeps Revoke disabled. |
+| `shows a revoke error for status %i` | Checks error alerts across 401, 403, 404, network (0), and 500 statuses without reloading the list. |
+| `disables the revoke buttons while the request is in progress` | Checks that Confirm revoke and Cancel are disabled with "Revoking..." while the request is in progress. |
+| `selecting another row closes the revoke confirmation` | Checks that selecting another row dismisses an open revocation confirmation prompt. |
 
 ### `context/AuthContext.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `AuthProvider > starts unauthenticated when nothing is stored` | — |
-| `AuthProvider > login stores the session and returns the role` | — |
-| `AuthProvider > login failure rethrows and stays unauthenticated` | — |
-| `AuthProvider > logout revokes the refresh token and clears the session` | — |
-| `AuthProvider > logout clears the session even if the server call fails` | — |
-| `AuthProvider > restores the session from a stored refresh token` | — |
-| `AuthProvider > drops an invalid stored refresh token` | — |
-| `useAuth > throws when used outside an AuthProvider` | — |
+| `AuthProvider > starts unauthenticated when nothing is stored` | Checks that the auth state starts unauthenticated with no role when sessionStorage is empty. |
+| `AuthProvider > login stores the session and returns the role` | Checks that a successful login stores the refresh token and sets authenticated state and role. |
+| `AuthProvider > login failure rethrows and stays unauthenticated` | Checks that a failed login rethrows the error and keeps the user unauthenticated without storing a token. |
+| `AuthProvider > logout revokes the refresh token and clears the session` | Checks that logout calls authService.logout with the stored refresh token and resets session state. |
+| `AuthProvider > logout clears the session even if the server call fails` | Checks that local session state is still cleared when the backend logout request rejects. |
+| `AuthProvider > restores the session from a stored refresh token` | Checks that a stored refresh token triggers loading, refreshes tokens, and authenticates the session. |
+| `AuthProvider > drops an invalid stored refresh token` | Checks that a failing stored refresh token clears storage and leaves the session unauthenticated. |
+| `useAuth > throws when used outside an AuthProvider` | Checks that calling useAuth outside AuthProvider throws the expected guard error. |
 
 ### `pages/AdminPage.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `shows the administrator area title` | — |
-| `offers the three administration sections` | — |
-| `opens on Clinician Management with its operations` | — |
-| `the hash %s shows only that section` | — |
+| `shows the administrator area title` | Checks that the Administrator Area title renders on the page. |
+| `offers the three administration sections` | Checks that navigation links for Clinician Management, Ingestion Management, and Analytic Overview appear in order. |
+| `opens on Clinician Management with its operations` | Checks that the page defaults to Clinician Management with Create clinician visible and Ingestion hidden. |
+| `the hash %s shows only that section` | Checks that navigating with #ingestion or #analytics displays only the matching section heading. |
 
 ### `pages/ClinicianPage.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `renders the clinician area and its sections` | — |
+| `renders the clinician area and its sections` | Checks that Clinician Area renders with Real-time anomalies and History links pointing to #anomalies and #history. |
 
 ### `pages/LoginPage.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `renders the sign-in form` | — |
-| `sends the credentials and goes to the admin area for an admin` | — |
-| `goes to the clinician area for a clinician` | — |
-| `shows an error on wrong credentials` | — |
-| `shows an error when the server is unreachable` | — |
-| `rejects a role the app does not know` | — |
-| `hides the password by default` | — |
-| `toggles the password visibility` | — |
-| `the visibility toggle does not submit the form` | — |
+| `renders the sign-in form` | Checks that the sign-in heading, email/password fields, and Sign in button render. |
+| `sends the credentials and goes to the admin area for an admin` | Checks that valid admin credentials call login and navigate to the admin route. |
+| `goes to the clinician area for a clinician` | Checks that valid clinician credentials navigate to the clinician route. |
+| `shows an error on wrong credentials` | Checks that a 401 error displays an invalid credentials alert and keeps Sign in enabled. |
+| `shows an error when the server is unreachable` | Checks that a network error (status 0) displays an unreachable server alert. |
+| `rejects a role the app does not know` | Checks that an unrecognized role rejects access and shows an alert. |
+| `hides the password by default` | Checks that the password input starts masked and the visibility toggle has aria-pressed="false". |
+| `toggles the password visibility` | Checks that clicking the visibility button switches between password and text while preserving the value. |
+| `the visibility toggle does not submit the form` | Checks that toggling password visibility does not submit the form or call login. |
 
 ### `pages/NotFoundPage.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `shows the not found message and a link home` | — |
+| `shows the not found message and a link home` | Checks that NotFoundPage renders the "Page not found" heading and a "Back to home" link to "/". |
 
 ### `services/authService.test.js`
 
 | Test | Description |
 | --- | --- |
-| `login > posts email and password and returns the tokens` | — |
-| `login > sends JSON and no Authorization header` | — |
-| `login > throws an AuthError with the backend message on 401` | — |
-| `login > uses a generic message when the error body is not JSON` | — |
-| `login > reports status 0 when the gateway is unreachable` | — |
-| `refresh > posts the refresh token and returns the new tokens` | — |
-| `refresh > throws on an invalid refresh token` | — |
-| `logout > posts the refresh token and returns null on 204` | — |
-| `listClinicians > gets the list with the bearer token and no body` | — |
-| `listClinicians > throws an AuthError with the status on 403` | — |
-| `listClinicians > reports status 0 when the gateway is unreachable` | — |
-| `createClinician > posts the data with the bearer token and returns the new clinician` | — |
-| `createClinician > throws an AuthError with the status on a duplicate email` | — |
-| `createClinician > keeps a generic message on a validation error` | — |
-| `updateClinician > patches only the given fields with the bearer token` | — |
-| `updateClinician > maps every field to the backend names` | — |
-| `updateClinician > throws an AuthError with the backend message on 409` | — |
-| `updateClinician > reports 404 for an unknown clinician` | — |
-| `revokeClinician > posts to the revoke endpoint with the bearer token and no body` | — |
-| `revokeClinician > reports 404 for an unknown clinician` | — |
-| `revokeClinician > reports 403 when the caller is not an administrator` | — |
-| `deleteClinician > sends a DELETE with the bearer token and no body, and returns null on 204` | — |
-| `deleteClinician > does not call the revoke endpoint` | — |
-| `deleteClinician > reports 404 for an unknown clinician` | — |
-| `deleteClinician > throws an AuthError with the backend message on 409 for an account that is not revoked` | Adjust the message to the one chosen in the backend for a non-revoked account. |
-| `deleteClinician > reports 403 when the caller is not an administrator` | — |
-| `deleteClinician > reports status 0 when the gateway is unreachable` | — |
+| `login > posts email and password and returns the tokens` | Checks that login sends POST /api/auth/login with email and password and returns tokens. |
+| `login > sends JSON and no Authorization header` | Checks that login sets Content-Type application/json and omits Authorization. |
+| `login > throws an AuthError with the backend message on 401` | Checks that a 401 response throws an AuthError with status 401 and backend detail message. |
+| `login > uses a generic message when the error body is not JSON` | Checks that non-JSON error responses preserve status and fall back to "Request failed". |
+| `login > reports status 0 when the gateway is unreachable` | Checks that a network rejection produces an AuthError with status 0. |
+| `refresh > posts the refresh token and returns the new tokens` | Checks that refresh posts refresh_token to /api/auth/refresh and returns refreshed tokens. |
+| `refresh > throws on an invalid refresh token` | Checks that a 401 refresh error rejects with status 401. |
+| `logout > posts the refresh token and returns null on 204` | Checks that logout posts refresh_token to /api/auth/logout and resolves to null on HTTP 204. |
+| `listClinicians > gets the list with the bearer token and no body` | Checks that listClinicians sends GET with Bearer token and no Content-Type or body, returning clinicians. |
+| `listClinicians > throws an AuthError with the status on 403` | Checks that HTTP 403 throws an AuthError with status 403 and the backend permission message. |
+| `listClinicians > reports status 0 when the gateway is unreachable` | Checks that a fetch failure rejects with status 0. |
+| `createClinician > posts the data with the bearer token and returns the new clinician` | Checks that createClinician posts snake_case fields with Bearer auth and returns the created record. |
+| `createClinician > throws an AuthError with the status on a duplicate email` | Checks that a 409 conflict throws an AuthError with the duplicate email message. |
+| `createClinician > keeps a generic message on a validation error` | Checks that a 422 validation error with non-string detail keeps a generic error message. |
+| `updateClinician > patches only the given fields with the bearer token` | Checks that updateClinician sends only provided fields in snake_case via PATCH with Bearer auth. |
+| `updateClinician > maps every field to the backend names` | Checks that email, fullName, and password map to their backend payload keys. |
+| `updateClinician > throws an AuthError with the backend message on 409` | Checks that a 409 response throws an AuthError carrying the backend conflict reason. |
+| `updateClinician > reports 404 for an unknown clinician` | Checks that a 404 response rejects with status 404 for an unknown clinician ID. |
+| `revokeClinician > posts to the revoke endpoint with the bearer token and no body` | Checks that revokeClinician posts to /revoke with Bearer token and no body, returning null on 204. |
+| `revokeClinician > reports 404 for an unknown clinician` | Checks that a 404 response rejects with status 404 for a non-existent clinician. |
+| `revokeClinician > reports 403 when the caller is not an administrator` | Checks that a 403 response throws an AuthError with status 403 when lacking admin privileges. |
+| `deleteClinician > sends a DELETE with the bearer token and no body, and returns null on 204` | Checks that deleteClinician sends DELETE with Bearer token and no body, returning null on 204. |
+| `deleteClinician > does not call the revoke endpoint` | Checks that deleteClinician targets the base clinician resource rather than /revoke. |
+| `deleteClinician > reports 404 for an unknown clinician` | Checks that a 404 response rejects with status 404 when the clinician is missing. |
+| `deleteClinician > throws an AuthError with the backend message on 409 for an account that is not revoked` | Adjust the message to the one chosen in the backend for a non-revoked account. Checks that a 409 response throws an AuthError with status 409 and the non-revoked account message. |
+| `deleteClinician > reports 403 when the caller is not an administrator` | Checks that a 403 response throws an AuthError with status 403 for non-admin callers. |
+| `deleteClinician > reports status 0 when the gateway is unreachable` | Checks that a network error while calling DELETE rejects with status 0. |
+
+### `utils/clinicians/errorMessage.test.js`
+
+| Test | Description |
+| --- | --- |
+| `errorMessage helpers > listErrorMessage for status %i` | Checks listErrorMessage outputs for 401, 403, network (0), and 500 statuses. |
+| `errorMessage helpers > createErrorMessage for status %i` | Checks createErrorMessage outputs for 401, 403, 409, 422, network (0), and 500 statuses. |
+| `errorMessage helpers > updateErrorMessage for status %i` | Checks updateErrorMessage outputs across statuses and custom error message overrides. |
+| `errorMessage helpers > revokeErrorMessage for status %i` | Checks revokeErrorMessage outputs for 401, 403, 404, network (0), and 500 statuses. |
+| `errorMessage helpers > deleteErrorMessage for status %i` | Checks deleteErrorMessage outputs for 401, 403, 404, 409, network (0), and 500 statuses. |
+
+### `utils/clinicians/useClinicianCreate.test.js`
+
+| Test | Description |
+| --- | --- |
+| `blocks creation when password is missing` | Checks that submitting without a generated password sets an error and skips createClinician and reload. |
+| `creates clinician, resets form fields, stores created info and reloads` | Checks that valid submission creates the clinician, records created credentials, clears fields, and reloads. |
+| `sets error when create fails` | Checks that a 409 conflict error from createClinician populates the duplicate-email error state. |
+
+### `utils/clinicians/useClinicianDelete.test.js`
+
+| Test | Description |
+| --- | --- |
+| `asks confirmation, deletes clinician, runs onAfterDelete and reloads` | Checks that onAskConfirm sets confirm state and onConfirm deletes the clinician, records deletedName, and triggers callbacks. |
+
+### `utils/clinicians/useClinicianEdit.test.js`
+
+| Test | Description |
+| --- | --- |
+| `syncs fields with selected clinician and rejects empty changes` | Checks that syncWithClinician populates name and email, and submitting without changes sets an error and skips updateClinician. |
+| `sends only changed fields and reloads on success` | Checks that modified fields are trimmed and sent in the update payload, recording updated info, resetting password, and reloading. |
+
+### `utils/clinicians/useClinicianRevoke.test.js`
+
+| Test | Description |
+| --- | --- |
+| `asks confirmation, revokes clinician, reloads and resets feedback` | Checks that onAskConfirm sets confirm state, onConfirm revokes the clinician and reloads, and resetFeedback clears revokedName. |
+
+### `utils/clinicians/useClinicians.test.js`
+
+| Test | Description |
+| --- | --- |
+| `composes list, create, edit, revoke and delete hooks and resets state on selection` | Checks that useClinicians loads clinicians, coordinates edit/revoke/delete flows, and resets selection state appropriately. |
+
+### `utils/clinicians/useCliniciansList.test.js`
+
+| Test | Description |
+| --- | --- |
+| `loads clinicians and exposes accessToken and reload` | Checks that useCliniciansList loads clinicians initially, exposes accessToken, and refreshes state on reload. |
+| `sets loadError when loading fails` | Checks that a 500 error from listClinicians populates loadError after loading finishes. |
+| `computes selected, canEdit and canDelete from selectedId` | Checks that changing selectedId updates selected and sets canEdit/canDelete according to clinician status. |
 
 ### `utils/jwt.test.js`
 
 | Test | Description |
 | --- | --- |
-| `decodeJwt > returns the payload of a valid token` | — |
-| `decodeJwt > handles base64url characters and missing padding` | — |
-| `decodeJwt > returns null for a malformed token` | — |
-| `getRole > returns the role claim` | — |
-| `getRole > returns null when the token has no role` | — |
-| `getRole > returns null for a malformed token` | — |
+| `decodeJwt > returns the payload of a valid token` | Checks that decodeJwt parses and returns the payload object of a well-formed JWT. |
+| `decodeJwt > handles base64url characters and missing padding` | Checks that base64url replacements (- and _) and omitted "=" padding decode properly. |
+| `decodeJwt > returns null for a malformed token` | Checks that malformed, empty, or undefined tokens return null instead of throwing. |
+| `getRole > returns the role claim` | Checks that getRole returns the role claim when present in the token payload. |
+| `getRole > returns null when the token has no role` | Checks that getRole returns null when the payload omits the role claim. |
+| `getRole > returns null for a malformed token` | Checks that getRole returns null when given an invalid or non-JWT string. |
 
 ### `utils/password.test.js`
 
 | Test | Description |
 | --- | --- |
-| `generatePassword > is at least as long as the backend minimum` | — |
-| `generatePassword > uses only letters, digits, dash and underscore` | — |
-| `generatePassword > returns a different password each time` | — |
-| `generatePassword > takes its randomness from the crypto generator` | — |
+| `generatePassword > is at least as long as the backend minimum` | Checks that the generated password matches PASSWORD_LENGTH and satisfies the minimum length of 12. |
+| `generatePassword > uses only letters, digits, dash and underscore` | Checks that generated characters are restricted to A-Z, a-z, 0-9, '-', and '_'. |
+| `generatePassword > returns a different password each time` | Checks that consecutive calls produce different passwords. |
+| `generatePassword > takes its randomness from the crypto generator` | Checks that randomness comes from crypto.getRandomValues and maps zeroed bytes to 'A'. |
 
 <!-- AUTO-GENERATED:END -->

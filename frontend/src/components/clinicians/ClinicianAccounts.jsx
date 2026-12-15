@@ -1,17 +1,31 @@
 /**
- * Contenuto della sezione "Clinician Management": a sinistra la tabella dei clinician
- * (scorrevole in verticale), a destra una scheda con il form di ogni operazione.
- * Tutte le operazioni sono collegate al backend: lista, creazione, modifica,
- * revoca, periodo di retention e purge.
+ * COMPONENT (CLINICIAN ACCOUNTS)
+ * Description: Clinician management section showing the clinician table and operation cards.
+ * Responsibility: Connects clinician state from the useClinicians hook to the table and create, edit, revoke, and delete cards.
+ * Independence: Delegates state management and backend calls to useClinicians and renders child cards without direct API calls.
  */
 
+//#region Import
+
+// Hooks
 import { useClinicians } from "../../utils/clinicians/useClinicians.js";
+
+// Components
 import ClinicianTable from "./ClinicianTable.jsx";
 import CreateClinicianCard from "./CreateClinicianCard.jsx";
 import DeleteClinicianCard from "./DeleteClinicianCard.jsx";
 import EditClinicianCard from "./EditClinicianCard.jsx";
 import RevokeClinicianCard from "./RevokeClinicianCard.jsx";
 
+//#endregion
+
+//#region Components
+
+/**
+ * Render the clinician management layout with a selection table and operation cards.
+ *
+ * @returns {import("react").JSX.Element} The clinician accounts management view.
+ */
 export default function ClinicianAccounts() {
   const {
     clinicians,
@@ -96,3 +110,5 @@ export default function ClinicianAccounts() {
     </div>
   );
 }
+
+//#endregion

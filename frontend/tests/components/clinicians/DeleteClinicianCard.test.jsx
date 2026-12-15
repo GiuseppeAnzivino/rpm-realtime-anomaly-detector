@@ -1,7 +1,21 @@
+/**
+ * TEST SUITE (DELETE CLINICIAN CARD)
+ * Description: Integration tests for deleting revoked clinician accounts, confirmation flow, error handling, and selection resets.
+ * Responsibility: Verifies delete enablement only for revoked accounts, confirmation prompts and cancellation, list reload and selection clearing on delete, HTTP/network error alerts, pending button states, and confirmation reset on row change.
+ * Independence: Uses Vitest, Testing Library, `user-event`, shared clinician test helpers, and mocked auth/service/password modules.
+ */
+
+//#region Import
+
+// Testing
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
+
+// Services Under Test
 import { deleteClinician, listClinicians } from "../../../src/services/authService.js";
+
+// Test Helpers
 import {
   ADA,
   deleteCard,
@@ -11,12 +25,21 @@ import {
   setupClinicianTests,
 } from "../../testHelpers.jsx";
 
+//#endregion
+
+//#region Mocks & Setup
+
 vi.mock("../../../src/context/AuthContext.jsx");
 vi.mock("../../../src/services/authService.js");
 vi.mock("../../../src/utils/password.js");
 
 setupClinicianTests();
 
+//#endregion
+
+//#region Tests
+
+// Checks that Delete stays disabled until a revoked clinician is selected and shows a warning for active accounts.
 test("delete is disabled until a revoked clinician is selected", async () => {
   const user = userEvent.setup();
   renderClinicianAccounts([ADA, GRACE]);
@@ -34,6 +57,7 @@ test("delete is disabled until a revoked clinician is selected", async () => {
   expect(deleteCard().getByRole("button", { name: "Delete" })).toBeEnabled();
 });
 
+// Checks that clicking Delete opens confirmation controls without calling deleteClinician yet.
 test("deleting asks for confirmation before calling the backend", async () => {
   const user = userEvent.setup();
   renderClinicianAccounts([GRACE]);
@@ -47,6 +71,7 @@ test("deleting asks for confirmation before calling the backend", async () => {
   expect(deleteClinician).not.toHaveBeenCalled();
 });
 
+// Checks that cancelling confirmation restores the Delete button and does not call deleteClinician.
 test("cancelling the confirmation does not delete", async () => {
   const user = userEvent.setup();
   renderClinicianAccounts([GRACE]);
@@ -60,6 +85,7 @@ test("cancelling the confirmation does not delete", async () => {
   expect(deleteClinician).not.toHaveBeenCalled();
 });
 
+// Checks that confirming deletion removes the clinician, reloads the list, shows status, and resets selection and edit inputs.
 test("confirming deletes the clinician, clears the selection and reloads the list", async () => {
   const user = userEvent.setup();
   listClinicians
@@ -82,6 +108,7 @@ test("confirming deletes the clinician, clears the selection and reloads the lis
   expect(deleteCard().getByRole("button", { name: "Delete" })).toBeDisabled();
 });
 
+// Checks error alerts across 401, 403, 404, 409, network (0), and 500 statuses while keeping the clinician in the list.
 test.each([
   [401, "Your session has expired"],
   [403, "do not have permission to delete"],
@@ -104,6 +131,7 @@ test.each([
   expect(listClinicians).toHaveBeenCalledTimes(1);
 });
 
+// Checks that Confirm delete and Cancel become disabled with "Deleting..." while the request is pending.
 test("disables the delete buttons while the request is in progress", async () => {
   const user = userEvent.setup();
   renderClinicianAccounts([GRACE]);
@@ -120,6 +148,7 @@ test("disables the delete buttons while the request is in progress", async () =>
   expect(await deleteCard().findByRole("status")).toBeInTheDocument();
 });
 
+// Checks that selecting another row closes the open delete confirmation state.
 test("selecting another row closes the delete confirmation", async () => {
   const user = userEvent.setup();
   renderClinicianAccounts([ADA, GRACE]);
@@ -131,3 +160,5 @@ test("selecting another row closes the delete confirmation", async () => {
   expect(deleteCard().queryByRole("button", { name: "Confirm delete" })).not.toBeInTheDocument();
   expect(deleteCard().getByRole("button", { name: "Delete" })).toBeDisabled();
 });
+
+//#endregion
