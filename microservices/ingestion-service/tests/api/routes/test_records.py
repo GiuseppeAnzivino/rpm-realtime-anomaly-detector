@@ -10,7 +10,7 @@ from __future__ import annotations # Defer type annotation evaluation
 
 def test_list_records(client):
     """Verify that the records of the catalog are returned with signals and duration."""
-    response = client.get("/records")
+    response = client.get("/api/ingestion/records")
 
     assert response.status_code == 200
     body = response.json()
@@ -21,6 +21,6 @@ def test_list_records(client):
 
 def test_list_records_without_readable_records(empty_client):
     """Verify that a catalog with no readable record gives an empty list."""
-    assert empty_client.get("/records").json() == []
+    assert empty_client.get("/api/ingestion/records").json() == []
 
 #endregion

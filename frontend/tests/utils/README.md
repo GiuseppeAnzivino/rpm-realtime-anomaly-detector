@@ -35,4 +35,10 @@
 | `generatePassword > returns a different password each time` | Checks that consecutive calls produce different passwords. |
 | `generatePassword > takes its randomness from the crypto generator` | Checks that randomness comes from crypto.getRandomValues and maps zeroed bytes to 'A'. |
 
+### `patients/errorMessage.test.js`
+
+| Test | Description |
+| --- | --- |
+| `patient errorMessage helpers > createErrorMessage for status %i` | Checks createErrorMessage outputs across statuses and custom error message overrides. |
+
 <!-- AUTO-GENERATED:END -->

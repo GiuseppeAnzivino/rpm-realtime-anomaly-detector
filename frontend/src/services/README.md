@@ -19,4 +19,13 @@
 | `revokeClinician` | Revoke a clinician account (idempotent, answers 204). |
 | `deleteClinician` | Delete a revoked clinician account for good (answers 204). |
 
+### `ingestionService.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `IngestionError` | Error raised when a patient ingestion or simulation request fails. |
+| `IngestionError.constructor` | Create a new IngestionError instance with a message and HTTP or transport status. |
+| `request` | Send an HTTP request to the /api/ingestion backend and return parsed JSON or null. |
+| `createPatient` | Create a new patient for ingestion in IDLE state. |
+
 <!-- AUTO-GENERATED:END -->

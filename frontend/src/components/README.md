@@ -60,4 +60,16 @@
 | --- | --- |
 | `RevokeClinicianCard` | Render the card form used to revoke a selected clinician account. |
 
+### `patients/PatientSimulation.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `PatientSimulation` | Render the patient ingestion and simulation layout with operation cards. |
+
+### `patients/RegisterPatientCard.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `RegisterPatientCard` | Render the card form used to register a patient for ingestion. |
+
 <!-- AUTO-GENERATED:END -->

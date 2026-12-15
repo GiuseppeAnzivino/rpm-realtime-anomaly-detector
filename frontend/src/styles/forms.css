@@ -12,11 +12,25 @@
 /* Operation forms and inputs */
 .op-form { display: grid; gap: .5rem; }
 .op-form label { display: grid; gap: .25rem; font-size: .8125rem; font-weight: 500; }
-.op-form input {
+.op-form input,
+.op-form select {
   font: inherit; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 4px;
+  background-color: #fff;
   transition: border-color .2s, box-shadow .2s;
 }
-.op-form input:focus { outline: 2px solid transparent; border-color: var(--signal); box-shadow: 0 0 0 3px rgb(14 124 107 / .18); }
+.op-form select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2352606d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .6rem center;
+  background-size: .875rem;
+  cursor: pointer;
+}
+.op-form input:focus,
+.op-form select:focus { outline: 2px solid transparent; border-color: var(--signal); box-shadow: 0 0 0 3px rgb(14 124 107 / .18); }
+.op-form select:disabled { background-color: var(--paper); color: var(--muted); cursor: not-allowed; }
 .op-form .btn { justify-self: start; margin-top: .25rem; }
 
 /* Confirmation action rows */

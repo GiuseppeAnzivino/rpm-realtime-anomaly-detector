@@ -10,6 +10,7 @@
 // Components
 import AppLayout from "../components/AppLayout.jsx";
 import ClinicianAccounts from "../components/clinicians/ClinicianAccounts.jsx";
+import PatientSimulation from "../components/patients/PatientSimulation.jsx"
 
 //#endregion
 
@@ -18,7 +19,7 @@ import ClinicianAccounts from "../components/clinicians/ClinicianAccounts.jsx";
 // Top-level sections exposed in the administrator navigation layout.
 const SECTIONS = [
   { id: "clinicians", label: "Clinician Management", content: <ClinicianAccounts /> },
-  { id: "ingestion", label: "Ingestion Management" },
+  { id: "ingestion", label: "Ingestion Management", content: <PatientSimulation/>},
   { id: "analytics", label: "Analytic Overview" },
 ];
 

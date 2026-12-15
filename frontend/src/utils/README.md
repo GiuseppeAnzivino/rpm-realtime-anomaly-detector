@@ -26,4 +26,10 @@
 | --- | --- |
 | `generatePassword` | Generate a random password with the browser's cryptographic generator. The backend requires at least 12 characters. |
 
+### `patients/errorMessage.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `createErrorMessage` | Resolve a user-facing error message when creating a patient fails. |
+
 <!-- AUTO-GENERATED:END -->

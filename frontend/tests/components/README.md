@@ -101,4 +101,20 @@
 | `disables the revoke buttons while the request is in progress` | Checks that Confirm revoke and Cancel are disabled with "Revoking..." while the request is in progress. |
 | `selecting another row closes the revoke confirmation` | Checks that selecting another row dismisses an open revocation confirmation prompt. |
 
+### `patients/PatientSimulation.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `PatientSimulation > renders the patients table and ingestion operation cards` | Checks that the patients heading and the operation cards render. |
+| `PatientSimulation > registers a patient and displays success feedback` | Checks that submitting the register form creates a patient in IDLE state and shows feedback. |
+| `PatientSimulation > displays an error message when patient identifier already exists` | Checks that duplicate patient (409) displays a clear error message. |
+
+### `patients/RegisterPatientCard.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `RegisterPatientCard > registers a patient, shows status feedback, and resets the form` | Checks that submitting valid data registers the patient, shows status feedback, and resets inputs. |
+| `RegisterPatientCard > shows a register error for status %i and keeps the form` | Checks error alerts across 409, 404, 401, 403, 422, 503, and network (0) statuses while preserving form values. |
+| `RegisterPatientCard > disables the register button while the request is in progress` | Checks that the submit button shows "Registering..." and is disabled while createPatient is pending. |
+
 <!-- AUTO-GENERATED:END -->
