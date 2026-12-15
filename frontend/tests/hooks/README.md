@@ -44,4 +44,18 @@
 | `sets loadError when loading fails` | Checks that a 500 error from listClinicians populates loadError after loading finishes. |
 | `computes selected, canEdit and canDelete from selectedId` | Checks that changing selectedId updates selected and sets canEdit/canDelete according to clinician status. |
 
+### `usePatientCreate.test.js`
+
+| Test | Description |
+| --- | --- |
+| `usePatientCreate > blocks creation when label or record is missing` | Checks that submitting with missing required fields sets an error and skips createPatient and reload. |
+| `usePatientCreate > creates patient, resets form fields, stores created info and reloads` | Checks that valid submission creates the patient, stores created info, clears fields, and reloads. |
+| `usePatientCreate > sets error when create fails` | Checks that a 409 conflict error from createPatient populates the duplicate-patient error state. |
+
+### `usePatients.test.js`
+
+| Test | Description |
+| --- | --- |
+| `usePatients > exposes initial state and delegates patient registration` | Checks initial state and that submitting register updates state and calls createPatient. |
+
 <!-- AUTO-GENERATED:END -->

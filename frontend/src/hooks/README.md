@@ -39,4 +39,16 @@
 | --- | --- |
 | `useCliniciansList` | Manage clinician account list state, selection, permissions, and reload lifecycle. |
 
+### `usePatientCreate.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `usePatientCreate` | Manage state and submission logic for creating a new patient in IDLE state. |
+
+### `usePatients.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `usePatients` | Coordinate patient ingestion state and sub-hook controllers. |
+
 <!-- AUTO-GENERATED:END -->

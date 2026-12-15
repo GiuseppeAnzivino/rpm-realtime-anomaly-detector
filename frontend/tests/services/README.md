@@ -35,4 +35,17 @@
 | `deleteClinician > reports 403 when the caller is not an administrator` | Checks that a 403 response throws an AuthError with status 403 for non-admin callers. |
 | `deleteClinician > reports status 0 when the gateway is unreachable` | Checks that a network error while calling DELETE rejects with status 0. |
 
+### `ingestionService.test.js`
+
+| Test | Description |
+| --- | --- |
+| `createPatient > posts the payload with the bearer token and returns the created patient` | Checks that createPatient posts record, signals, and label with Bearer auth and returns 201 payload. |
+| `createPatient > throws an IngestionError with status 404 when record is not found` | Checks that a 404 response throws an IngestionError when the record is not in the dataset. |
+| `createPatient > throws an IngestionError with status 409 on a duplicate patient label` | Checks that a 409 conflict throws an IngestionError when the patient label already exists. |
+| `createPatient > throws an IngestionError with status 422 on invalid payload or signals` | Checks that a 422 validation error throws an IngestionError for invalid fields or signals. |
+| `createPatient > keeps a generic message on a structured 422 validation error` | Checks that a 422 validation error with non-string detail keeps a generic error message. |
+| `createPatient > throws an IngestionError with status 503 when dataset file is unreadable` | Checks that a 503 response throws an IngestionError when the record file is unreadable. |
+| `createPatient > uses a generic message when the error body is not JSON` | Checks that non-JSON error responses preserve status and fall back to "Request failed". |
+| `createPatient > reports status 0 when the gateway is unreachable` | Checks that a network rejection produces an IngestionError with status 0. |
+
 <!-- AUTO-GENERATED:END -->

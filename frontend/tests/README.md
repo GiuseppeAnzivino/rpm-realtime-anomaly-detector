@@ -101,6 +101,22 @@
 | `disables the revoke buttons while the request is in progress` | Checks that Confirm revoke and Cancel are disabled with "Revoking..." while the request is in progress. |
 | `selecting another row closes the revoke confirmation` | Checks that selecting another row dismisses an open revocation confirmation prompt. |
 
+### `components/patients/PatientSimulation.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `PatientSimulation > renders the patients table and ingestion operation cards` | Checks that the patients heading and the operation cards render. |
+| `PatientSimulation > registers a patient and displays success feedback` | Checks that submitting the register form creates a patient in IDLE state and shows feedback. |
+| `PatientSimulation > displays an error message when patient identifier already exists` | Checks that duplicate patient (409) displays a clear error message. |
+
+### `components/patients/RegisterPatientCard.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `RegisterPatientCard > registers a patient, shows status feedback, and resets the form` | Checks that submitting valid data registers the patient, shows status feedback, and resets inputs. |
+| `RegisterPatientCard > shows a register error for status %i and keeps the form` | Checks error alerts across 409, 404, 401, 403, 422, 503, and network (0) statuses while preserving form values. |
+| `RegisterPatientCard > disables the register button while the request is in progress` | Checks that the submit button shows "Registering..." and is disabled while createPatient is pending. |
+
 ### `context/AuthContext.test.jsx`
 
 | Test | Description |
@@ -154,6 +170,20 @@
 | `loads clinicians and exposes accessToken and reload` | Checks that useCliniciansList loads clinicians initially, exposes accessToken, and refreshes state on reload. |
 | `sets loadError when loading fails` | Checks that a 500 error from listClinicians populates loadError after loading finishes. |
 | `computes selected, canEdit and canDelete from selectedId` | Checks that changing selectedId updates selected and sets canEdit/canDelete according to clinician status. |
+
+### `hooks/usePatientCreate.test.js`
+
+| Test | Description |
+| --- | --- |
+| `usePatientCreate > blocks creation when label or record is missing` | Checks that submitting with missing required fields sets an error and skips createPatient and reload. |
+| `usePatientCreate > creates patient, resets form fields, stores created info and reloads` | Checks that valid submission creates the patient, stores created info, clears fields, and reloads. |
+| `usePatientCreate > sets error when create fails` | Checks that a 409 conflict error from createPatient populates the duplicate-patient error state. |
+
+### `hooks/usePatients.test.js`
+
+| Test | Description |
+| --- | --- |
+| `usePatients > exposes initial state and delegates patient registration` | Checks initial state and that submitting register updates state and calls createPatient. |
 
 ### `pages/AdminPage.test.jsx`
 
@@ -222,6 +252,19 @@
 | `deleteClinician > reports 403 when the caller is not an administrator` | Checks that a 403 response throws an AuthError with status 403 for non-admin callers. |
 | `deleteClinician > reports status 0 when the gateway is unreachable` | Checks that a network error while calling DELETE rejects with status 0. |
 
+### `services/ingestionService.test.js`
+
+| Test | Description |
+| --- | --- |
+| `createPatient > posts the payload with the bearer token and returns the created patient` | Checks that createPatient posts record, signals, and label with Bearer auth and returns 201 payload. |
+| `createPatient > throws an IngestionError with status 404 when record is not found` | Checks that a 404 response throws an IngestionError when the record is not in the dataset. |
+| `createPatient > throws an IngestionError with status 409 on a duplicate patient label` | Checks that a 409 conflict throws an IngestionError when the patient label already exists. |
+| `createPatient > throws an IngestionError with status 422 on invalid payload or signals` | Checks that a 422 validation error throws an IngestionError for invalid fields or signals. |
+| `createPatient > keeps a generic message on a structured 422 validation error` | Checks that a 422 validation error with non-string detail keeps a generic error message. |
+| `createPatient > throws an IngestionError with status 503 when dataset file is unreadable` | Checks that a 503 response throws an IngestionError when the record file is unreadable. |
+| `createPatient > uses a generic message when the error body is not JSON` | Checks that non-JSON error responses preserve status and fall back to "Request failed". |
+| `createPatient > reports status 0 when the gateway is unreachable` | Checks that a network rejection produces an IngestionError with status 0. |
+
 ### `utils/clinicians/errorMessage.test.js`
 
 | Test | Description |
@@ -253,5 +296,11 @@
 | `generatePassword > uses only letters, digits, dash and underscore` | Checks that generated characters are restricted to A-Z, a-z, 0-9, '-', and '_'. |
 | `generatePassword > returns a different password each time` | Checks that consecutive calls produce different passwords. |
 | `generatePassword > takes its randomness from the crypto generator` | Checks that randomness comes from crypto.getRandomValues and maps zeroed bytes to 'A'. |
+
+### `utils/patients/errorMessage.test.js`
+
+| Test | Description |
+| --- | --- |
+| `patient errorMessage helpers > createErrorMessage for status %i` | Checks createErrorMessage outputs across statuses and custom error message overrides. |
 
 <!-- AUTO-GENERATED:END -->

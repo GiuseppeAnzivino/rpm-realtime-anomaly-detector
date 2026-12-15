@@ -66,6 +66,18 @@
 | --- | --- |
 | `RevokeClinicianCard` | Render the card form used to revoke a selected clinician account. |
 
+### `components/patients/PatientSimulation.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `PatientSimulation` | Render the patient ingestion and simulation layout with operation cards. |
+
+### `components/patients/RegisterPatientCard.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `RegisterPatientCard` | Render the card form used to register a patient for ingestion. |
+
 ### `context/AuthContext.jsx`
 
 | Function / Component / Method | Description |
@@ -111,6 +123,18 @@
 | --- | --- |
 | `useCliniciansList` | Manage clinician account list state, selection, permissions, and reload lifecycle. |
 
+### `hooks/usePatientCreate.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `usePatientCreate` | Manage state and submission logic for creating a new patient in IDLE state. |
+
+### `hooks/usePatients.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `usePatients` | Coordinate patient ingestion state and sub-hook controllers. |
+
 ### `pages/AdminPage.jsx`
 
 | Function / Component / Method | Description |
@@ -153,6 +177,15 @@
 | `revokeClinician` | Revoke a clinician account (idempotent, answers 204). |
 | `deleteClinician` | Delete a revoked clinician account for good (answers 204). |
 
+### `services/ingestionService.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `IngestionError` | Error raised when a patient ingestion or simulation request fails. |
+| `IngestionError.constructor` | Create a new IngestionError instance with a message and HTTP or transport status. |
+| `request` | Send an HTTP request to the /api/ingestion backend and return parsed JSON or null. |
+| `createPatient` | Create a new patient for ingestion in IDLE state. |
+
 ### `utils/clinicians/errorMessage.js`
 
 | Function / Component / Method | Description |
@@ -175,5 +208,11 @@
 | Function / Component / Method | Description |
 | --- | --- |
 | `generatePassword` | Generate a random password with the browser's cryptographic generator. The backend requires at least 12 characters. |
+
+### `utils/patients/errorMessage.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `createErrorMessage` | Resolve a user-facing error message when creating a patient fails. |
 
 <!-- AUTO-GENERATED:END -->
