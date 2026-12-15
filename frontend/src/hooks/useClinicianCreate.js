@@ -11,10 +11,10 @@
 import { useState } from "react";
 
 // Services
-import { createClinician } from "../../services/authService.js";
+import { createClinician } from "../services/authService.js";
 
 // Utilities
-import { createErrorMessage } from "./errorMessage.js";
+import { createErrorMessage } from "../utils/clinicians/errorMessage.js";
 
 //#endregion
 

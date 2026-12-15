@@ -18,19 +18,19 @@ import {
   listClinicians,
   revokeClinician,
   updateClinician,
-} from "../../../src/services/authService.js";
-import { useClinicians } from "../../../src/utils/clinicians/useClinicians.js";
+} from "../../src/services/authService.js";
+import { useClinicians } from "../../src/hooks/useClinicians.js";
 
 // Test Helpers
-import { ADA, GRACE, setupClinicianTests } from "../../testHelpers.jsx";
+import { ADA, GRACE, setupClinicianTests } from "../testHelpers.jsx";
 
 //#endregion
 
 //#region Mocks & Setup
 
-vi.mock("../../../src/context/AuthContext.jsx");
-vi.mock("../../../src/services/authService.js");
-vi.mock("../../../src/utils/password.js");
+vi.mock("../../src/context/AuthContext.jsx");
+vi.mock("../../src/services/authService.js");
+vi.mock("../../src/utils/password.js");
 
 setupClinicianTests();
 

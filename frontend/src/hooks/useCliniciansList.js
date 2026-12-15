@@ -11,13 +11,13 @@
 import { useEffect, useState } from "react";
 
 // Context
-import { useAuth } from "../../context/AuthContext.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 
 // Services
-import { listClinicians } from "../../services/authService.js";
+import { listClinicians } from "../services/authService.js";
 
 // Utilities
-import { listErrorMessage } from "./errorMessage.js";
+import { listErrorMessage } from "../utils/clinicians/errorMessage.js";
 
 //#endregion
 

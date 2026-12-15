@@ -12,19 +12,19 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 // Service & Hook Under Test
-import { listClinicians } from "../../../src/services/authService.js";
-import { useCliniciansList } from "../../../src/utils/clinicians/useCliniciansList.js";
+import { listClinicians } from "../../src/services/authService.js";
+import { useCliniciansList } from "../../src/hooks/useCliniciansList.js";
 
 // Test Helpers
-import { ADA, GRACE, setupClinicianTests } from "../../testHelpers.jsx";
+import { ADA, GRACE, setupClinicianTests } from "../testHelpers.jsx";
 
 //#endregion
 
 //#region Mocks & Setup
 
-vi.mock("../../../src/context/AuthContext.jsx");
-vi.mock("../../../src/services/authService.js");
-vi.mock("../../../src/utils/password.js");
+vi.mock("../../src/context/AuthContext.jsx");
+vi.mock("../../src/services/authService.js");
+vi.mock("../../src/utils/password.js");
 
 setupClinicianTests();
 

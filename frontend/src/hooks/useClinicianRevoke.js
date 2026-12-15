@@ -11,10 +11,10 @@
 import { useState } from "react";
 
 // Services
-import { revokeClinician } from "../../services/authService.js";
+import { revokeClinician } from "../services/authService.js";
 
 // Utilities
-import { revokeErrorMessage } from "./errorMessage.js";
+import { revokeErrorMessage } from "../utils/clinicians/errorMessage.js";
 
 //#endregion
 

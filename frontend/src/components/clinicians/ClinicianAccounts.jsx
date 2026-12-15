@@ -8,7 +8,7 @@
 //#region Import
 
 // Hooks
-import { useClinicians } from "../../utils/clinicians/useClinicians.js";
+import { useClinicians } from "../../hooks/useClinicians.js";
 
 // Components
 import ClinicianTable from "./ClinicianTable.jsx";

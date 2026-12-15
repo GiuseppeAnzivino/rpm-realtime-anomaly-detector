@@ -12,19 +12,19 @@ import { act, renderHook } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 // Service & Hook Under Test
-import { deleteClinician } from "../../../src/services/authService.js";
-import { useClinicianDelete } from "../../../src/utils/clinicians/useClinicianDelete.js";
+import { deleteClinician } from "../../src/services/authService.js";
+import { useClinicianDelete } from "../../src/hooks/useClinicianDelete.js";
 
 // Test Helpers
-import { GRACE, setupClinicianTests } from "../../testHelpers.jsx";
+import { GRACE, setupClinicianTests } from "../testHelpers.jsx";
 
 //#endregion
 
 //#region Mocks & Setup
 
-vi.mock("../../../src/context/AuthContext.jsx");
-vi.mock("../../../src/services/authService.js");
-vi.mock("../../../src/utils/password.js");
+vi.mock("../../src/context/AuthContext.jsx");
+vi.mock("../../src/services/authService.js");
+vi.mock("../../src/utils/password.js");
 
 setupClinicianTests();
 
