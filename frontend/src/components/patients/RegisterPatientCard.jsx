@@ -82,12 +82,12 @@ export default function RegisterPatientCard({
             <option value="">Select record</option>
             {dataset === "mitdb" && (
               <>
-                <option value="mitdb/100">100</option>
-                <option value="mitdb/101">101</option>
+                <option value="100">100</option>
+                <option value="101">101</option>
               </>
             )}
             {dataset === "bidmc" && (
-              <option value="bidmc/bidmc01">bidmc01</option>
+              <option value="bidmc01">bidmc01</option>
             )}
           </select>
         </label>

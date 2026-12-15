@@ -22,9 +22,9 @@ import { createErrorMessage } from "../utils/patients/errorMessage.js";
 
 // Default signals per record identifier until a dynamic catalog/signal picker is wired.
 const DEFAULT_SIGNALS_BY_RECORD = {
-  "mitdb/100": ["MLII", "V5"],
-  "mitdb/101": ["MLII", "V1"],
-  "bidmc/bidmc01": ["II", "PLETH"],
+  "100": ["MLII", "V5"],
+  "101": ["MLII", "V1"],
+  bidmc01: ["II", "PLETH"],
 };
 
 //#endregion

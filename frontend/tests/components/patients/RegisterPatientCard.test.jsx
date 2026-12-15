@@ -39,7 +39,7 @@ beforeEach(() => {
 const CREATED_PATIENT = {
   patient_id: "pat-001",
   label: "P-004",
-  record: "mitdb/100",
+  record: "100",
   signals: ["MLII", "V5"],
   state: "IDLE",
 };
@@ -49,7 +49,7 @@ function registerCard() {
   return within(heading.closest("section"));
 }
 
-async function fillRegisterForm(user, { label = "P-004", dataset = "mitdb", record = "mitdb/100" } = {}) {
+async function fillRegisterForm(user, { label = "P-004", dataset = "mitdb", record = "100" } = {}) {
   const card = registerCard();
   if (label !== "") {
     await user.type(card.getByLabelText("Patient identifier"), label);
@@ -82,7 +82,7 @@ describe("RegisterPatientCard", () => {
       "tok",
       expect.objectContaining({
         label: "P-004",
-        record: "mitdb/100",
+        record: "100",
         signals: ["MLII", "V5"],
       })
     );
@@ -114,7 +114,7 @@ describe("RegisterPatientCard", () => {
     expect(await card.findByRole("alert")).toHaveTextContent(text);
     expect(card.getByLabelText("Patient identifier")).toHaveValue("P-004");
     expect(card.getByLabelText("Dataset")).toHaveValue("mitdb");
-    expect(card.getByLabelText("Record")).toHaveValue("mitdb/100");
+    expect(card.getByLabelText("Record")).toHaveValue("100");
     expect(card.getByRole("button", { name: "Register" })).toBeEnabled();
   });
 

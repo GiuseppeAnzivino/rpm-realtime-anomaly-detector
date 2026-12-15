@@ -1,8 +1,8 @@
 /**
- * TEST SUITE (USE PATIENT CREATE HOOK)
- * Description: Unit tests for the `usePatientCreate` hook form state, validation, submission, and error handling.
- * Responsibility: Verifies missing-fields guard blocking backend/reload calls, successful patient creation with form reset, created patient state, list reload, and 409 conflict error handling.
- * Independence: Uses Vitest, Testing Library `renderHook`/`act`, and mocked ingestion service module.
+- TEST SUITE (USE PATIENT CREATE HOOK)
+- Description: Unit tests for the `usePatientCreate` hook form state, validation, submission, and error handling.
+- Responsibility: Verifies missing-fields guard blocking backend/reload calls, successful patient creation with form reset, created patient state, list reload, and 409 conflict error handling.
+- Independence: Uses Vitest, Testing Library `renderHook`/`act`, and mocked ingestion service module.
  */
 
 //#region Import
@@ -30,7 +30,7 @@ vi.mock("../../src/services/ingestionService.js", () => ({
 const CREATED_PATIENT = {
   patient_id: "pat-001",
   label: "P-004",
-  record: "mitdb/100",
+  record: "100",
   signals: ["MLII", "V5"],
   state: "IDLE",
 };
@@ -71,7 +71,7 @@ describe("usePatientCreate", () => {
     act(() => {
       result.current.setLabel("P-004");
       result.current.setDataset("mitdb");
-      result.current.setRecord("mitdb/100");
+      result.current.setRecord("100");
     });
 
     await act(async () => {
@@ -80,7 +80,7 @@ describe("usePatientCreate", () => {
 
     expect(createPatient).toHaveBeenCalledWith("tok", {
       label: "P-004",
-      record: "mitdb/100",
+      record: "100",
       signals: ["MLII", "V5"],
     });
     expect(result.current.created).toEqual(CREATED_PATIENT);
@@ -100,7 +100,7 @@ describe("usePatientCreate", () => {
     act(() => {
       result.current.setLabel("P-004");
       result.current.setDataset("mitdb");
-      result.current.setRecord("mitdb/100");
+      result.current.setRecord("100");
     });
 
     await act(async () => {

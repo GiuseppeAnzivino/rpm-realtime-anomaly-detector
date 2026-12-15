@@ -42,7 +42,7 @@ describe("usePatients", () => {
     const createdPayload = {
       patient_id: "pat-001",
       label: "P-004",
-      record: "mitdb/100",
+      record: "100",
       signals: ["MLII", "V5"],
       state: "IDLE",
     };
@@ -65,7 +65,7 @@ describe("usePatients", () => {
     act(() => {
       result.current.register.setLabel("P-004");
       result.current.register.setDataset("mitdb");
-      result.current.register.setRecord("mitdb/100");
+      result.current.register.setRecord("100");
     });
 
     await act(async () => {
@@ -76,7 +76,7 @@ describe("usePatients", () => {
       "tok",
       expect.objectContaining({
         label: "P-004",
-        record: "mitdb/100",
+        record: "100",
         signals: ["MLII", "V5"],
       })
     );

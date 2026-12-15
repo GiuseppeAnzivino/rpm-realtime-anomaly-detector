@@ -53,7 +53,7 @@ describe("PatientSimulation", () => {
     const user = userEvent.setup();
 
     createPatient.mockResolvedValue({
-      patient: { id: "pat-1", label: "P-004", record: "mitdb/100" },
+      patient: { id: "pat-1", label: "P-004", record: "100" },
       state: "IDLE",
     });
 
@@ -68,7 +68,7 @@ describe("PatientSimulation", () => {
       "P-004"
     );
     await user.selectOptions(screen.getByLabelText(/dataset/i), "mitdb");
-    await user.selectOptions(screen.getByLabelText(/record/i), "mitdb/100");
+    await user.selectOptions(screen.getByLabelText(/record/i), "100");
     await user.click(
       registerSection.getByRole("button", { name: /register/i })
     );
@@ -78,7 +78,7 @@ describe("PatientSimulation", () => {
       "test-token",
       expect.objectContaining({
         label: "P-004",
-        record: "mitdb/100",
+        record: "100",
         signals: ["MLII", "V5"],
       })
     );
@@ -99,7 +99,7 @@ describe("PatientSimulation", () => {
       "P-001"
     );
     await user.selectOptions(screen.getByLabelText(/dataset/i), "mitdb");
-    await user.selectOptions(screen.getByLabelText(/record/i), "mitdb/100");
+    await user.selectOptions(screen.getByLabelText(/record/i), "100");
     await user.click(screen.getByRole("button", { name: /register/i }));
 
     expect(
