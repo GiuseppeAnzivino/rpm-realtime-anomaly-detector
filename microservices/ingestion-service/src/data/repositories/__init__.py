@@ -4,6 +4,7 @@
     Independence: No dependency on the business or presentation layers.
 """
 
+from data.repositories.catalog_repository import CatalogRepository
 from data.repositories.patient_repository import PatientRepository
 
-__all__ = ["PatientRepository"]
+__all__ = ["CatalogRepository", "PatientRepository"]

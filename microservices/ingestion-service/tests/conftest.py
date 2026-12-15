@@ -17,13 +17,13 @@ from sqlalchemy.pool import StaticPool
 
 # Data layer
 from data.models import Base, Patient, PatientSignal
-from data.repositories import PatientRepository
-
-# Business layer
-from business.models import DatasetRecord, SignalInfo
+from data.repositories import CatalogRepository, PatientRepository
 
 # Integration layer
 from integration import WfdbDatasetCatalog
+
+# Business layer
+from business.models import DatasetRecord, SignalInfo
 
 # Application exceptions
 from exceptions import DatasetRecordNotFoundError, DatasetUnreadableError
@@ -91,6 +91,12 @@ def fixture_build_patient():
 def fixture_patient_repository(session):
     """Provide a patient repository backed by the test database."""
     return PatientRepository(session)
+
+
+@pytest.fixture(name="catalog_repository")
+def fixture_catalog_repository(session):
+    """Provide a catalog repository backed by the test database."""
+    return CatalogRepository(session)
 
 #endregion
 

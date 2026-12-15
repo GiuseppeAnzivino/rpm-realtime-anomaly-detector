@@ -23,6 +23,9 @@ from api.routes import router as ingestion_router
 # Business layer
 from business.services import DatasetCatalog
 
+# Data layer
+from data.models import Base
+
 # Initialization
 from initialization import create_session_factory
 
@@ -51,9 +54,23 @@ def create_app(
     async def lifespan(application: FastAPI):
         if getattr(application.state, "session_factory", None) is None:
             application.state.session_factory = create_session_factory(os.environ["DATABASE_URL"])
+
+        engine = application.state.session_factory.kw.get("bind")
+        if engine is not None:
+            Base.metadata.create_all(bind=engine)
+
+        catalog_session: Session | None = None
         if getattr(application.state, "catalog", None) is None:
-            application.state.catalog = WfdbDatasetCatalog()
-        yield
+            catalog_session = application.state.session_factory()
+            catalog_instance = WfdbDatasetCatalog(session=catalog_session)
+            catalog_instance.seed_from_physionet()
+            application.state.catalog = catalog_instance
+
+        try:
+            yield
+        finally:
+            if catalog_session is not None:
+                catalog_session.close()
 
     application = FastAPI(title="Ingestion Service", lifespan=lifespan)
     if session_factory is not None:

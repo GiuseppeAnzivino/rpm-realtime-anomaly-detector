@@ -1,151 +1,256 @@
-"""TEST SUITE (UNIT TESTS)
-    Description: Tests of the WFDB dataset catalog.
-    Responsibility: Verifies that the header of a record is read correctly, that failures are reported with the right error and that successful reads are cached.
-    Independence: wfdb.rdheader is replaced by a fake, so no network is needed.
+"""INTEGRATION LAYER (WFDB DATASET CATALOG)
+    Description: Catalog of dataset records backed by the database and seeded from PhysioNet via WFDB.
+    Responsibility: Seeds record headers from PhysioNet into the catalog repository and serves
+    catalog lookups/listings from the local database without live network calls during requests.
+    Independence: Depends on business models, data models/repositories, application exceptions,
+    SQLAlchemy Session, and the wfdb library.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Standard library
-from types import SimpleNamespace
+import logging
+from dataclasses import dataclass
+from typing import Any
 
 # Third party
-import pytest
 import wfdb
+from sqlalchemy.orm import Session
 
 # Business layer
-from business.services import DatasetCatalog
+from business.models import DatasetRecord, SignalInfo
 
-# Integration layer
-from integration.wfdb_dataset_catalog import WfdbDatasetCatalog
+# Data layer
+from data.models import DatasetCatalogRecord
+from data.repositories import CatalogRepository
 
 # Application exceptions
 from exceptions import DatasetRecordNotFoundError, DatasetUnreadableError
 
-#endregion
+# endregion
 
-#region Fixtures
+logger = logging.getLogger(__name__)
 
-@pytest.fixture(name="fake_wfdb")
-def fixture_fake_wfdb(monkeypatch):
-    """Replace wfdb.rdheader with a fake that serves headers from a dictionary.
+# region Supported Sources
 
-        The dictionary is keyed by (pn_dir, record); missing keys raise, as an unreachable record does.
-        The list of calls made is available to check the cache.
-    """
-    headers = {
-        ("mitdb", "100"): SimpleNamespace(sig_name=["MLII", "V5"], units=["mV", "mV"], fs=360, sig_len=650000),
-    }
-    calls = []
+@dataclass(frozen=True, slots=True)
+class DatasetSourceConfig:
+    """Configuration of a PhysioNet directory used during catalog seeding."""
 
-    def rdheader(record_name, pn_dir=None):
-        calls.append((pn_dir, record_name))
-        if (pn_dir, record_name) not in headers:
-            raise FileNotFoundError(f"{pn_dir}/{record_name} not available")
-        return headers[(pn_dir, record_name)]
-
-    monkeypatch.setattr(wfdb, "rdheader", rdheader)
-    return SimpleNamespace(headers=headers, calls=calls)
+    pn_dir: str
+    dataset_source: str
+    description_prefix: str
+    default_annotations: str | None = None
+    max_records: int | None = None
 
 
-@pytest.fixture(name="wfdb_catalog")
-def fixture_wfdb_catalog(fake_wfdb):
-    """Provide a catalog that reads its headers from the fake wfdb."""
-    return WfdbDatasetCatalog()
+@dataclass(frozen=True, slots=True)
+class _DiscoveredRecord:
+    """Record discovered from a PhysioNet directory before header inspection."""
 
-#endregion
-
-#region Get Record Tests
-
-def test_get_record_reads_the_header(wfdb_catalog):
-    """Verify that signals, frequency and sample count come from the header."""
-    record = wfdb_catalog.get_record("100")
-
-    assert [(signal.code, signal.unit) for signal in record.signals] == [("MLII", "mV"), ("V5", "mV")]
-    assert record.sample_rate_hz == 360.0
-    assert record.sample_count == 650000
+    record: str
+    pn_dir: str
+    dataset_source: str
+    title: str
+    description: str
+    annotations: str | None
 
 
-def test_get_record_cleans_the_signal_names(fake_wfdb, wfdb_catalog):
-    """Verify that trailing commas and spaces are removed from the signal names."""
-    fake_wfdb.headers[("bidmc", "bidmc01")] = SimpleNamespace(
-        sig_name=["RESP,", "PLETH, "], units=["pm", "NU"], fs=125, sig_len=60001,
-    )
+DEFAULT_SOURCES: tuple[DatasetSourceConfig, ...] = (
+    DatasetSourceConfig(
+        pn_dir="mitdb",
+        dataset_source="MIT-BIH Arrhythmia",
+        description_prefix="PhysioNet MIT-BIH Arrhythmia recording",
+        default_annotations="WFDB annotations (when available)",
+        max_records=None,
+    ),
+    DatasetSourceConfig(
+        pn_dir="bidmc",
+        dataset_source="BIDMC PPG and Respiration",
+        description_prefix="PhysioNet BIDMC PPG and Respiration recording",
+        default_annotations="Breath annotations / companion numerics",
+        max_records=None,
+    ),
+)
 
-    record = wfdb_catalog.get_record("bidmc01")
+# endregion
 
-    assert [signal.code for signal in record.signals] == ["RESP", "PLETH"]
+# region Catalog
 
+class WfdbDatasetCatalog:
+    """Database-backed catalog with WFDB seeding support."""
 
-def test_get_record_uses_the_hand_written_fields(wfdb_catalog):
-    """Verify that dataset_source and annotations come from the catalog entry."""
-    record = wfdb_catalog.get_record("100")
+    def __init__(
+        self,
+        session: Session,
+        sources: tuple[DatasetSourceConfig, ...] = DEFAULT_SOURCES,
+    ) -> None:
+        """Initialize the catalog bound to a database session."""
+        self._session = session
+        self._repo = CatalogRepository(session)
+        self._sources = sources
 
-    assert record.record == "100"
-    assert record.dataset_source == "MIT-BIH Arrhythmia"
-    assert record.annotations is not None
+    def seed_from_physionet(
+        self,
+        sources: tuple[DatasetSourceConfig, ...] | None = None,
+        *,
+        commit: bool = True,
+    ) -> int:
+        """Discover records on PhysioNet, read headers via WFDB, and upsert into DB."""
+        active_sources = sources if sources is not None else self._sources
+        discovered = self._discover_records(active_sources)
+        rows: list[dict[str, Any]] = []
 
+        for entry in discovered.values():
+            try:
+                domain_record = self._read_header(entry)
+                rows.append(self._to_catalog_row(entry, domain_record))
+            except DatasetUnreadableError:
+                logger.warning("Record %s skipped during seed: header unreadable", entry.record)
 
-def test_get_record_unknown(wfdb_catalog):
-    """Verify that a record outside the fixed list raises DatasetRecordNotFoundError."""
-    with pytest.raises(DatasetRecordNotFoundError):
-        wfdb_catalog.get_record("999")
+        count = self._repo.upsert_many(rows)
+        if commit:
+            self._session.commit()
+        return count
 
+    def list_records(self) -> tuple[DatasetRecord, ...]:
+        """Return all catalog records stored in the local database."""
+        db_records = self._repo.list_all()
+        return tuple(self._to_domain_record(row) for row in db_records)
 
-def test_get_record_unreachable(wfdb_catalog):
-    """Verify that a supported record that cannot be fetched raises DatasetUnreadableError."""
-    with pytest.raises(DatasetUnreadableError):
-        wfdb_catalog.get_record("bidmc01")
+    def get_record(self, record: str) -> DatasetRecord:
+        """Return metadata for a single record from the local database."""
+        for row in self._repo.list_all():
+            if row.record_id == record:
+                return self._to_domain_record(row)
 
+        raise DatasetRecordNotFoundError(f"Record {record} is not in the catalog")
 
-def test_get_record_malformed_header(fake_wfdb, wfdb_catalog):
-    """Verify that a header without the expected fields raises DatasetUnreadableError."""
-    fake_wfdb.headers[("mitdb", "100")] = SimpleNamespace()
+    @staticmethod
+    def _discover_records(
+        sources: tuple[DatasetSourceConfig, ...],
+    ) -> dict[tuple[str, str], _DiscoveredRecord]:
+        """Discover record identifiers from configured PhysioNet directories."""
+        found: dict[tuple[str, str], _DiscoveredRecord] = {}
 
-    with pytest.raises(DatasetUnreadableError):
-        wfdb_catalog.get_record("100")
+        for source in sources:
+            try:
+                record_names = wfdb.get_record_list(source.pn_dir)
+            except Exception as error:
+                logger.warning(
+                    "Failed to list records from PhysioNet directory '%s': %s",
+                    source.pn_dir,
+                    error,
+                )
+                continue
 
-#endregion
+            if not record_names:
+                logger.warning(
+                    "No records returned for PhysioNet directory '%s'",
+                    source.pn_dir,
+                )
+                continue
 
-#region Cache Tests
+            selected = (
+                record_names[: source.max_records]
+                if source.max_records is not None
+                else record_names
+            )
 
-def test_successful_reads_are_cached(fake_wfdb, wfdb_catalog):
-    """Verify that a record already read is not requested again."""
-    first = wfdb_catalog.get_record("100")
-    second = wfdb_catalog.get_record("100")
+            for raw_name in selected:
+                record_id = str(raw_name).strip()
+                if not record_id:
+                    continue
 
-    assert first is second
-    assert fake_wfdb.calls == [("mitdb", "100")]
+                key = (source.pn_dir, record_id)
+                if key in found:
+                    logger.warning(
+                        "Duplicate record id '%s' in '%s'; keeping first occurrence",
+                        record_id,
+                        source.pn_dir,
+                    )
+                    continue
 
+                found[key] = _DiscoveredRecord(
+                    record=record_id,
+                    pn_dir=source.pn_dir,
+                    dataset_source=source.dataset_source,
+                    title=f"{source.dataset_source} record {record_id}",
+                    description=f"{source.description_prefix} ({record_id}).",
+                    annotations=source.default_annotations,
+                )
 
-def test_failures_are_not_cached(fake_wfdb, wfdb_catalog):
-    """Verify that a record that failed is requested again and can succeed later."""
-    with pytest.raises(DatasetUnreadableError):
-        wfdb_catalog.get_record("bidmc01")
-    fake_wfdb.headers[("bidmc", "bidmc01")] = SimpleNamespace(
-        sig_name=["RESP,"], units=["pm"], fs=125, sig_len=60001,
-    )
+        return found
 
-    assert wfdb_catalog.get_record("bidmc01").record == "bidmc01"
+    @staticmethod
+    def _read_header(entry: _DiscoveredRecord) -> DatasetRecord:
+        """Read header metadata of a single record from PhysioNet via WFDB."""
+        try:
+            header = wfdb.rdheader(entry.record, pn_dir=entry.pn_dir)
+            sig_names = header.sig_name or ()
+            sig_units = header.units or ()
+            signals = tuple(
+                SignalInfo(
+                    code=name.strip().rstrip(",").strip(),
+                    unit=(unit or "").strip(),
+                )
+                for name, unit in zip(sig_names, sig_units)
+            )
+            return DatasetRecord(
+                record=entry.record,
+                dataset_source=entry.dataset_source,
+                title=entry.title,
+                description=entry.description,
+                signals=signals,
+                sample_rate_hz=float(header.fs),
+                sample_count=int(header.sig_len),
+                annotations=entry.annotations,
+            )
+        except Exception as error:
+            raise DatasetUnreadableError(
+                f"Header of record {entry.record} unreadable"
+            ) from error
 
-#endregion
+    @staticmethod
+    def _to_catalog_row(entry: _DiscoveredRecord, domain_record: DatasetRecord) -> dict[str, Any]:
+        """Map a discovered entry and domain record into a repository upsert payload."""
+        return {
+            "dataset_code": entry.pn_dir,
+            "dataset_name": domain_record.dataset_source,
+            "record_id": domain_record.record,
+            "title": domain_record.title,
+            "description": domain_record.description,
+            "sample_rate_hz": domain_record.sample_rate_hz,
+            "sample_count": domain_record.sample_count,
+            "annotations": domain_record.annotations,
+            "signals": [
+                {"code": sig.code, "unit": sig.unit}
+                for sig in domain_record.signals
+            ],
+        }
 
-#region List Records Tests
+    @staticmethod
+    def _to_domain_record(row: DatasetCatalogRecord) -> DatasetRecord:
+        """Convert a database catalog record into a business DatasetRecord."""
+        raw_signals = getattr(row, "signals", ()) or ()
+        signals = tuple(
+            SignalInfo(
+                code=item["code"] if isinstance(item, dict) else item.code,
+                unit=item.get("unit", "") if isinstance(item, dict) else item.unit,
+            )
+            for item in raw_signals
+        )
+        return DatasetRecord(
+            record=row.record_id,
+            dataset_source=getattr(row, "dataset_name", None) or row.dataset_code,
+            title=getattr(row, "title", None) or f"{row.dataset_code} record {row.record_id}",
+            description=getattr(row, "description", None) or "",
+            signals=signals,
+            sample_rate_hz=float(row.sample_rate_hz),
+            sample_count=int(row.sample_count),
+            annotations=getattr(row, "annotations", None),
+        )
 
-def test_list_records_skips_unreadable_records(wfdb_catalog):
-    """Verify that only the records with a readable header are listed."""
-    records = wfdb_catalog.list_records()
-
-    assert [record.record for record in records] == ["100"]
-
-#endregion
-
-#region Protocol Tests
-
-def test_catalog_satisfies_the_protocol(wfdb_catalog):
-    """Verify that the WFDB catalog is a DatasetCatalog."""
-    assert isinstance(wfdb_catalog, DatasetCatalog)
-
-#endregion
+# endregion

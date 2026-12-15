@@ -25,6 +25,11 @@ def test_base_is_a_declarative_base():
 
 def test_all_models_are_registered_in_the_metadata():
     """Verify that creating the schema from Base builds every table."""
-    assert set(Base.metadata.tables) == {"patients", "patient_signals"}
+    assert "dataset_catalog_records" in Base.metadata.tables
+    assert set(Base.metadata.tables) == {
+        "patients",
+        "patient_signals",
+        "dataset_catalog_records",
+    }
 
 #endregion
