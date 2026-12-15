@@ -18,7 +18,7 @@ from api.routes import patients, records
 
 def test_all_lists_the_exported_names():
     """Verify that __all__ lists the exported routers."""
-    assert sorted(package.__all__) == ["patients_router", "records_router"]
+    assert sorted(package.__all__) == ["patients_router", "records_router", "router"]
 
 
 def test_exports_are_the_module_routers():

@@ -37,8 +37,8 @@ def test_routes_are_registered():
     """Verify that the patient and record routes are exposed."""
     paths = TestClient(create_app()).get("/openapi.json").json()["paths"]
 
-    assert "/patients" in paths
-    assert "/records" in paths
+    assert "/api/ingestion/patients" in paths
+    assert "/api/ingestion/records" in paths
 
 
 def test_startup_builds_the_dependencies_from_the_environment(monkeypatch):
