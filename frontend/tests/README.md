@@ -101,11 +101,22 @@
 | `disables the revoke buttons while the request is in progress` | Checks that Confirm revoke and Cancel are disabled with "Revoking..." while the request is in progress. |
 | `selecting another row closes the revoke confirmation` | Checks that selecting another row dismisses an open revocation confirmation prompt. |
 
+### `components/patients/CatalogSeedBar.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `CatalogSeedBar > renders idle state and triggers onStartSeed when clicked` | Checks idle state rendering and clicking the seed button invokes onStartSeed. |
+| `CatalogSeedBar > renders progress bar, counts, and disables button while running` | Checks running progress bar percentage, counts, source, and disabled button. |
+| `CatalogSeedBar > renders completed counts and allows re-seeding` | Checks completed summary and label change to Re-seed catalog. |
+| `CatalogSeedBar > clamps progress percentage to 0 when total is zero` | Checks safe 0% clamping when total is zero or negative. |
+| `CatalogSeedBar > renders alert message when an error occurs` | Checks error alert rendering from prop or failed job payload. |
+
 ### `components/patients/PatientSimulation.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `PatientSimulation > renders the patients table and ingestion operation cards` | Checks that the patients heading and the operation cards render. |
+| `PatientSimulation > renders the patients table, catalog seed bar, and ingestion operation cards` | Checks that the patients heading, catalog seed bar, and operation cards render. |
+| `PatientSimulation > triggers catalog seeding and updates progress until completed` | Checks that clicking the seed button starts seeding, polls progress, and completes. |
 | `PatientSimulation > registers a patient and displays success feedback` | Checks that submitting the register form creates a patient in IDLE state and shows feedback. |
 | `PatientSimulation > displays an error message when patient identifier already exists` | Checks that duplicate patient (409) displays a clear error message. |
 
@@ -129,6 +140,15 @@
 | `AuthProvider > restores the session from a stored refresh token` | Checks that a stored refresh token triggers loading, refreshes tokens, and authenticates the session. |
 | `AuthProvider > drops an invalid stored refresh token` | Checks that a failing stored refresh token clears storage and leaves the session unauthenticated. |
 | `useAuth > throws when used outside an AuthProvider` | Checks that calling useAuth outside AuthProvider throws the expected guard error. |
+
+### `hooks/useCatalogSeed.test.js`
+
+| Test | Description |
+| --- | --- |
+| `useCatalogSeed > sets an error and does not call seedRecords when accessToken is missing` | — |
+| `useCatalogSeed > starts seeding, polls while running, and triggers onCompleted once when completed` | — |
+| `useCatalogSeed > exposes error when starting seed fails` | — |
+| `useCatalogSeed > stops polling and cleans up timer on unmount` | — |
 
 ### `hooks/useClinicianCreate.test.js`
 
@@ -183,7 +203,7 @@
 
 | Test | Description |
 | --- | --- |
-| `usePatients > exposes initial state and delegates patient registration` | Checks initial state and that submitting register updates state and calls createPatient. |
+| `usePatients > exposes initial state, loads catalog records, and delegates patient registration` | Checks initial state, catalog records loading, and that submitting register updates state and calls createPatient. |
 
 ### `pages/AdminPage.test.jsx`
 
@@ -256,6 +276,11 @@
 
 | Test | Description |
 | --- | --- |
+| `listRecords > requests /api/ingestion/records with the bearer token and returns records` | Checks that listRecords sends GET with Bearer auth and returns the record list. |
+| `listRecords > throws an IngestionError when listing records fails` | Checks that non-OK responses throw an IngestionError with status and detail. |
+| `seedRecords and getRecordSeedProgress > posts to /api/ingestion/records/seed with the bearer token and returns progress` | Checks that seedRecords sends POST /api/ingestion/records/seed with Bearer auth. |
+| `seedRecords and getRecordSeedProgress > gets /api/ingestion/records/seed with the bearer token and returns progress` | Checks that getRecordSeedProgress sends GET /api/ingestion/records/seed with Bearer auth. |
+| `seedRecords and getRecordSeedProgress > throws an IngestionError when seed requests are forbidden` | Checks that unauthorized/forbidden responses throw IngestionError with status. |
 | `createPatient > posts the payload with the bearer token and returns the created patient` | Checks that createPatient posts record, signals, and label with Bearer auth and returns 201 payload. |
 | `createPatient > throws an IngestionError with status 404 when record is not found` | Checks that a 404 response throws an IngestionError when the record is not in the dataset. |
 | `createPatient > throws an IngestionError with status 409 on a duplicate patient label` | Checks that a 409 conflict throws an IngestionError when the patient label already exists. |

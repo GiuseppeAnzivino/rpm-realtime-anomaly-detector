@@ -101,11 +101,22 @@
 | `disables the revoke buttons while the request is in progress` | Checks that Confirm revoke and Cancel are disabled with "Revoking..." while the request is in progress. |
 | `selecting another row closes the revoke confirmation` | Checks that selecting another row dismisses an open revocation confirmation prompt. |
 
+### `patients/CatalogSeedBar.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `CatalogSeedBar > renders idle state and triggers onStartSeed when clicked` | Checks idle state rendering and clicking the seed button invokes onStartSeed. |
+| `CatalogSeedBar > renders progress bar, counts, and disables button while running` | Checks running progress bar percentage, counts, source, and disabled button. |
+| `CatalogSeedBar > renders completed counts and allows re-seeding` | Checks completed summary and label change to Re-seed catalog. |
+| `CatalogSeedBar > clamps progress percentage to 0 when total is zero` | Checks safe 0% clamping when total is zero or negative. |
+| `CatalogSeedBar > renders alert message when an error occurs` | Checks error alert rendering from prop or failed job payload. |
+
 ### `patients/PatientSimulation.test.jsx`
 
 | Test | Description |
 | --- | --- |
-| `PatientSimulation > renders the patients table and ingestion operation cards` | Checks that the patients heading and the operation cards render. |
+| `PatientSimulation > renders the patients table, catalog seed bar, and ingestion operation cards` | Checks that the patients heading, catalog seed bar, and operation cards render. |
+| `PatientSimulation > triggers catalog seeding and updates progress until completed` | Checks that clicking the seed button starts seeding, polls progress, and completes. |
 | `PatientSimulation > registers a patient and displays success feedback` | Checks that submitting the register form creates a patient in IDLE state and shows feedback. |
 | `PatientSimulation > displays an error message when patient identifier already exists` | Checks that duplicate patient (409) displays a clear error message. |
 
