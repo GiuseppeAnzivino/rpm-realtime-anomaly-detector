@@ -124,9 +124,10 @@
 
 | Test | Description |
 | --- | --- |
-| `RegisterPatientCard > registers a patient, shows status feedback, and resets the form` | Checks that submitting valid data registers the patient, shows status feedback, and resets inputs. |
-| `RegisterPatientCard > shows a register error for status %i and keeps the form` | Checks error alerts across 409, 404, 401, 403, 422, 503, and network (0) statuses while preserving form values. |
-| `RegisterPatientCard > disables the register button while the request is in progress` | Checks that the submit button shows "Registering..." and is disabled while createPatient is pending. |
+| `RegisterPatientCard (unit) > populates unique datasets from records and filters records by selected dataset` | Checks that unique datasets are derived from records and records are filtered by dataset. |
+| `RegisterPatientCard (unit) > calls setLabel, setDataset (resetting record), setRecord, and onSubmit` | Checks controlled input updates, dataset selection resetting record, record selection, and submit. |
+| `RegisterPatientCard (unit) > disables selects while loading records or when no records exist` | Checks that selects remain disabled while records are loading or empty. |
+| `RegisterPatientCard (unit) > renders error alert, created status, and registering loading state` | Checks error alert rendering, created patient status, and submit button disabled state while registering. |
 
 ### `context/AuthContext.test.jsx`
 

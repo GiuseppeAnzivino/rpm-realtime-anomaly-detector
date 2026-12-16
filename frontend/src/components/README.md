@@ -77,6 +77,8 @@
 
 | Function / Component / Method | Description |
 | --- | --- |
+| `getRecordDataset` | ⚠️ *Commento mancante* |
+| `getRecordCode` | ⚠️ *Commento mancante* |
 | `RegisterPatientCard` | Render the card form used to register a patient for ingestion. |
 
 <!-- AUTO-GENERATED:END -->

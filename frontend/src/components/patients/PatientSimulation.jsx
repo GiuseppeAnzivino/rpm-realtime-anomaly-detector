@@ -24,7 +24,7 @@ import RegisterPatientCard from "./RegisterPatientCard.jsx";
  * @returns {import("react").JSX.Element} The patient simulation management view.
  */
 export default function PatientSimulation() {
-  const { register, catalogSeed } = usePatients();
+  const { register, catalogSeed, records } = usePatients();
 
   return (
     <div className="accounts-layout">
@@ -55,6 +55,8 @@ export default function PatientSimulation() {
           error={register.error}
           created={register.created}
           onSubmit={register.onSubmit}
+          records={records}
+          isLoadingRecords={catalogSeed?.isLoadingRecords ?? false}
         />
 
         <section className="card" aria-label="Assign patient">
