@@ -14,6 +14,9 @@
 
 | Function / Method | Description |
 | --- | --- |
-| `DatasetRecordResponse.from_record` | Build the response from a dataset record. |
+| `SignalInfoResponse.from_signal` | Build a response schema from a SignalInfo domain object. |
+| `DatasetRecordResponse.duration_seconds` | Compute recording duration in seconds from sample count and sample rate. |
+| `DatasetRecordResponse.from_record` | Build a response schema from a DatasetRecord domain object. |
+| `SeedProgressResponse.from_progress` | Build a response schema from a SeedProgress snapshot. |
 
 <!-- AUTO-GENERATED:END -->

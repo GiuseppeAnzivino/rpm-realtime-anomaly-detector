@@ -18,4 +18,17 @@
 | `PatientService.create_patient` | Create a patient in IDLE state from a catalog record. |
 | `PatientService._validate_signals` | Check that the selected signals are valid for the record. |
 
+### `record_service.py`
+
+| Function / Method | Description |
+| --- | --- |
+| `SeedProgress.to_dict` | ⚠️ *Docstring mancante* |
+| `RecordService.__init__` | ⚠️ *Docstring mancante* |
+| `RecordService.list_records` | Return available dataset records for UI dropdowns or selection lists. |
+| `RecordService.get_record` | Return metadata for a single record identifier. |
+| `RecordService.get_seed_status` | Return the current or last seed run snapshot (immutable, so safe to share). |
+| `RecordService.start_seed` | Start background catalog seeding if not already running. |
+| `RecordService._update_progress` | ⚠️ *Docstring mancante* |
+| `RecordService._run_seed` | ⚠️ *Docstring mancante* |
+
 <!-- AUTO-GENERATED:END -->

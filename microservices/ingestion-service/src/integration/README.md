@@ -7,10 +7,15 @@
 
 | Function / Method | Description |
 | --- | --- |
-| `WfdbDatasetCatalog.__init__` | Initialize the catalog with an empty cache. |
-| `WfdbDatasetCatalog.list_records` | Return the supported records whose header can be read. |
-| `WfdbDatasetCatalog.get_record` | Return the metadata of one record. |
-| `WfdbDatasetCatalog._load` | Return a record from the cache, reading its header the first time. |
-| `WfdbDatasetCatalog._read` | Read the header of a record from PhysioNet and merge it with the hand-written fields. |
+| `WfdbDatasetCatalog.__init__` | Initialize the catalog with a session factory or a single session. |
+| `WfdbDatasetCatalog._open_session` | Return a session and whether the caller must close it. |
+| `WfdbDatasetCatalog.seed_from_physionet` | Discover records on PhysioNet, read headers via WFDB, and upsert into DB. |
+| `WfdbDatasetCatalog.list_records` | Return all catalog records stored in the local database. |
+| `WfdbDatasetCatalog.get_record` | Return metadata for a single record from the local database. |
+| `WfdbDatasetCatalog._is_excluded_record` | Return True for records that should not be exposed in the selectable catalog. |
+| `WfdbDatasetCatalog._discover_records` | Discover record identifiers from configured PhysioNet directories. |
+| `WfdbDatasetCatalog._read_header` | Read header metadata of a single record from PhysioNet via WFDB. |
+| `WfdbDatasetCatalog._to_catalog_row` | Map a discovered entry and domain record into a repository upsert payload. |
+| `WfdbDatasetCatalog._to_domain_record` | Convert a database catalog record into a business DatasetRecord. |
 
 <!-- AUTO-GENERATED:END -->

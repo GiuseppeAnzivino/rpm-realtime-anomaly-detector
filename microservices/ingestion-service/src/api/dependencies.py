@@ -1,12 +1,12 @@
 """API LAYER (DEPENDENCIES)
     Description: FastAPI dependencies of the Ingestion-Service routes.
-    Responsibility: Provides a database session per request, the dataset catalog and the patient service built on them.
-    Independence: Reads the session factory and the catalog from the application state, set by the composition root.
+    Responsibility: Provides a database session per request, the dataset catalog, the record service, and the patient service.
+    Independence: Reads the session factory, catalog, and record service from the application state, set by the composition root.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Standard library
 from collections.abc import Iterator
@@ -16,14 +16,15 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 # Business layer
-from business.services import DatasetCatalog, PatientService
+from business.services import DatasetCatalog, PatientService, RecordService
 
 # Data layer
 from data.repositories import PatientRepository
 
-#endregion
+# endregion
 
-#region Dependencies
+# region Dependencies
+
 
 def get_session(request: Request) -> Iterator[Session]:
     """Provide a database session that is closed at the end of the request.
@@ -50,6 +51,18 @@ def get_catalog(request: Request) -> DatasetCatalog:
     return request.app.state.catalog
 
 
+def get_record_service(request: Request) -> RecordService:
+    """Provide the record service of the application.
+
+    Args:
+        request: Current request.
+
+    Returns:
+        The record service stored in the application state.
+    """
+    return request.app.state.record_service
+
+
 def get_patient_service(
     session: Session = Depends(get_session),
     catalog: DatasetCatalog = Depends(get_catalog),
@@ -65,4 +78,5 @@ def get_patient_service(
     """
     return PatientService(PatientRepository(session), catalog)
 
-#endregion
+
+# endregion

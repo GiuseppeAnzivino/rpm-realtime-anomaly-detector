@@ -18,6 +18,7 @@
 | `test_base_is_reexported` | Verify that the package exposes the very base class defined in base. |
 | `test_patient_is_reexported` | Verify that the package exposes the very class defined in patient. |
 | `test_patient_signal_is_reexported` | Verify that the package exposes the very class defined in patient_signal. |
+| `test_catalog_record_is_reexported` | Verify that the package exposes the very class defined in record. |
 
 ### `test_patient.py`
 
@@ -47,5 +48,16 @@
 | `test_a_signal_needs_an_existing_patient` | Verify that a signal pointing to a nonexistent patient is rejected when foreign keys are enforced. |
 | `test_deleting_a_patient_removes_its_signals` | Verify that the session removes the signals together with the patient. |
 | `test_database_cascade_removes_the_signals_of_a_deleted_patient` | Verify that the ON DELETE CASCADE of the database removes the signals, as in PostgreSQL. |
+
+### `test_record.py`
+
+| Test | Description |
+| --- | --- |
+| `test_catalog_entry_keeps_supplied_values` | Ensure constructor arguments are preserved on the model instance. |
+| `test_discovered_at_defaults_near_current_utc_time` | Ensure discovered_at is populated automatically when persisted. |
+| `test_missing_mandatory_field_raises_integrity_error` | Verify null values are rejected for mandatory catalog columns. |
+| `test_duplicate_record_within_same_dataset_is_rejected` | Verify (dataset_code, record_id) uniqueness prevents duplicate catalog rows. |
+| `test_identical_record_id_can_exist_in_another_dataset` | Verify uniqueness is scoped per dataset rather than globally on record_id. |
+| `test_signal_channels_survive_reload_from_session` | Verify channel metadata round-trips cleanly after clearing session cache. |
 
 <!-- AUTO-GENERATED:END -->

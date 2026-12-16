@@ -7,6 +7,7 @@
 
 | Function / Method | Description |
 | --- | --- |
+| `_build_seed_fn` | Build a progress-aware seed callback from the catalog when supported. |
 | `create_app` | Create the application. |
 
 ### `time_utils.py`
