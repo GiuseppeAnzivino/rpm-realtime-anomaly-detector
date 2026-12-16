@@ -66,6 +66,13 @@
 | --- | --- |
 | `RevokeClinicianCard` | Render the card form used to revoke a selected clinician account. |
 
+### `components/patients/CatalogSeedBar.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `computePercent` | Compute a safe percentage between 0 and 100 from processed and total counts. |
+| `CatalogSeedBar` | Render a horizontal catalog seeding bar with trigger button and progress indicator. |
+
 ### `components/patients/PatientSimulation.jsx`
 
 | Function / Component / Method | Description |
@@ -76,6 +83,8 @@
 
 | Function / Component / Method | Description |
 | --- | --- |
+| `getRecordDataset` | ⚠️ *Commento mancante* |
+| `getRecordCode` | ⚠️ *Commento mancante* |
 | `RegisterPatientCard` | Render the card form used to register a patient for ingestion. |
 
 ### `context/AuthContext.jsx`
@@ -86,6 +95,12 @@
 | `writeStoredToken` | Persist or remove the refresh token in sessionStorage without throwing. |
 | `AuthProvider` | Provide authentication state and login/logout actions to descendant components. |
 | `useAuth` | Access the authentication context value inside an AuthProvider subtree. |
+
+### `hooks/useCatalogSeed.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `useCatalogSeed` | Manage catalog seeding trigger and progress polling for an authenticated session. |
 
 ### `hooks/useClinicianCreate.js`
 
@@ -133,7 +148,7 @@
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `usePatients` | Coordinate patient ingestion state and sub-hook controllers. |
+| `usePatients` | Coordinate patient ingestion state, catalog records, and sub-hook controllers. |
 
 ### `pages/AdminPage.jsx`
 
@@ -181,10 +196,13 @@
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `IngestionError` | Error raised when a patient ingestion or simulation request fails. |
-| `IngestionError.constructor` | Create a new IngestionError instance with a message and HTTP or transport status. |
-| `request` | Send an HTTP request to the /api/ingestion backend and return parsed JSON or null. |
-| `createPatient` | Create a new patient for ingestion in IDLE state. |
+| `IngestionError` | - Error raised when a patient ingestion or simulation request fails. |
+| `IngestionError.constructor` | - Create a new IngestionError instance with a message and HTTP or transport status. |
+| `request` | - Send an HTTP request to the /api/ingestion backend and return parsed JSON or null. |
+| `listRecords` | - List all available dataset records in the ingestion catalog. |
+| `seedRecords` | - Trigger background seeding of the dataset record catalog. |
+| `getRecordSeedProgress` | - Fetch the current progress snapshot of the background catalog seeding job. |
+| `createPatient` | - Create a new patient for ingestion in IDLE state. |
 
 ### `utils/clinicians/errorMessage.js`
 

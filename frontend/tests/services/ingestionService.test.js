@@ -1,8 +1,8 @@
 /**
- * TEST SUITE (INGESTION SERVICE)
- * Description: Unit tests for `ingestionService` HTTP requests, bearer authentication, payload mapping, and `IngestionError` handling.
- * Responsibility: Verifies POST /api/ingestion/patients request headers/bodies, 201 creation responses, HTTP status and network error mapping, and non-JSON error fallbacks.
- * Independence: Uses Vitest and stubbed global `fetch` with synthetic JSON/HTTP `Response` objects without live network or backend calls.
+- TEST SUITE (INGESTION SERVICE)
+- Description: Unit tests for `ingestionService` HTTP requests, bearer authentication, payload mapping, and `IngestionError` handling.
+- Responsibility: Verifies GET /api/ingestion/records, POST and GET /api/ingestion/records/seed, POST /api/ingestion/patients request headers/bodies, responses, HTTP status and network error mapping, and non-JSON error fallbacks.
+- Independence: Uses Vitest and stubbed global `fetch` with synthetic JSON/HTTP `Response` objects without live network or backend calls.
  */
 
 //#region Import
@@ -11,7 +11,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Service & Error Under Test
-import { createPatient, IngestionError } from "../../src/services/ingestionService";
+import {
+  createPatient,
+  getRecordSeedProgress,
+  IngestionError,
+  listRecords,
+  seedRecords,
+} from "../../src/services/ingestionService";
 
 //#endregion
 
@@ -25,11 +31,35 @@ const CREATED_PATIENT = {
   state: "IDLE",
 };
 
+const SAMPLE_RECORDS = [
+  {
+    record: "100",
+    dataset_source: "MIT-BIH Arrhythmia",
+    title: "MIT-BIH Arrhythmia record 100",
+    description: "",
+    signals: [{ code: "MLII", unit: "mV" }],
+    sample_rate_hz: 360.0,
+    sample_count: 650016,
+    annotations: null,
+    duration_seconds: 1805.6,
+  },
+];
+
+const SEED_PROGRESS = {
+  status: "running",
+  current_source: "mitdb",
+  processed: 1,
+  total: 4,
+  seeded_count: 1,
+  skipped_count: 0,
+  error: null,
+};
+
 /**
- * Stub global `fetch` with a mock function resolving to `response`.
+- Stub global `fetch` with a mock function resolving to `response`.
  *
- * @param {Response} response - Fetch response object returned by the mock.
- * @returns {ReturnType<typeof vi.fn>} Configured Vitest mock function bound to `globalThis.fetch`.
+- @param {Response} response - Fetch response object returned by the mock.
+- @returns {ReturnType<typeof vi.fn>} Configured Vitest mock function bound to `globalThis.fetch`.
  */
 function mockFetch(response) {
   const fn = vi.fn().mockResolvedValue(response);
@@ -38,11 +68,11 @@ function mockFetch(response) {
 }
 
 /**
- * Build a JSON `Response` instance with the given HTTP status and payload.
+- Build a JSON `Response` instance with the given HTTP status and payload.
  *
- * @param {number} status - HTTP status code.
- * @param {unknown} data - Serializable response body.
- * @returns {Response} JSON-encoded fetch `Response`.
+- @param {number} status - HTTP status code.
+- @param {unknown} data - Serializable response body.
+- @returns {Response} JSON-encoded fetch `Response`.
  */
 function jsonResponse(status, data) {
   return new Response(JSON.stringify(data), {
@@ -62,6 +92,75 @@ afterEach(() => {
 //#endregion
 
 //#region Tests
+
+// Groups unit tests for listing catalog records via GET /api/ingestion/records.
+describe("listRecords", () => {
+  // Checks that listRecords sends GET with Bearer auth and returns the record list.
+  it("requests /api/ingestion/records with the bearer token and returns records", async () => {
+    const fetchMock = mockFetch(jsonResponse(200, SAMPLE_RECORDS));
+
+    const result = await listRecords("tok");
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url.endsWith("/api/ingestion/records")).toBe(true);
+    expect(options.method).toBe("GET");
+    expect(options.headers.Authorization).toBe("Bearer tok");
+    expect(options.body).toBeUndefined();
+    expect(result).toEqual(SAMPLE_RECORDS);
+  });
+
+  // Checks that non-OK responses throw an IngestionError with status and detail.
+  it("throws an IngestionError when listing records fails", async () => {
+    mockFetch(jsonResponse(401, { detail: "Not authenticated" }));
+
+    const error = await listRecords("tok").catch((e) => e);
+
+    expect(error).toBeInstanceOf(IngestionError);
+    expect(error.status).toBe(401);
+    expect(error.message).toBe("Not authenticated");
+  });
+});
+
+// Groups unit tests for starting and polling catalog seeding via /api/ingestion/records/seed.
+describe("seedRecords and getRecordSeedProgress", () => {
+  // Checks that seedRecords sends POST /api/ingestion/records/seed with Bearer auth.
+  it("posts to /api/ingestion/records/seed with the bearer token and returns progress", async () => {
+    const fetchMock = mockFetch(jsonResponse(200, SEED_PROGRESS));
+
+    const result = await seedRecords("tok");
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url.endsWith("/api/ingestion/records/seed")).toBe(true);
+    expect(options.method).toBe("POST");
+    expect(options.headers.Authorization).toBe("Bearer tok");
+    expect(result).toEqual(SEED_PROGRESS);
+  });
+
+  // Checks that getRecordSeedProgress sends GET /api/ingestion/records/seed with Bearer auth.
+  it("gets /api/ingestion/records/seed with the bearer token and returns progress", async () => {
+    const completed = { ...SEED_PROGRESS, status: "completed", processed: 4 };
+    const fetchMock = mockFetch(jsonResponse(200, completed));
+
+    const result = await getRecordSeedProgress("tok");
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url.endsWith("/api/ingestion/records/seed")).toBe(true);
+    expect(options.method).toBe("GET");
+    expect(options.headers.Authorization).toBe("Bearer tok");
+    expect(result).toEqual(completed);
+  });
+
+  // Checks that unauthorized/forbidden responses throw IngestionError with status.
+  it("throws an IngestionError when seed requests are forbidden", async () => {
+    mockFetch(jsonResponse(403, { detail: "Admin role required" }));
+
+    const error = await seedRecords("tok").catch((e) => e);
+
+    expect(error).toBeInstanceOf(IngestionError);
+    expect(error.status).toBe(403);
+    expect(error.message).toBe("Admin role required");
+  });
+});
 
 // Groups unit tests for creating patients via POST /api/ingestion/patients.
 describe("createPatient", () => {

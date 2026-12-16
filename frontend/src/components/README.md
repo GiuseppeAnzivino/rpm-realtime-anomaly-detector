@@ -60,6 +60,13 @@
 | --- | --- |
 | `RevokeClinicianCard` | Render the card form used to revoke a selected clinician account. |
 
+### `patients/CatalogSeedBar.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `computePercent` | Compute a safe percentage between 0 and 100 from processed and total counts. |
+| `CatalogSeedBar` | Render a horizontal catalog seeding bar with trigger button and progress indicator. |
+
 ### `patients/PatientSimulation.jsx`
 
 | Function / Component / Method | Description |
@@ -70,6 +77,8 @@
 
 | Function / Component / Method | Description |
 | --- | --- |
+| `getRecordDataset` | ⚠️ *Commento mancante* |
+| `getRecordCode` | ⚠️ *Commento mancante* |
 | `RegisterPatientCard` | Render the card form used to register a patient for ingestion. |
 
 <!-- AUTO-GENERATED:END -->

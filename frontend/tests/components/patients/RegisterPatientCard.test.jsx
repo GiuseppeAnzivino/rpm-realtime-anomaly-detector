@@ -1,141 +1,173 @@
 /**
-- TEST SUITE (REGISTER PATIENT CARD)
-- Description: Integration tests for registering patients, dataset/record selection, error alerts, and loading states.
-- Responsibility: Verifies successful patient registration with status feedback and form reset, error mapping across HTTP/network statuses while keeping form values, and submit button disabling during requests.
-- Independence: Uses Vitest, Testing Library, `user-event`, and mocked auth/ingestion service modules.
+ * TEST SUITE (REGISTER PATIENT CARD - UNIT)
+ * Description: Unit tests for RegisterPatientCard rendering, dynamic dataset/record dropdowns, callbacks, and states.
+ * Responsibility: Verifies dynamic options from records, dataset change resetting record, loading/error/created states, and form submit/disable behavior.
+ * Independence: Renders RegisterPatientCard directly with mocked prop handlers and no external service or context dependencies.
  */
 
 //#region Import
 
 // Testing
-import { render, screen, within } from "@testing-library/react";
+import { render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
-// Component & Services Under Test
-import PatientSimulation from "../../../src/components/patients/PatientSimulation.jsx";
-import { createPatient } from "../../../src/services/ingestionService.js";
-
-//#endregion
-
-//#region Mocks & Setup
-
-vi.mock("../../../src/context/AuthContext.jsx", () => ({
-  useAuth: () => ({ accessToken: "tok", token: "tok" }),
-}));
-
-vi.mock("../../../src/services/ingestionService.js", () => ({
-  createPatient: vi.fn(),
-}));
-
-beforeEach(() => {
-  vi.clearAllMocks();
-});
+// Component Under Test
+import RegisterPatientCard from "../../../src/components/patients/RegisterPatientCard.jsx";
 
 //#endregion
 
-//#region Helpers & Fixtures
+//#region Fixtures & Helpers
 
-const CREATED_PATIENT = {
-  patient_id: "pat-001",
-  label: "P-004",
-  record: "mitdb/100",
-  signals: ["MLII", "V5"],
-  state: "IDLE",
-};
+const SAMPLE_RECORDS = [
+  { record: "100", dataset_source: "mitdb" },
+  { record: "101", dataset_source: "mitdb" },
+  { record: "bidmc01", dataset_source: "bidmc" },
+];
 
-function registerCard() {
-  const heading = screen.getByRole("heading", { name: "Register patient" });
-  return within(heading.closest("section"));
-}
+function renderCard(overrideProps = {}) {
+  const props = {
+    label: "",
+    setLabel: vi.fn(),
+    dataset: "",
+    setDataset: vi.fn(),
+    record: "",
+    setRecord: vi.fn(),
+    registering: false,
+    error: null,
+    created: null,
+    onSubmit: vi.fn((e) => e.preventDefault()),
+    records: SAMPLE_RECORDS,
+    isLoadingRecords: false,
+    ...overrideProps,
+  };
 
-async function fillRegisterForm(user, { label = "P-004", dataset = "mitdb", record = "mitdb/100" } = {}) {
-  const card = registerCard();
-  if (label !== "") {
-    await user.type(card.getByLabelText("Patient identifier"), label);
-  }
-  if (dataset !== "") {
-    await user.selectOptions(card.getByLabelText("Dataset"), dataset);
-  }
-  if (record !== "") {
-    await user.selectOptions(card.getByLabelText("Record"), record);
-  }
-  return card;
+  const view = render(<RegisterPatientCard {...props} />);
+  const card = within(view.getByRole("heading", { name: "Register patient" }).closest("section"));
+  return { ...view, card, props };
 }
 
 //#endregion
 
 //#region Tests
 
-describe("RegisterPatientCard", () => {
-  // Checks that submitting valid data registers the patient, shows status feedback, and resets inputs.
-  test("registers a patient, shows status feedback, and resets the form", async () => {
-    const user = userEvent.setup();
-    createPatient.mockResolvedValue(CREATED_PATIENT);
+// Groups unit tests for RegisterPatientCard.
+describe("RegisterPatientCard (unit)", () => {
+  // Checks that unique datasets are derived from records and records are filtered by dataset.
+  test("populates unique datasets from records and filters records by selected dataset", () => {
+    const { card, rerender, props } = renderCard({ dataset: "" });
 
-    render(<PatientSimulation />);
-    const card = await fillRegisterForm(user);
+    const datasetSelect = card.getByLabelText("Dataset");
+    const datasetOptions = within(datasetSelect)
+      .getAllByRole("option")
+      .map((opt) => opt.value);
+
+    expect(datasetOptions).toEqual(["", "mitdb", "bidmc"]);
+    expect(card.getByLabelText("Record")).toBeDisabled();
+
+    rerender(<RegisterPatientCard {...props} dataset="mitdb" />);
+
+    const recordSelect = card.getByLabelText("Record");
+    expect(recordSelect).toBeEnabled();
+    const recordOptions = within(recordSelect)
+      .getAllByRole("option")
+      .map((opt) => opt.value);
+
+    expect(recordOptions).toEqual(["", "100", "101"]);
+  });
+
+  // Checks controlled input updates, dataset selection resetting record, record selection, and submit.
+  test("calls setLabel, setDataset (resetting record), setRecord, and onSubmit", async () => {
+    const user = userEvent.setup();
+    let currentLabel = "";
+    let currentDataset = "";
+    let currentRecord = "";
+
+    const setLabel = vi.fn((nextValue) => {
+      currentLabel = nextValue;
+      rerender(renderCurrent());
+    });
+    const setDataset = vi.fn((nextValue) => {
+      currentDataset = nextValue;
+      currentRecord = "";
+      rerender(renderCurrent());
+    });
+    const setRecord = vi.fn((nextValue) => {
+      currentRecord = nextValue;
+      rerender(renderCurrent());
+    });
+    const onSubmit = vi.fn((e) => e.preventDefault());
+
+    const renderCurrent = () => (
+      <RegisterPatientCard
+        label={currentLabel}
+        setLabel={setLabel}
+        dataset={currentDataset}
+        setDataset={setDataset}
+        record={currentRecord}
+        setRecord={setRecord}
+        registering={false}
+        error={null}
+        created={null}
+        onSubmit={onSubmit}
+        records={SAMPLE_RECORDS}
+        isLoadingRecords={false}
+      />
+    );
+
+    const { card, rerender } = renderCard({
+      label: currentLabel,
+      setLabel,
+      setDataset: vi.fn(),
+      setRecord: vi.fn(),
+      onSubmit,
+      dataset: currentDataset,
+      record: currentRecord,
+    });
+
+    rerender(renderCurrent());
+
+    await user.type(card.getByLabelText("Patient identifier"), "P-004");
+    expect(setLabel).toHaveBeenLastCalledWith("P-004");
+
+    await user.selectOptions(card.getByLabelText("Dataset"), "mitdb");
+    expect(setDataset).toHaveBeenCalledWith("mitdb");
+    expect(setRecord).toHaveBeenCalledWith("");
+
+    await user.selectOptions(card.getByLabelText("Record"), "100");
+    expect(setRecord).toHaveBeenCalledWith("100");
 
     await user.click(card.getByRole("button", { name: "Register" }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
 
-    expect(createPatient).toHaveBeenCalledWith(
-      "tok",
-      expect.objectContaining({
-        label: "P-004",
-        record: "mitdb/100",
-        signals: ["MLII", "V5"],
-      })
-    );
-    expect(await card.findByRole("status")).toHaveTextContent("P-004");
+  // Checks that selects remain disabled while records are loading or empty.
+  test("disables selects while loading records or when no records exist", () => {
+    const { card, rerender, props } = renderCard({ isLoadingRecords: true });
+    expect(card.getByLabelText("Dataset")).toBeDisabled();
+    expect(card.getByLabelText("Dataset")).toHaveTextContent("Loading datasets...");
+
+    rerender(<RegisterPatientCard {...props} isLoadingRecords={false} records={[]} />);
+    expect(card.getByLabelText("Dataset")).toBeDisabled();
+  });
+
+  // Checks error alert rendering, created patient status, and submit button disabled state while registering.
+  test("renders error alert, created status, and registering loading state", () => {
+    const { card, rerender, props } = renderCard({
+      error: "Record not found",
+      created: { label: "P-004", state: "IDLE" },
+      registering: true,
+    });
+
+    expect(card.getByRole("alert")).toHaveTextContent("Record not found");
+    expect(card.getByRole("status")).toHaveTextContent("P-004");
     expect(card.getByRole("status")).toHaveTextContent("IDLE");
-    expect(card.getByLabelText("Patient identifier")).toHaveValue("");
-    expect(card.getByLabelText("Dataset")).toHaveValue("");
-    expect(card.getByLabelText("Record")).toHaveValue("");
-  });
 
-  // Checks error alerts across 409, 404, 401, 403, 422, 503, and network (0) statuses while preserving form values.
-  test.each([
-    [409, "already exists"],
-    [404, "Record not found"],
-    [401, "Your session has expired"],
-    [403, "do not have permission to register"],
-    [422, "Check the patient identifier"],
-    [503, "Unable to read the record file"],
-    [0, "Unable to reach the server"],
-  ])("shows a register error for status %i and keeps the form", async (status, text) => {
-    const user = userEvent.setup();
-    createPatient.mockRejectedValue({ status });
+    const submitBtn = card.getByRole("button", { name: "Registering..." });
+    expect(submitBtn).toBeDisabled();
 
-    render(<PatientSimulation />);
-    const card = await fillRegisterForm(user);
-
-    await user.click(card.getByRole("button", { name: "Register" }));
-
-    expect(await card.findByRole("alert")).toHaveTextContent(text);
-    expect(card.getByLabelText("Patient identifier")).toHaveValue("P-004");
-    expect(card.getByLabelText("Dataset")).toHaveValue("mitdb");
-    expect(card.getByLabelText("Record")).toHaveValue("mitdb/100");
+    rerender(<RegisterPatientCard {...props} registering={false} />);
     expect(card.getByRole("button", { name: "Register" })).toBeEnabled();
-  });
-
-  // Checks that the submit button shows "Registering..." and is disabled while createPatient is pending.
-  test("disables the register button while the request is in progress", async () => {
-    const user = userEvent.setup();
-    let finish;
-    createPatient.mockReturnValue(
-      new Promise((resolve) => {
-        finish = resolve;
-      })
-    );
-
-    render(<PatientSimulation />);
-    const card = await fillRegisterForm(user);
-
-    await user.click(card.getByRole("button", { name: "Register" }));
-
-    expect(card.getByRole("button", { name: "Registering..." })).toBeDisabled();
-    finish(CREATED_PATIENT);
-    expect(await card.findByRole("button", { name: "Register" })).toBeEnabled();
   });
 });
 

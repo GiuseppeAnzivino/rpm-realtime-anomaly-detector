@@ -23,9 +23,12 @@
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `IngestionError` | Error raised when a patient ingestion or simulation request fails. |
-| `IngestionError.constructor` | Create a new IngestionError instance with a message and HTTP or transport status. |
-| `request` | Send an HTTP request to the /api/ingestion backend and return parsed JSON or null. |
-| `createPatient` | Create a new patient for ingestion in IDLE state. |
+| `IngestionError` | - Error raised when a patient ingestion or simulation request fails. |
+| `IngestionError.constructor` | - Create a new IngestionError instance with a message and HTTP or transport status. |
+| `request` | - Send an HTTP request to the /api/ingestion backend and return parsed JSON or null. |
+| `listRecords` | - List all available dataset records in the ingestion catalog. |
+| `seedRecords` | - Trigger background seeding of the dataset record catalog. |
+| `getRecordSeedProgress` | - Fetch the current progress snapshot of the background catalog seeding job. |
+| `createPatient` | - Create a new patient for ingestion in IDLE state. |
 
 <!-- AUTO-GENERATED:END -->

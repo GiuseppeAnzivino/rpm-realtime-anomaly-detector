@@ -15,6 +15,7 @@
 
 /* Page and feature styles */
 @import "./clinicians.css";
+@import "./ingestion.css";
 @import "./login.css";
 
 /* Keyframes and reduced-motion rules */

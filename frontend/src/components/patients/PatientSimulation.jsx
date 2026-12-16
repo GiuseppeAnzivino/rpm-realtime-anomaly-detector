@@ -1,7 +1,7 @@
 /**
  * COMPONENT (PATIENT SIMULATION)
  * Description: Patient ingestion and simulation management section showing the patient table and operation cards.
- * Responsibility: Connects patient state from the usePatients hook to operation cards.
+ * Responsibility: Connects patient and catalog seed state from the usePatients hook to operation cards.
  * Independence: Delegates state management and backend calls to usePatients and renders child cards without direct API calls.
  */
 
@@ -11,6 +11,7 @@
 import { usePatients } from "../../hooks/usePatients.js";
 
 // Components
+import CatalogSeedBar from "./CatalogSeedBar.jsx";
 import RegisterPatientCard from "./RegisterPatientCard.jsx";
 
 //#endregion
@@ -23,10 +24,21 @@ import RegisterPatientCard from "./RegisterPatientCard.jsx";
  * @returns {import("react").JSX.Element} The patient simulation management view.
  */
 export default function PatientSimulation() {
-  const { register } = usePatients();
+  const { register, catalogSeed, records } = usePatients();
 
   return (
     <div className="accounts-layout">
+      {catalogSeed && (
+        <CatalogSeedBar
+          progress={catalogSeed.progress}
+          isStarting={catalogSeed.isStarting}
+          error={catalogSeed.error}
+          recordsCount={catalogSeed.recordsCount ?? 0}
+          isLoadingRecords={catalogSeed.isLoadingRecords ?? false}
+          onStartSeed={catalogSeed.startSeed}
+        />
+      )}
+
       <section className="card" aria-label="Patients">
         <h3>Patients</h3>
       </section>
@@ -43,6 +55,8 @@ export default function PatientSimulation() {
           error={register.error}
           created={register.created}
           onSubmit={register.onSubmit}
+          records={records}
+          isLoadingRecords={catalogSeed?.isLoadingRecords ?? false}
         />
 
         <section className="card" aria-label="Assign patient">

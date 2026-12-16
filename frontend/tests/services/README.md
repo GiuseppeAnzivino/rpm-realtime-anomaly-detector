@@ -39,6 +39,11 @@
 
 | Test | Description |
 | --- | --- |
+| `listRecords > requests /api/ingestion/records with the bearer token and returns records` | Checks that listRecords sends GET with Bearer auth and returns the record list. |
+| `listRecords > throws an IngestionError when listing records fails` | Checks that non-OK responses throw an IngestionError with status and detail. |
+| `seedRecords and getRecordSeedProgress > posts to /api/ingestion/records/seed with the bearer token and returns progress` | Checks that seedRecords sends POST /api/ingestion/records/seed with Bearer auth. |
+| `seedRecords and getRecordSeedProgress > gets /api/ingestion/records/seed with the bearer token and returns progress` | Checks that getRecordSeedProgress sends GET /api/ingestion/records/seed with Bearer auth. |
+| `seedRecords and getRecordSeedProgress > throws an IngestionError when seed requests are forbidden` | Checks that unauthorized/forbidden responses throw IngestionError with status. |
 | `createPatient > posts the payload with the bearer token and returns the created patient` | Checks that createPatient posts record, signals, and label with Bearer auth and returns 201 payload. |
 | `createPatient > throws an IngestionError with status 404 when record is not found` | Checks that a 404 response throws an IngestionError when the record is not in the dataset. |
 | `createPatient > throws an IngestionError with status 409 on a duplicate patient label` | Checks that a 409 conflict throws an IngestionError when the patient label already exists. |
