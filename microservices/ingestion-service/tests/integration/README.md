@@ -14,15 +14,49 @@
 
 | Test | Description |
 | --- | --- |
-| `test_get_record_reads_the_header` | Verify that signals, frequency and sample count come from the header. |
-| `test_get_record_cleans_the_signal_names` | Verify that trailing commas and spaces are removed from the signal names. |
-| `test_get_record_uses_the_hand_written_fields` | Verify that dataset_source and annotations come from the catalog entry. |
-| `test_get_record_unknown` | Verify that a record outside the fixed list raises DatasetRecordNotFoundError. |
-| `test_get_record_unreachable` | Verify that a supported record that cannot be fetched raises DatasetUnreadableError. |
-| `test_get_record_malformed_header` | Verify that a header without the expected fields raises DatasetUnreadableError. |
-| `test_successful_reads_are_cached` | Verify that a record already read is not requested again. |
-| `test_failures_are_not_cached` | Verify that a record that failed is requested again and can succeed later. |
-| `test_list_records_skips_unreadable_records` | Verify that only the records with a readable header are listed. |
-| `test_catalog_satisfies_the_protocol` | Verify that the WFDB catalog is a DatasetCatalog. |
+| `test_requires_a_session_or_a_session_factory` | Ensure the catalog cannot be built without any way to open a session. |
+| `test_default_sources_cover_mitdb_and_bidmc` | Ensure the default configuration targets the two supported PhysioNet datasets. |
+| `test_repository_is_built_on_the_catalog_session` | Ensure the repository works on the session of the catalog. |
+| `test_fixed_session_is_not_closed` | Ensure a session provided by the caller is left open. |
+| `test_factory_session_is_closed_after_use` | Ensure a session opened from the factory is closed after the operation. |
+| `test_factory_session_is_closed_when_the_repository_fails` | Ensure the factory session is closed even if the repository raises. |
+| `test_a_new_session_is_opened_for_each_operation` | Ensure every operation asks the factory for its own session. |
+| `test_list_records_converts_rows_to_domain_records` | Ensure database rows are returned as an ordered tuple of domain records. |
+| `test_signals_given_as_objects_are_supported` | Ensure signals stored as objects instead of dictionaries are converted. |
+| `test_signal_without_unit_gets_an_empty_unit` | Ensure a signal dictionary without unit is converted with an empty unit. |
+| `test_row_without_signals_gets_an_empty_tuple` | Ensure a row with no signals is converted with an empty signal tuple. |
+| `test_missing_optional_columns_use_fallbacks` | Ensure empty source name, title and description fall back to derived values. |
+| `test_numeric_columns_are_converted` | Ensure sample rate and sample count are converted to float and int. |
+| `test_get_record_uses_the_repository_lookup` | Ensure a record is read through the repository lookup by identifier. |
+| `test_get_record_raises_when_the_record_is_missing` | Ensure an unknown record identifier raises the not-found error. |
+| `test_get_record_scans_the_list_without_a_direct_lookup` | Ensure the record is found by scanning when the repository has no direct lookup. |
+| `test_get_record_scan_raises_when_the_record_is_missing` | Ensure the scan fallback raises the not-found error for an unknown record. |
+| `test_get_record_closes_the_factory_session_when_not_found` | Ensure the factory session is closed when the lookup fails. |
+| `test_discovery_builds_entries_from_the_record_list` | Ensure each listed record becomes an entry keyed by directory and identifier. |
+| `test_discovery_strips_names_and_skips_blank_ones` | Ensure names are trimmed, converted to text, and blank names are ignored. |
+| `test_discovery_excludes_bidmc_numeric_records` | Ensure BIDMC numerics companions are hidden, whatever their letter case. |
+| `test_discovery_keeps_numeric_looking_names_of_other_sources` | Ensure the BIDMC exclusion does not apply to other directories. |
+| `test_discovery_keeps_the_first_duplicate` | Ensure a repeated record identifier in one directory is listed once. |
+| `test_discovery_respects_the_record_limit` | Ensure only the first max_records records of a source are discovered. |
+| `test_discovery_continues_when_a_directory_cannot_be_listed` | Ensure a failing directory is skipped and the other sources are still discovered. |
+| `test_discovery_skips_a_directory_without_records` | Ensure a directory returning no records produces no entries. |
+| `test_discovery_does_not_hide_unexpected_errors` | Ensure errors that are not read failures reach the caller. |
+| `test_read_header_maps_the_wfdb_header` | Ensure the WFDB header is converted to a domain record with clean signals. |
+| `test_read_header_without_signal_names_gives_no_signals` | Ensure a header without signal names is converted with an empty signal tuple. |
+| `test_read_header_wraps_wfdb_read_errors` | Ensure read failures become an unreadable-dataset error keeping the original cause. |
+| `test_read_header_does_not_hide_unexpected_errors` | Ensure errors that are not read failures reach the caller. |
+| `test_to_catalog_row_maps_the_repository_payload` | Ensure the upsert payload carries directory, record data and signals as dictionaries. |
+| `test_seed_upserts_the_rows_and_commits` | Ensure discovered records are upserted, committed, and the stored count is returned. |
+| `test_seed_reads_every_header_from_its_directory` | Ensure each discovered record has its header read from its own directory. |
+| `test_seed_without_commit_leaves_the_transaction_to_the_caller` | Ensure commit=False neither commits nor rolls back. |
+| `test_seed_rolls_back_and_reraises_on_a_storage_error` | Ensure a failing upsert rolls the transaction back and propagates. |
+| `test_seed_without_commit_does_not_roll_back_on_error` | Ensure commit=False leaves the rollback decision to the caller. |
+| `test_seed_closes_the_factory_session` | Ensure a session opened from the factory is closed after seeding. |
+| `test_seed_skips_unreadable_records` | Ensure a record with an unreadable header is skipped and counted. |
+| `test_seed_aborts_on_an_unexpected_header_error` | Ensure an error that is not a read failure stops the seed before any write. |
+| `test_seed_reports_progress_for_every_record` | Ensure progress is reported at the start, after each record, and at the end. |
+| `test_seed_final_progress_uses_the_stored_count` | Ensure the last progress report carries the count returned by the repository. |
+| `test_seed_with_explicit_sources_ignores_the_configured_ones` | Ensure sources passed to the call replace the configured ones. |
+| `test_seed_without_sources_stores_nothing` | Ensure an empty source list produces an empty upsert and a zero-total report. |
 
 <!-- AUTO-GENERATED:END -->

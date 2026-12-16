@@ -32,4 +32,29 @@
 | `test_create_patient_duplicate_signals` | Verify that a selection with repeated signals is rejected. |
 | `test_create_patient_duplicate_label` | Verify that a label already used, ignoring case and spaces, raises DuplicatePatientError. |
 
+### `test_record_service.py`
+
+| Test | Description |
+| --- | --- |
+| `test_list_records_delegates_to_the_catalog` | Ensure the available records come straight from the catalog. |
+| `test_get_record_delegates_to_the_catalog` | Ensure a single record is requested from the catalog by its identifier. |
+| `test_get_record_propagates_catalog_errors` | Ensure catalog errors reach the caller unchanged. |
+| `test_initial_seed_status_is_idle` | Ensure a new service reports an idle seed with empty counters. |
+| `test_seed_progress_to_dict_exposes_every_field` | Ensure the snapshot serializes all fields for the API response. |
+| `test_seed_progress_snapshot_is_immutable` | Ensure a snapshot cannot be modified after it is handed out. |
+| `test_start_seed_without_seed_function_reports_an_error` | Ensure starting without a configured seed function reports an error status. |
+| `test_start_seed_returns_a_running_snapshot_immediately` | Ensure start returns right away with a running status while the seed is still busy. |
+| `test_start_seed_while_running_does_not_start_a_second_run` | Ensure a second start during a run returns the current status without a new run. |
+| `test_seed_is_called_with_a_progress_callback` | Ensure the seed function receives the progress callback as a keyword argument. |
+| `test_progress_reported_by_the_seed_is_visible_while_running` | Ensure counters reported during the run are exposed by the running status. |
+| `test_partial_progress_keeps_the_previous_values` | Ensure omitted counters keep the value of the previous report. |
+| `test_progress_values_of_the_wrong_type_are_ignored` | Ensure values with an unexpected type do not alter the progress. |
+| `test_a_snapshot_already_handed_out_is_not_changed_by_later_progress` | Ensure a snapshot taken before a progress update keeps its original values. |
+| `test_completed_seed_reports_final_counters` | Ensure a finished run reports the returned count and aligned totals. |
+| `test_completed_seed_keeps_the_reported_count_when_nothing_is_returned` | Ensure the last reported seeded count is used when the seed returns no integer. |
+| `test_seed_can_be_started_again_after_completion` | Ensure a finished run does not prevent a new one. |
+| `test_failed_seed_reports_the_error_and_keeps_the_progress` | Ensure a failure is captured in the status together with the last progress. |
+| `test_seed_can_be_started_again_after_an_error` | Ensure a failed run can be retried and the error is cleared on success. |
+| `test_seed_without_progress_parameter_fails_instead_of_running_twice` | Ensure a seed that cannot take the callback reports an error and is never run silently. |
+
 <!-- AUTO-GENERATED:END -->

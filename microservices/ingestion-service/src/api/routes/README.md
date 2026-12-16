@@ -14,5 +14,7 @@
 | Function / Method | Description |
 | --- | --- |
 | `list_records` | List the records supported by the catalog. |
+| `start_seed` | Start background catalog seeding. |
+| `get_seed_status` | Return the current catalog seeding progress. |
 
 <!-- AUTO-GENERATED:END -->

@@ -22,7 +22,10 @@
 
 | Test | Description |
 | --- | --- |
-| `test_response_from_record` | Verify that the response copies the record data and computes the duration in seconds. |
-| `test_response_duration_is_zero_without_sample_rate` | Verify that a record with no sampling frequency has a duration of zero. |
+| `test_signal_info_response_from_signal` | Ensure SignalInfoResponse copies signal code and unit. |
+| `test_response_from_record` | Ensure DatasetRecordResponse copies record fields, maps signals, and computes duration. |
+| `test_response_duration_is_zero_without_sample_rate` | Ensure duration_seconds is 0.0 when sample_rate_hz is non-positive. |
+| `test_seed_progress_response_from_progress` | Ensure SeedProgressResponse maps all progress fields from a snapshot. |
+| `test_seed_progress_response_defaults` | Ensure SeedProgressResponse initializes with idle defaults. |
 
 <!-- AUTO-GENERATED:END -->
