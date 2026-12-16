@@ -9,7 +9,9 @@
 | --- | --- |
 | `test_health_returns_ok` | Verify that the health endpoint answers 200 with the status payload. |
 | `test_routes_are_registered` | Verify that the patient and record routes are exposed. |
-| `test_startup_builds_the_dependencies_from_the_environment` | Verify that startup creates the session factory and the catalog from the environment. |
+| `test_startup_builds_dependencies_without_seeding` | Verify that startup creates session_factory, WfdbDatasetCatalog, and RecordService without seeding. |
+| `test_startup_skips_seed_when_catalog_is_injected` | Verify that startup does not seed when a catalog is already provided. |
+| `test_startup_preserves_injected_record_service` | Verify that an explicit RecordService passed to create_app is kept. |
 | `test_startup_fails_without_database_url` | Verify that startup fails when DATABASE_URL is not set. |
 
 ### `test_time_utils.py`

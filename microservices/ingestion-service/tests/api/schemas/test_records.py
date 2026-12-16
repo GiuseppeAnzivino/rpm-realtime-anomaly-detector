@@ -1,36 +1,138 @@
 """TEST SUITE (UNIT TESTS)
-    Description: Tests of the record schemas.
-    Responsibility: Verifies the conversion of a dataset record into the response, including the duration.
-    Independence: No database needed.
+    Description: Tests of the record and seed schemas.
+    Responsibility: Verifies domain-to-schema conversions for dataset records, signals, duration, and seed progress.
+    Independence: No database or external services needed.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations
 
-#region Import
+# region Import
 
-# Dataclasses
-import dataclasses
+# Standard library
+from dataclasses import replace
+from types import SimpleNamespace
+
+# Third party
+import pytest
 
 # Api layer
-from api.schemas.records import DatasetRecordResponse
+from api.schemas.records import (
+    DatasetRecordResponse,
+    SeedProgressResponse,
+    SignalInfoResponse,
+)
 
-#endregion
+# Business layer
+from business.models import DatasetRecord, SignalInfo
 
-#region Response Tests
+# endregion
+
+# region Fixtures
+
+
+@pytest.fixture(name="record_100")
+def fixture_record_100():
+    """Provide a sample DatasetRecord instance with two signals."""
+    return DatasetRecord(
+        record="100",
+        dataset_source="MIT-BIH Arrhythmia",
+        title="MIT-BIH Arrhythmia record 100",
+        description="PhysioNet MIT-BIH Arrhythmia recording (100).",
+        signals=(
+            SignalInfo(code="MLII", unit="mV"),
+            SignalInfo(code="V5", unit="mV"),
+        ),
+        sample_rate_hz=360.0,
+        sample_count=650016,
+        annotations="WFDB annotations (when available)",
+    )
+
+
+@pytest.fixture(name="seed_progress")
+def fixture_seed_progress():
+    """Provide a sample SeedProgress snapshot."""
+    return SimpleNamespace(
+        status="running",
+        current_source="mitdb",
+        processed=1,
+        total=4,
+        seeded_count=1,
+        skipped_count=0,
+        error=None,
+    )
+
+
+# endregion
+
+# region Signal and Record Schema Tests
+
+
+def test_signal_info_response_from_signal():
+    """Ensure SignalInfoResponse copies signal code and unit."""
+    signal = SignalInfo(code="MLII", unit="mV")
+
+    response = SignalInfoResponse.from_signal(signal)
+
+    assert response.code == "MLII"
+    assert response.unit == "mV"
+
 
 def test_response_from_record(record_100):
-    """Verify that the response copies the record data and computes the duration in seconds."""
+    """Ensure DatasetRecordResponse copies record fields, maps signals, and computes duration."""
     response = DatasetRecordResponse.from_record(record_100)
 
     assert response.record == "100"
-    assert [(signal.code, signal.unit) for signal in response.signals] == [("MLII", "mV"), ("V5", "mV")]
-    assert response.duration_seconds == 1805.6
+    assert response.dataset_source == "MIT-BIH Arrhythmia"
+    assert response.title == "MIT-BIH Arrhythmia record 100"
+    assert response.description == "PhysioNet MIT-BIH Arrhythmia recording (100)."
+    assert [(signal.code, signal.unit) for signal in response.signals] == [
+        ("MLII", "mV"),
+        ("V5", "mV"),
+    ]
+    assert response.sample_rate_hz == 360.0
+    assert response.sample_count == 650016
+    assert response.duration_seconds == pytest.approx(650016 / 360.0)
+    assert response.annotations == "WFDB annotations (when available)"
 
 
 def test_response_duration_is_zero_without_sample_rate(record_100):
-    """Verify that a record with no sampling frequency has a duration of zero."""
-    record = dataclasses.replace(record_100, sample_rate_hz=0.0)
+    """Ensure duration_seconds is 0.0 when sample_rate_hz is non-positive."""
+    zero_rate_record = replace(record_100, sample_rate_hz=0.0)
+    negative_rate_record = replace(record_100, sample_rate_hz=-10.0)
 
-    assert DatasetRecordResponse.from_record(record).duration_seconds == 0.0
+    assert DatasetRecordResponse.from_record(zero_rate_record).duration_seconds == 0.0
+    assert DatasetRecordResponse.from_record(negative_rate_record).duration_seconds == 0.0
 
-#endregion
+
+# endregion
+
+# region Seed Schema Tests
+
+
+def test_seed_progress_response_from_progress(seed_progress):
+    """Ensure SeedProgressResponse maps all progress fields from a snapshot."""
+    response = SeedProgressResponse.from_progress(seed_progress)
+
+    assert response.status == "running"
+    assert response.current_source == "mitdb"
+    assert response.processed == 1
+    assert response.total == 4
+    assert response.seeded_count == 1
+    assert response.skipped_count == 0
+    assert response.error is None
+
+
+def test_seed_progress_response_defaults():
+    """Ensure SeedProgressResponse initializes with idle defaults."""
+    response = SeedProgressResponse()
+
+    assert response.status == "idle"
+    assert response.current_source is None
+    assert response.processed == 0
+    assert response.total == 0
+    assert response.seeded_count == 0
+    assert response.skipped_count == 0
+    assert response.error is None
+
+
+# endregion

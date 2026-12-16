@@ -4,22 +4,27 @@
     Independence: No database needed.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Api layer
 import api.schemas as package
 from api.schemas import patients, records
 
-#endregion
+# endregion
 
-#region Package Tests
+# region Package Tests
+
 
 def test_all_lists_the_exported_names():
     """Verify that __all__ lists the exported schemas."""
     assert sorted(package.__all__) == [
-        "CreatePatientRequest", "DatasetRecordResponse", "PatientResponse", "SignalInfoResponse",
+        "CreatePatientRequest",
+        "DatasetRecordResponse",
+        "PatientResponse",
+        "SeedProgressResponse",
+        "SignalInfoResponse",
     ]
 
 
@@ -28,6 +33,8 @@ def test_exports_are_the_module_classes():
     assert package.CreatePatientRequest is patients.CreatePatientRequest
     assert package.PatientResponse is patients.PatientResponse
     assert package.DatasetRecordResponse is records.DatasetRecordResponse
+    assert package.SeedProgressResponse is records.SeedProgressResponse
     assert package.SignalInfoResponse is records.SignalInfoResponse
 
-#endregion
+
+# endregion

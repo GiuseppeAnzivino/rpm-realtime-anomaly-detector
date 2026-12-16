@@ -4,26 +4,35 @@
     Independence: No database needed.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Business layer
 import business.services as package
-from business.services import dataset_catalog, patient_service
+from business.services import dataset_catalog, patient_service, record_service
 
-#endregion
+# endregion
 
-#region Package Tests
+# region Package Tests
+
 
 def test_all_lists_the_exported_names():
     """Verify that __all__ lists the exported names."""
-    assert sorted(package.__all__) == ["DatasetCatalog", "PatientService"]
+    assert sorted(package.__all__) == [
+        "DatasetCatalog",
+        "PatientService",
+        "RecordService",
+        "SeedProgress",
+    ]
 
 
 def test_exports_are_the_module_classes():
     """Verify that the re-exported classes are the ones defined in the modules."""
     assert package.DatasetCatalog is dataset_catalog.DatasetCatalog
     assert package.PatientService is patient_service.PatientService
+    assert package.RecordService is record_service.RecordService
+    assert package.SeedProgress is record_service.SeedProgress
 
-#endregion
+
+# endregion

@@ -1,36 +1,39 @@
-"""API LAYER (RECORD SCHEMAS)
-    Description: Response bodies of the dataset record endpoint.
-    Responsibility: Serializes a dataset record with the data shown in the record dropdown, including its duration.
-    Independence: Depends only on Pydantic; the business model is imported only for type checking.
+"""API LAYER (SCHEMAS)
+    Description: Request and response schemas for the Ingestion-Service HTTP API.
+    Responsibility: Defines Pydantic models and domain-to-API conversions for records, patients, and seeding.
+    Independence: Depends only on Pydantic and business domain/service types.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
-
-# Standard library
-from typing import TYPE_CHECKING
+# region Import
 
 # Third party
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 
 # Business layer
-if TYPE_CHECKING:
-    from business.models import DatasetRecord
+from business.models import DatasetRecord, SignalInfo
+from business.services import SeedProgress
 
-#endregion
+# endregion
 
-#region Response
+# region Record Schemas
+
 
 class SignalInfoResponse(BaseModel):
-    """A signal of a dataset record."""
+    """Serialized signal metadata exposed by the catalog."""
 
     code: str
     unit: str
 
+    @classmethod
+    def from_signal(cls, signal: SignalInfo) -> SignalInfoResponse:
+        """Build a response schema from a SignalInfo domain object."""
+        return cls(code=signal.code, unit=signal.unit)
+
 
 class DatasetRecordResponse(BaseModel):
-    """A dataset record as returned by the API."""
+    """Serialized dataset record metadata shown in the UI dropdown."""
 
     record: str
     dataset_source: str
@@ -39,30 +42,59 @@ class DatasetRecordResponse(BaseModel):
     signals: list[SignalInfoResponse]
     sample_rate_hz: float
     sample_count: int
-    duration_seconds: float
-    annotations: str | None
+    annotations: str | None = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def duration_seconds(self) -> float:
+        """Compute recording duration in seconds from sample count and sample rate."""
+        if self.sample_rate_hz <= 0:
+            return 0.0
+        return self.sample_count / self.sample_rate_hz
 
     @classmethod
     def from_record(cls, record: DatasetRecord) -> DatasetRecordResponse:
-        """Build the response from a dataset record.
-
-        Args:
-            record: Record metadata from the catalog.
-
-        Returns:
-            The serializable response, with the duration in seconds rounded to one decimal.
-        """
-        duration = record.sample_count / record.sample_rate_hz if record.sample_rate_hz > 0 else 0.0
+        """Build a response schema from a DatasetRecord domain object."""
         return cls(
             record=record.record,
             dataset_source=record.dataset_source,
             title=record.title,
             description=record.description,
-            signals=[SignalInfoResponse(code=signal.code, unit=signal.unit) for signal in record.signals],
+            signals=[SignalInfoResponse.from_signal(sig) for sig in record.signals],
             sample_rate_hz=record.sample_rate_hz,
             sample_count=record.sample_count,
-            duration_seconds=round(duration, 1),
             annotations=record.annotations,
         )
 
-#endregion
+
+# endregion
+
+# region Seed Schemas
+
+
+class SeedProgressResponse(BaseModel):
+    """Serialized snapshot of the background catalog seeding job."""
+
+    status: str = "idle"
+    current_source: str | None = None
+    processed: int = 0
+    total: int = 0
+    seeded_count: int = 0
+    skipped_count: int = 0
+    error: str | None = None
+
+    @classmethod
+    def from_progress(cls, progress: SeedProgress) -> SeedProgressResponse:
+        """Build a response schema from a SeedProgress snapshot."""
+        return cls(
+            status=progress.status,
+            current_source=progress.current_source,
+            processed=progress.processed,
+            total=progress.total,
+            seeded_count=progress.seeded_count,
+            skipped_count=progress.skipped_count,
+            error=progress.error,
+        )
+
+
+# endregion

@@ -10,18 +10,13 @@
 | `test_all_lists_the_exported_names` | Verify that __all__ lists the exported routers. |
 | `test_exports_are_the_module_routers` | Verify that the re-exported routers are the ones defined in the modules. |
 
-### `test_patients.py`
-
-| Test | Description |
-| --- | --- |
-| `test_response_from_record` | Verify that the response copies the record data and computes the duration in seconds. |
-| `test_response_duration_is_zero_without_sample_rate` | Verify that a record with no sampling frequency has a duration of zero. |
-
 ### `test_records.py`
 
 | Test | Description |
 | --- | --- |
-| `test_list_records` | Verify that the records of the catalog are returned with signals and duration. |
-| `test_list_records_without_readable_records` | Verify that a catalog with no readable record gives an empty list. |
+| `test_list_records_returns_catalog_records` | Ensure GET /records returns serialized catalog records. |
+| `test_list_records_returns_empty_list_when_catalog_is_empty` | Ensure GET /records returns an empty list when no records exist. |
+| `test_start_seed_triggers_service_and_returns_progress` | Ensure POST /records/seed starts seeding and returns the progress snapshot. |
+| `test_get_seed_status_returns_current_progress` | Ensure GET /records/seed returns the current seeding progress snapshot. |
 
 <!-- AUTO-GENERATED:END -->

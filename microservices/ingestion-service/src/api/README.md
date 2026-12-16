@@ -9,6 +9,7 @@
 | --- | --- |
 | `get_session` | Provide a database session that is closed at the end of the request. |
 | `get_catalog` | Provide the dataset catalog of the application. |
+| `get_record_service` | Provide the record service of the application. |
 | `get_patient_service` | Provide a patient service bound to the request session. |
 
 ### `exception_handlers.py`
