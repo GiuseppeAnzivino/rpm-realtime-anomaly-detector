@@ -1,6 +1,6 @@
 """TEST SUITE (UNIT TESTS)
     Description: Tests of the exception handlers.
-    Responsibility: Verifies the HTTP status and message of every application exception raised by POST /patients.
+    Responsibility: Verifies the HTTP status and message of every application exception raised by the endpoints.
     Independence: Application with in-memory database and fake catalog.
 """
 
@@ -8,7 +8,8 @@ from __future__ import annotations # Defer type annotation evaluation
 
 #region Import
 
-# No imports needed beyond the shared client fixture.
+# Standard library
+import uuid
 
 #endregion
 
@@ -58,5 +59,19 @@ def test_duplicate_label_answers_409(client):
     )
 
     assert response.status_code == 409
+
+
+def test_assign_to_unknown_patient_answers_404(client):
+    """Verify that assigning a clinician to a non-existent patient answers 404."""
+    unknown_patient_id = uuid.uuid4()
+    clinician_id = uuid.uuid4()
+
+    response = client.post(
+        f"/api/ingestion/assignments/patients/{unknown_patient_id}",
+        json={"clinician_id": str(clinician_id)},
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Patient not found"}
 
 #endregion
