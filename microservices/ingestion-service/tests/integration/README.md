@@ -15,6 +15,8 @@
 | Test | Description |
 | --- | --- |
 | `test_requires_a_session_or_a_session_factory` | Ensure the catalog cannot be built without any way to open a session. |
+| `test_rejects_non_positive_batch_size` | Ensure batch_size must be at least 1. |
+| `test_rejects_non_positive_max_workers` | Ensure max_workers must be at least 1. |
 | `test_default_sources_cover_mitdb_and_bidmc` | Ensure the default configuration targets the two supported PhysioNet datasets. |
 | `test_repository_is_built_on_the_catalog_session` | Ensure the repository works on the session of the catalog. |
 | `test_fixed_session_is_not_closed` | Ensure a session provided by the caller is left open. |
@@ -48,6 +50,8 @@
 | `test_to_catalog_row_maps_the_repository_payload` | Ensure the upsert payload carries directory, record data and signals as dictionaries. |
 | `test_seed_upserts_the_rows_and_commits` | Ensure discovered records are upserted, committed, and the stored count is returned. |
 | `test_seed_reads_every_header_from_its_directory` | Ensure each discovered record has its header read from its own directory. |
+| `test_seed_skips_already_existing_records` | Ensure records already present in the catalog are skipped without reading headers. |
+| `test_seed_flushes_in_batches_and_commits_per_batch` | Ensure records are persisted and committed in chunks of batch_size. |
 | `test_seed_without_commit_leaves_the_transaction_to_the_caller` | Ensure commit=False neither commits nor rolls back. |
 | `test_seed_rolls_back_and_reraises_on_a_storage_error` | Ensure a failing upsert rolls the transaction back and propagates. |
 | `test_seed_without_commit_does_not_roll_back_on_error` | Ensure commit=False leaves the rollback decision to the caller. |
@@ -57,6 +61,6 @@
 | `test_seed_reports_progress_for_every_record` | Ensure progress is reported at the start, after each record, and at the end. |
 | `test_seed_final_progress_uses_the_stored_count` | Ensure the last progress report carries the count returned by the repository. |
 | `test_seed_with_explicit_sources_ignores_the_configured_ones` | Ensure sources passed to the call replace the configured ones. |
-| `test_seed_without_sources_stores_nothing` | Ensure an empty source list produces an empty upsert and a zero-total report. |
+| `test_seed_without_sources_stores_nothing` | Ensure an empty source list skips upsert and reports a zero-total run. |
 
 <!-- AUTO-GENERATED:END -->

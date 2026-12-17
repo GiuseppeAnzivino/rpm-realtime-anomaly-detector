@@ -1,6 +1,6 @@
 """TEST SUITE (UNIT TESTS)
     Description: Tests of the patient repository.
-    Responsibility: Verifies that a patient is stored with its signals in one transaction, that a label already in use is reported as DuplicatePatientError (ignoring case) and that other violations are not masked.
+    Responsibility: Verifies that a patient is stored with its signals in one transaction, that a label already in use is reported as DuplicatePatientError (ignoring case), that other violations are not masked, and that lookup and listing queries work as expected.
     Independence: In-memory SQLite database, no external services.
 """
 
@@ -131,5 +131,65 @@ def test_repository_stays_usable_after_another_integrity_error(
     patient_repository.add(build_patient(label="Patient 1"))
 
     assert session.query(Patient).count() == 1
+
+#endregion
+
+#region Patient Query Tests
+
+def test_get_by_id_returns_matching_patient_or_none(patient_repository, build_patient):
+    """Verify that get_by_id returns the stored patient and None for unknown IDs."""
+    stored = patient_repository.add(build_patient(label="Patient 1"))
+
+    found = patient_repository.get_by_id(stored.patient_id)
+    assert found is not None
+    assert found.patient_id == stored.patient_id
+    assert found.label == "Patient 1"
+
+    assert patient_repository.get_by_id(uuid.uuid4()) is None
+
+
+def test_list_all_returns_empty_list_when_no_patients_exist(patient_repository):
+    """Verify that list_all returns an empty list when no patients are stored."""
+    assert patient_repository.list_all() == []
+
+
+def test_list_all_returns_all_patients_in_deterministic_order(
+    patient_repository, build_patient
+):
+    """Verify that list_all returns all persisted patients in deterministic order."""
+    first = patient_repository.add(build_patient(label="Patient 1"))
+    second = patient_repository.add(build_patient(label="Patient 2"))
+    third = patient_repository.add(build_patient(label="Patient 3"))
+
+    patients = patient_repository.list_all()
+
+    assert [patient.patient_id for patient in patients] == [
+        first.patient_id,
+        second.patient_id,
+        third.patient_id,
+    ]
+
+
+def test_list_by_ids_returns_only_matching_patients(patient_repository, build_patient):
+    """Verify that list_by_ids filters by requested IDs and ignores unknown ones."""
+    first = patient_repository.add(build_patient(label="Patient 1"))
+    patient_repository.add(build_patient(label="Patient 2"))
+    third = patient_repository.add(build_patient(label="Patient 3"))
+
+    patients = patient_repository.list_by_ids([third.patient_id, first.patient_id, uuid.uuid4()])
+
+    assert [patient.patient_id for patient in patients] == [
+        first.patient_id,
+        third.patient_id,
+    ]
+
+
+def test_list_by_ids_returns_empty_list_for_empty_sequence(
+    patient_repository, build_patient
+):
+    """Verify that list_by_ids returns [] when given an empty sequence."""
+    patient_repository.add(build_patient(label="Patient 1"))
+
+    assert patient_repository.list_by_ids([]) == []
 
 #endregion

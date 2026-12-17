@@ -7,6 +7,7 @@
 
 | Test | Description |
 | --- | --- |
+| `test_list_existing_keys_returns_dataset_and_record_pairs` | Verify lightweight key lookup returns all persisted (dataset_code, record_id) pairs. |
 | `test_list_by_dataset_returns_only_matching_records_sorted` | Verify filtering by dataset_code and ordering by record_id. |
 | `test_list_all_orders_by_dataset_then_record_id` | Verify full catalog listing orders deterministically across datasets. |
 | `test_get_by_dataset_and_record_handles_hit_and_miss` | Verify exact lookup returns matching row or None when absent. |
@@ -19,7 +20,20 @@
 | --- | --- |
 | `test_package_exports_exactly_the_repositories` | Verify that the public interface lists every repository and nothing else. |
 | `test_patient_repository_is_reexported` | Verify that the package exposes the very class defined in its module. |
+| `test_patient_assignment_repository_is_reexported` | Verify that the package exposes the very class defined in its module. |
 | `test_catalog_repository_is_reexported` | Verify that the package exposes the catalog repository class from its module. |
+
+### `test_patient_assignment_repository.py`
+
+| Test | Description |
+| --- | --- |
+| `test_assign_persists_assignment_with_timestamp` | Verify that assigning a clinician creates a persisted PatientAssignment. |
+| `test_assign_duplicate_pair_raises_integrity_error_and_leaves_session_usable` | Verify that assigning the same clinician twice to a patient raises IntegrityError. |
+| `test_assign_unknown_patient_raises_integrity_error` | Verify that assigning a clinician to a non-existent patient fails on FK. |
+| `test_unassign_removes_existing_assignment_and_returns_true` | Verify that unassign deletes an existing assignment and returns True. |
+| `test_unassign_missing_assignment_returns_false` | Verify that unassign returns False when no assignment exists. |
+| `test_list_by_clinician_and_list_patient_ids_by_clinician` | Verify listing assignments and patient IDs scoped to a single clinician. |
+| `test_list_by_patient_returns_all_assigned_clinicians` | Verify listing all assignments associated with a given patient. |
 
 ### `test_patient_repository.py`
 
@@ -35,5 +49,10 @@
 | `test_repository_stays_usable_after_a_failed_add` | Verify that the session is rolled back, so a later patient can still be stored. |
 | `test_add_reraises_other_integrity_errors` | Verify that a violation not related to the label is not reported as a duplicate. |
 | `test_repository_stays_usable_after_another_integrity_error` | Verify that the session is rolled back also when the violation is not a duplicate label. |
+| `test_get_by_id_returns_matching_patient_or_none` | Verify that get_by_id returns the stored patient and None for unknown IDs. |
+| `test_list_all_returns_empty_list_when_no_patients_exist` | Verify that list_all returns an empty list when no patients are stored. |
+| `test_list_all_returns_all_patients_in_deterministic_order` | Verify that list_all returns all persisted patients in deterministic order. |
+| `test_list_by_ids_returns_only_matching_patients` | Verify that list_by_ids filters by requested IDs and ignores unknown ones. |
+| `test_list_by_ids_returns_empty_list_for_empty_sequence` | Verify that list_by_ids returns [] when given an empty sequence. |
 
 <!-- AUTO-GENERATED:END -->

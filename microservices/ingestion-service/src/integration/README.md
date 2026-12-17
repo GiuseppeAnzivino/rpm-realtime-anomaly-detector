@@ -9,7 +9,9 @@
 | --- | --- |
 | `WfdbDatasetCatalog.__init__` | Initialize the catalog with a session factory or a single session. |
 | `WfdbDatasetCatalog._open_session` | Return a session and whether the caller must close it. |
-| `WfdbDatasetCatalog.seed_from_physionet` | Discover records on PhysioNet, read headers via WFDB, and upsert into DB. |
+| `WfdbDatasetCatalog._load_existing_keys` | Load (dataset_code, record_id) pairs already persisted in the catalog. |
+| `WfdbDatasetCatalog._flush_batch` | Persist a single batch of catalog rows and commit if requested. |
+| `WfdbDatasetCatalog.seed_from_physionet` | Discover records on PhysioNet, skip existing ones, read headers concurrently, and upsert in batches. |
 | `WfdbDatasetCatalog.list_records` | Return all catalog records stored in the local database. |
 | `WfdbDatasetCatalog.get_record` | Return metadata for a single record from the local database. |
 | `WfdbDatasetCatalog._is_excluded_record` | Return True for records that should not be exposed in the selectable catalog. |

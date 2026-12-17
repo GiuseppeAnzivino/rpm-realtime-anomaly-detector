@@ -1,6 +1,6 @@
 """API LAYER (DEPENDENCIES)
     Description: FastAPI dependencies of the Ingestion-Service routes.
-    Responsibility: Provides a database session per request, the dataset catalog, the record service, and the patient service.
+    Responsibility: Provides a database session per request, the dataset catalog, the record service, the patient service, and the assignment service.
     Independence: Reads the session factory, catalog, and record service from the application state, set by the composition root.
 """
 
@@ -16,10 +16,15 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 # Business layer
-from business.services import DatasetCatalog, PatientService, RecordService
+from business.services import (
+    AssignmentService,
+    DatasetCatalog,
+    PatientService,
+    RecordService,
+)
 
 # Data layer
-from data.repositories import PatientRepository
+from data.repositories import PatientAssignmentRepository, PatientRepository
 
 # endregion
 
@@ -77,6 +82,23 @@ def get_patient_service(
         The patient service.
     """
     return PatientService(PatientRepository(session), catalog)
+
+
+def get_assignment_service(
+    session: Session = Depends(get_session),
+) -> AssignmentService:
+    """Provide an assignment service bound to the request session.
+
+    Args:
+        session: Session of the request.
+
+    Returns:
+        The assignment service.
+    """
+    return AssignmentService(
+        assignment_repository=PatientAssignmentRepository(session),
+        patient_repository=PatientRepository(session),
+    )
 
 
 # endregion

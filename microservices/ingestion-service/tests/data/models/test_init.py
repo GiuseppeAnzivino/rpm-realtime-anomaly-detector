@@ -10,7 +10,7 @@ from __future__ import annotations # Defer type annotation evaluation
 
 # Data layer
 import data.models as models
-from data.models import base, patient, patient_signal, record
+from data.models import base, patient, patient_assignment, patient_signal, record
 
 #endregion
 
@@ -21,6 +21,7 @@ def test_package_exports_exactly_the_models():
     assert set(models.__all__) == {
         "Base",
         "Patient",
+        "PatientAssignment",
         "PatientSignal",
         "DatasetCatalogRecord",
     }
@@ -34,6 +35,11 @@ def test_base_is_reexported():
 def test_patient_is_reexported():
     """Verify that the package exposes the very class defined in patient."""
     assert models.Patient is patient.Patient
+
+
+def test_patient_assignment_is_reexported():
+    """Verify that the package exposes the very class defined in patient_assignment."""
+    assert models.PatientAssignment is patient_assignment.PatientAssignment
 
 
 def test_patient_signal_is_reexported():

@@ -22,7 +22,7 @@ from time_utils import ensure_utc, utc_now
 
 # Data layer
 from data.enums import IngestionState
-from data.models import Patient
+from data.models import Patient, PatientAssignment
 
 #endregion
 
@@ -76,6 +76,25 @@ def test_patient_playback_parameters_are_empty_at_creation(session, build_patien
     assert patient.batch_size is None
     assert patient.loop_enabled is None
     assert patient.last_error is None
+
+
+def test_patient_assignments_are_empty_at_creation_and_linked(session, build_patient):
+    """Verify that a new patient starts with no assignments and links persisted ones."""
+    patient = build_patient()
+    session.add(patient)
+    session.commit()
+
+    assert patient.assignments == []
+
+    clinician_id = uuid.uuid4()
+    session.add(
+        PatientAssignment(patient_id=patient.patient_id, clinician_id=clinician_id)
+    )
+    session.commit()
+    session.expire_all()
+
+    stored = session.get(Patient, patient.patient_id)
+    assert [assignment.clinician_id for assignment in stored.assignments] == [clinician_id]
 
 
 def test_patient_registered_at_is_generated_in_utc(session, build_patient):

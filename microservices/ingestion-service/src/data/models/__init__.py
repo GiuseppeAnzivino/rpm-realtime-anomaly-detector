@@ -6,7 +6,14 @@
 
 from data.models.base import Base
 from data.models.patient import Patient
+from data.models.patient_assignment import PatientAssignment
 from data.models.patient_signal import PatientSignal
 from data.models.record import DatasetCatalogRecord
 
-__all__ = ["Base", "Patient", "PatientSignal", "DatasetCatalogRecord"]
+__all__ = [
+    "Base",
+    "Patient",
+    "PatientAssignment",
+    "PatientSignal",
+    "DatasetCatalogRecord",
+]

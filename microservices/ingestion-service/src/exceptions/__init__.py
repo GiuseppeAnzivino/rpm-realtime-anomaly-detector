@@ -4,7 +4,11 @@
     Independence: No dependency on the application layers.
 """
 
-from exceptions.data_layer_errors import DataLayerError, DuplicatePatientError
+from exceptions.data_layer_errors import (
+    DataLayerError,
+    DuplicatePatientError,
+    PatientNotFoundError,
+)
 from exceptions.dataset_errors import (
     DatasetError,
     DatasetRecordNotFoundError,
@@ -15,6 +19,7 @@ from exceptions.dataset_errors import (
 __all__ = [
     "DataLayerError",
     "DuplicatePatientError",
+    "PatientNotFoundError",
     "DatasetError",
     "DatasetRecordNotFoundError",
     "DatasetUnreadableError",

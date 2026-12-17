@@ -1,6 +1,6 @@
 """BUSINESS LAYER (PATIENT SERVICE)
     Description: Patient use cases of the Ingestion-Service microservice.
-    Responsibility: Validates a patient creation request against the dataset catalog and persists the new patient in IDLE state.
+    Responsibility: Validates a patient creation request against the dataset catalog, persists the new patient in IDLE state, and lists registered patients.
     Independence: Depends only on the catalog interface, the patient repository and the application exceptions.
 """
 
@@ -33,7 +33,7 @@ class PatientService:
         """Initialize the service.
 
         Args:
-            repository: Repository used to persist patients.
+            repository: Repository used to persist and query patients.
             catalog: Catalog of the supported dataset records.
         """
         self._repository = repository
@@ -71,6 +71,14 @@ class PatientService:
         )
         self._repository.add(patient)
         return patient
+
+    def list_patients(self) -> list[Patient]:
+        """List all registered patients in deterministic order.
+
+        Returns:
+            List of all persisted Patient instances.
+        """
+        return self._repository.list_all()
 
     @staticmethod
     def _validate_signals(dataset_record: DatasetRecord, signals: Sequence[str]) -> None:

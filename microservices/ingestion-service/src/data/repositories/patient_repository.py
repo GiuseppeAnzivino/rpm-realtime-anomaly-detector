@@ -1,12 +1,16 @@
 """DATA LAYER (PATIENT REPOSITORY)
     Description: Persistence of the simulated patients of the Ingestion-Service.
-    Responsibility: Stores a patient with its signals in one transaction and reports a label already in use as a business error.
+    Responsibility: Stores, retrieves, and lists simulated patients using an injected SQLAlchemy session.
     Independence: Knows only the patient model and the data layer errors; it knows nothing about HTTP or the dataset.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
+
+# Standard library
+from collections.abc import Sequence
+import uuid
 
 # Third party
 from sqlalchemy import exists, func, select
@@ -19,9 +23,10 @@ from data.models import Patient
 # Application exceptions
 from exceptions import DuplicatePatientError
 
-#endregion
+# endregion
 
-#region Patient Repository
+# region Patient Repository
+
 
 class PatientRepository:
     """
@@ -39,7 +44,7 @@ class PatientRepository:
         """
         self._session = session
 
-    #region Patient Creation
+    # region Patient Creation
 
     def add(self, patient: Patient) -> Patient:
         """
@@ -66,18 +71,64 @@ class PatientRepository:
             self._session.commit()
         except IntegrityError as error:
             self._session.rollback()
-            if self._label_exists(label):
+            if label is not None and self._label_exists(label):
                 raise DuplicatePatientError(
                     f"A patient with label {label!r} already exists"
                 ) from error
             raise
         return patient
 
-    #endregion
+    # endregion
 
-    #region Internal Helpers
+    # region Patient Queries
 
-    def _label_exists(self, label: str | None) -> bool:
+    def get_by_id(self, patient_id: uuid.UUID) -> Patient | None:
+        """
+            Retrieve a single patient by primary key.
+
+            Args:
+                patient_id: Identifier of the simulated patient.
+
+            Returns:
+                The matching Patient, or None if not found.
+        """
+        statement = select(Patient).where(Patient.patient_id == patient_id)
+        return self._session.scalar(statement)
+
+    def list_all(self) -> list[Patient]:
+        """
+            List all registered patients ordered deterministically.
+
+            Returns:
+                List of all Patient records.
+        """
+        statement = select(Patient).order_by(Patient.registered_at.asc(), Patient.patient_id.asc())
+        return list(self._session.scalars(statement).all())
+
+    def list_by_ids(self, patient_ids: Sequence[uuid.UUID]) -> list[Patient]:
+        """
+            List patients matching the provided identifiers.
+
+            Args:
+                patient_ids: Sequence of patient UUIDs to fetch.
+
+            Returns:
+                List of matching Patient records.
+        """
+        if not patient_ids:
+            return []
+        statement = (
+            select(Patient)
+            .where(Patient.patient_id.in_(patient_ids))
+            .order_by(Patient.registered_at.asc(), Patient.patient_id.asc())
+        )
+        return list(self._session.scalars(statement).all())
+
+    # endregion
+
+    # region Internal Helpers
+
+    def _label_exists(self, label: str) -> bool:
         """
             Tell whether a patient already has the label, ignoring case.
 
@@ -93,6 +144,6 @@ class PatientRepository:
         statement = select(exists().where(func.lower(Patient.label) == func.lower(label)))
         return bool(self._session.scalar(statement))
 
-    #endregion
+    # endregion
 
-#endregion
+# endregion

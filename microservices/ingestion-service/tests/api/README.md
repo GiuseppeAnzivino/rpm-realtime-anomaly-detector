@@ -11,6 +11,7 @@
 | `test_get_catalog_returns_the_state_catalog` | Verify that the catalog is the one stored in the application state. |
 | `test_get_record_service_returns_the_state_record_service` | Verify that the record service is the one stored in the application state. |
 | `test_get_patient_service_builds_the_service` | Verify that the service is built with the given session and catalog. |
+| `test_get_assignment_service_builds_the_service` | Verify that the assignment service is built with the given session. |
 
 ### `test_exception_handlers.py`
 
@@ -20,5 +21,6 @@
 | `test_unreadable_record_answers_503` | Verify that an unreadable record answers 503. |
 | `test_unknown_signal_answers_422` | Verify that a signal absent from the record answers 422 naming the signal. |
 | `test_duplicate_label_answers_409` | Verify that a label already used, ignoring case and spaces, answers 409. |
+| `test_assign_to_unknown_patient_answers_404` | Verify that assigning a clinician to a non-existent patient answers 404. |
 
 <!-- AUTO-GENERATED:END -->

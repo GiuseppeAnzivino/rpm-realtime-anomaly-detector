@@ -25,6 +25,7 @@ from data.enums import IngestionState
 from data.models.base import Base
 
 if TYPE_CHECKING:
+    from data.models.patient_assignment import PatientAssignment
     from data.models.patient_signal import PatientSignal
 
 #endregion
@@ -68,6 +69,11 @@ class Patient(Base):
         cascade="all, delete-orphan",
         lazy="selectin",
         order_by="PatientSignal.channel_code",
+    )
+    assignments: Mapped[list[PatientAssignment]] = relationship(
+        back_populates="patient",
+        cascade="all, delete-orphan",
+        lazy="selectin",
     )
 
     def __repr__(self) -> str:

@@ -1,6 +1,6 @@
 """TEST SUITE (UNIT TESTS)
     Description: Tests of the API dependencies.
-    Responsibility: Verifies that the session is taken from the factory and closed, that the catalog and record service come from the state, and that the patient service is built on session and catalog.
+    Responsibility: Verifies that the session is taken from the factory and closed, that the catalog and record service come from the state, and that the patient and assignment services are built on session.
     Independence: A fake request with an application state, in-memory database.
 """
 
@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 # Api layer
 from api.dependencies import (
+    get_assignment_service,
     get_catalog,
     get_patient_service,
     get_record_service,
@@ -24,7 +25,7 @@ from api.dependencies import (
 )
 
 # Business layer
-from business.services import PatientService
+from business.services import AssignmentService, PatientService
 
 # endregion
 
@@ -76,6 +77,11 @@ def test_get_record_service_returns_the_state_record_service(fake_request, recor
 def test_get_patient_service_builds_the_service(session, catalog):
     """Verify that the service is built with the given session and catalog."""
     assert isinstance(get_patient_service(session, catalog), PatientService)
+
+
+def test_get_assignment_service_builds_the_service(session):
+    """Verify that the assignment service is built with the given session."""
+    assert isinstance(get_assignment_service(session), AssignmentService)
 
 
 # endregion

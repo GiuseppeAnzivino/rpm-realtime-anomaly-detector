@@ -1,7 +1,8 @@
-"""API LAYER (PATIENT SCHEMAS)
-    Description: Request and response bodies of the patient endpoints.
-    Responsibility: Validates the creation request (no extra fields, trimmed text, at least one signal, no duplicates) and serializes a patient.
-    Independence: Depends only on Pydantic; the Patient model is imported only for type checking.
+"""TEST SUITE (UNIT TESTS)
+    Description: Unit tests for patient routes.
+    Responsibility: Verifies HTTP status codes, request/response payloads, and delegation
+    to PatientService for patient creation and listing endpoints.
+    Independence: Overrides get_patient_service; no database or external services required.
 """
 
 from __future__ import annotations # Defer type annotation evaluation
@@ -9,89 +10,182 @@ from __future__ import annotations # Defer type annotation evaluation
 #region Import
 
 # Standard library
-from datetime import datetime
-from typing import TYPE_CHECKING, Annotated
-from uuid import UUID
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+import uuid
 
 # Third party
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from fastapi import FastAPI, status
+from fastapi.testclient import TestClient
+import pytest
+
+# Api layer
+from api.dependencies import get_patient_service
+from api.routes.patients import router
+
+# Business layer
+from business.services import PatientService
 
 # Data layer
-if TYPE_CHECKING:
-    from data.models import Patient
+from data.enums import IngestionState
 
 #endregion
 
-#region Types
+#region Helpers
 
-RecordId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
-SignalCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
-PatientLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-
-#endregion
-
-#region Request
-
-class CreatePatientRequest(BaseModel):
-    """Body of POST /patients."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    record: RecordId
-    signals: list[SignalCode] = Field(min_length=1)
-    label: PatientLabel
-
-    @field_validator("signals")
-    @classmethod
-    def reject_duplicate_signals(cls, signals: list[str]) -> list[str]:
-        """Reject a selection that repeats a signal.
-
-        Args:
-            signals: Selected channel codes, already trimmed.
-
-        Returns:
-            The same list when it has no duplicates.
-
-        Raises:
-            ValueError: If a signal is repeated.
-        """
-        if len(set(signals)) != len(signals):
-            raise ValueError("Signals must not contain duplicates")
-        return signals
+def fixture_iso_z(value: datetime) -> str:
+    """Format a UTC datetime with trailing 'Z' to match Pydantic JSON output."""
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 #endregion
 
-#region Response
+#region Fixtures
 
-class PatientResponse(BaseModel):
-    """A patient as returned by the API."""
+@pytest.fixture(name="patient_service")
+def fixture_patient_service() -> MagicMock:
+    """Create a mocked PatientService."""
+    return MagicMock(spec=PatientService)
 
-    patient_id: UUID
-    label: str
-    dataset_source: str
-    source_record: str
-    signals: list[str]
-    ingestion_state: str
-    registered_at: datetime
 
-    @classmethod
-    def from_patient(cls, patient: Patient) -> PatientResponse:
-        """Build the response from a patient.
+@pytest.fixture(name="client")
+def fixture_client(patient_service: MagicMock) -> TestClient:
+    """Create a FastAPI TestClient with overridden patient service dependency."""
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_patient_service] = lambda: patient_service
+    return TestClient(app)
 
-        Args:
-            patient: Persisted patient with its signals loaded.
+#endregion
 
-        Returns:
-            The serializable response.
-        """
-        return cls(
-            patient_id=patient.patient_id,
-            label=patient.label,
-            dataset_source=patient.dataset_source,
-            source_record=patient.source_record,
-            signals=[signal.channel_code for signal in patient.signals],
-            ingestion_state=patient.ingestion_state.value,
-            registered_at=patient.registered_at,
-        )
+#region Route Tests
+
+def test_create_patient_returns_201_and_payload(
+    client: TestClient,
+    patient_service: MagicMock,
+):
+    """Verify POST /patients creates a patient and returns 201 with serialized payload."""
+    patient_id = uuid.uuid4()
+    registered_at = datetime(2026, 12, 17, 15, 30, 0, tzinfo=timezone.utc)
+
+    patient_service.create_patient.return_value = SimpleNamespace(
+        patient_id=patient_id,
+        label="Patient 1",
+        dataset_source="MIT-BIH Arrhythmia",
+        source_record="100",
+        signals=[SimpleNamespace(channel_code="MLII"), SimpleNamespace(channel_code="V5")],
+        ingestion_state=IngestionState.IDLE,
+        registered_at=registered_at,
+    )
+
+    response = client.post(
+        "/patients",
+        json={"record": "100", "signals": ["MLII", "V5"], "label": "Patient 1"},
+    )
+
+    assert response.status_code == status.HTTP_201_CREATED
+    assert response.json() == {
+        "patient_id": str(patient_id),
+        "label": "Patient 1",
+        "dataset_source": "MIT-BIH Arrhythmia",
+        "source_record": "100",
+        "signals": ["MLII", "V5"],
+        "ingestion_state": IngestionState.IDLE.value,
+        "registered_at": fixture_iso_z(registered_at),
+    }
+    patient_service.create_patient.assert_called_once_with(
+        "100",
+        ["MLII", "V5"],
+        "Patient 1",
+    )
+
+
+def test_create_patient_rejects_extra_fields(
+    client: TestClient,
+    patient_service: MagicMock,
+):
+    """Verify extra fields in POST /patients are rejected with 422."""
+    response = client.post(
+        "/patients",
+        json={
+            "record": "100",
+            "signals": ["MLII"],
+            "label": "Patient 1",
+            "extra": "not_allowed",
+        },
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    patient_service.create_patient.assert_not_called()
+
+
+def test_list_patients_returns_empty_list(
+    client: TestClient,
+    patient_service: MagicMock,
+):
+    """Verify GET /patients returns 200 and an empty list when no patients exist."""
+    patient_service.list_patients.return_value = []
+
+    response = client.get("/patients")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == []
+    patient_service.list_patients.assert_called_once_with()
+
+
+def test_list_patients_returns_200_and_patients(
+    client: TestClient,
+    patient_service: MagicMock,
+):
+    """Verify GET /patients returns 200 and all serialized patients."""
+    p1_id, p2_id = uuid.uuid4(), uuid.uuid4()
+    t1 = datetime(2026, 12, 17, 15, 30, 0, tzinfo=timezone.utc)
+    t2 = datetime(2026, 12, 17, 15, 35, 0, tzinfo=timezone.utc)
+
+    patient_service.list_patients.return_value = [
+        SimpleNamespace(
+            patient_id=p1_id,
+            label="Patient 1",
+            dataset_source="MIT-BIH Arrhythmia",
+            source_record="100",
+            signals=[SimpleNamespace(channel_code="MLII")],
+            ingestion_state=IngestionState.IDLE,
+            registered_at=t1,
+        ),
+        SimpleNamespace(
+            patient_id=p2_id,
+            label="Patient 2",
+            dataset_source="MIT-BIH Arrhythmia",
+            source_record="100",
+            signals=[SimpleNamespace(channel_code="V5")],
+            ingestion_state=IngestionState.IDLE,
+            registered_at=t2,
+        ),
+    ]
+
+    response = client.get("/patients")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == [
+        {
+            "patient_id": str(p1_id),
+            "label": "Patient 1",
+            "dataset_source": "MIT-BIH Arrhythmia",
+            "source_record": "100",
+            "signals": ["MLII"],
+            "ingestion_state": IngestionState.IDLE.value,
+            "registered_at": fixture_iso_z(t1),
+        },
+        {
+            "patient_id": str(p2_id),
+            "label": "Patient 2",
+            "dataset_source": "MIT-BIH Arrhythmia",
+            "source_record": "100",
+            "signals": ["V5"],
+            "ingestion_state": IngestionState.IDLE.value,
+            "registered_at": fixture_iso_z(t2),
+        },
+    ]
+    patient_service.list_patients.assert_called_once_with()
 
 #endregion

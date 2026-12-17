@@ -9,4 +9,10 @@
 | --- | --- |
 | `Patient.__repr__` | ⚠️ *Docstring mancante* |
 
+### `patient_assignment.py`
+
+| Function / Method | Description |
+| --- | --- |
+| `PatientAssignment.__repr__` | ⚠️ *Docstring mancante* |
+
 <!-- AUTO-GENERATED:END -->

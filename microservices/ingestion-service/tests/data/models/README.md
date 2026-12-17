@@ -17,6 +17,7 @@
 | `test_package_exports_exactly_the_models` | Verify that the public interface lists every model and nothing else. |
 | `test_base_is_reexported` | Verify that the package exposes the very base class defined in base. |
 | `test_patient_is_reexported` | Verify that the package exposes the very class defined in patient. |
+| `test_patient_assignment_is_reexported` | Verify that the package exposes the very class defined in patient_assignment. |
 | `test_patient_signal_is_reexported` | Verify that the package exposes the very class defined in patient_signal. |
 | `test_catalog_record_is_reexported` | Verify that the package exposes the very class defined in record. |
 
@@ -29,12 +30,23 @@
 | `test_patient_repr_handles_missing_state` | Verify that the representation of a not yet saved patient does not fail. |
 | `test_patient_defaults_are_applied_on_persist` | Verify that identity, IDLE state, position and registration time are set on save. |
 | `test_patient_playback_parameters_are_empty_at_creation` | Verify that sample rate, speed, batch size, loop and error are given only when the ingestion starts. |
+| `test_patient_assignments_are_empty_at_creation_and_linked` | Verify that a new patient starts with no assignments and links persisted ones. |
 | `test_patient_registered_at_is_generated_in_utc` | Verify that the registration time is the current UTC time at save. |
 | `test_patient_state_is_stored_as_enum_value` | Verify with a raw query that the database holds the state string. |
 | `test_patient_required_columns_are_enforced` | Verify that a patient without label, dataset source or record is rejected. |
 | `test_patient_label_is_unique_ignoring_case` | Verify that two patients cannot share a label, whatever the capitalization. |
 | `test_patients_can_share_record_and_signals` | Verify that no uniqueness is enforced on the record and the signals. |
 | `test_patient_ingestion_parameters_are_persisted` | Verify that state, position, playback parameters and last error are saved and read back. |
+
+### `test_patient_assignment.py`
+
+| Test | Description |
+| --- | --- |
+| `test_patient_assignment_registered_in_metadata` | Ensure patient_assignments is registered in Base.metadata. |
+| `test_clinician_id_has_no_physical_foreign_key` | Ensure clinician_id remains a logical reference without a physical FK. |
+| `test_create_assignment_sets_assigned_at_default` | Ensure creating a PatientAssignment populates assigned_at automatically. |
+| `test_duplicate_patient_and_clinician_pair_raises_integrity_error` | Ensure the composite primary key prevents duplicate assignments. |
+| `test_multiple_clinicians_can_be_assigned_to_same_patient` | Ensure a patient can be linked to multiple clinicians. |
 
 ### `test_patient_signal.py`
 
