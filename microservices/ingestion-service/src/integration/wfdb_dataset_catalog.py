@@ -13,7 +13,9 @@ from __future__ import annotations  # Defer type annotation evaluation
 # Standard library
 import logging
 import re
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from typing import Any
 
@@ -37,6 +39,8 @@ logger = logging.getLogger(__name__)
 
 _BIDMC_NUMERIC_PATTERN = re.compile(r"^bidmc\d+n$", re.IGNORECASE)
 _WFDB_READ_EXCEPTIONS = (OSError, ValueError, RuntimeError)
+DEFAULT_SEED_BATCH_SIZE = 25
+DEFAULT_HEADER_WORKERS = 8
 
 # region Supported Sources
 
@@ -95,14 +99,22 @@ class WfdbDatasetCatalog:
         sources: tuple[DatasetSourceConfig, ...] = DEFAULT_SOURCES,
         *,
         session_factory: Callable[[], Session] | None = None,
+        batch_size: int = DEFAULT_SEED_BATCH_SIZE,
+        max_workers: int = DEFAULT_HEADER_WORKERS,
     ) -> None:
         """Initialize the catalog with a session factory or a single session."""
         if session_factory is None and session is None:
             raise ValueError("Either session_factory or session must be provided")
+        if batch_size < 1:
+            raise ValueError("batch_size must be >= 1")
+        if max_workers < 1:
+            raise ValueError("max_workers must be >= 1")
 
         self._session_factory = session_factory
         self._fixed_session = session
         self._sources = sources
+        self._batch_size = batch_size
+        self._max_workers = max_workers
 
     def _open_session(self) -> tuple[Session, bool]:
         """Return a session and whether the caller must close it."""
@@ -111,20 +123,92 @@ class WfdbDatasetCatalog:
         assert self._fixed_session is not None
         return self._fixed_session, False
 
+    @staticmethod
+    def _load_existing_keys(repo: CatalogRepository) -> set[tuple[str, str]]:
+        """Load (dataset_code, record_id) pairs already persisted in the catalog."""
+        if hasattr(repo, "list_existing_keys"):
+            raw_keys = repo.list_existing_keys()
+            if isinstance(raw_keys, Iterable) and not isinstance(raw_keys, (str, bytes)):
+                return {(str(ds), str(rec)) for ds, rec in raw_keys}
+
+        existing: set[tuple[str, str]] = set()
+        for row in repo.list_all():
+            ds = getattr(row, "dataset_code", None)
+            rec = getattr(row, "record_id", None)
+            if ds and rec:
+                existing.add((str(ds), str(rec)))
+        return existing
+
+    def _flush_batch(
+        self,
+        session: Session,
+        repo: CatalogRepository,
+        batch: list[dict[str, Any]],
+        *,
+        commit: bool,
+    ) -> int:
+        """Persist a single batch of catalog rows and commit if requested."""
+        if not batch:
+            return 0
+
+        start = time.perf_counter()
+        batch_len = len(batch)
+        try:
+            written = repo.upsert_many(batch)
+            if commit:
+                session.commit()
+            elapsed_ms = (time.perf_counter() - start) * 1000
+            logger.debug(
+                "Flushed batch of %d rows (written=%d, commit=%s) in %.2f ms",
+                batch_len,
+                written,
+                commit,
+                elapsed_ms,
+            )
+            return written
+        except Exception:
+            if commit:
+                session.rollback()
+            elapsed_ms = (time.perf_counter() - start) * 1000
+            logger.warning(
+                "Failed flushing batch of %d rows after %.2f ms",
+                batch_len,
+                elapsed_ms,
+            )
+            raise
+
     def seed_from_physionet(
         self,
         sources: tuple[DatasetSourceConfig, ...] | None = None,
         *,
         commit: bool = True,
         on_progress: Callable[..., None] | None = None,
+        batch_size: int | None = None,
+        max_workers: int | None = None,
     ) -> int:
-        """Discover records on PhysioNet, read headers via WFDB, and upsert into DB."""
+        """Discover records on PhysioNet, skip existing ones, read headers concurrently, and upsert in batches."""
+        seed_start = time.perf_counter()
+        effective_batch_size = batch_size if batch_size is not None else self._batch_size
+        if effective_batch_size < 1:
+            raise ValueError("batch_size must be >= 1")
+
+        effective_workers = max_workers if max_workers is not None else self._max_workers
+        if effective_workers < 1:
+            raise ValueError("max_workers must be >= 1")
+
         active_sources = sources if sources is not None else self._sources
+
+        discover_start = time.perf_counter()
         discovered = self._discover_records(active_sources)
+        discover_ms = (time.perf_counter() - discover_start) * 1000
         total = len(discovered)
-        rows: list[dict[str, Any]] = []
+
         processed = 0
+        seeded_count = 0
         skipped_count = 0
+        header_read_s = 0.0
+        flush_s = 0.0
+        batch: list[dict[str, Any]] = []
 
         if on_progress is not None:
             on_progress(
@@ -135,43 +219,120 @@ class WfdbDatasetCatalog:
                 skipped_count=0,
             )
 
-        for entry in discovered.values():
-            processed += 1
-            try:
-                domain_record = self._read_header(entry)
-                rows.append(self._to_catalog_row(entry, domain_record))
-            except DatasetUnreadableError:
-                skipped_count += 1
-                logger.warning("Record %s skipped during seed: header unreadable", entry.record)
-
-            if on_progress is not None:
-                on_progress(
-                    current_source=entry.pn_dir,
-                    processed=processed,
-                    total=total,
-                    seeded_count=len(rows),
-                    skipped_count=skipped_count,
-                )
-
         session, should_close = self._open_session()
         try:
             repo = CatalogRepository(session)
-            count = repo.upsert_many(rows)
-            if commit:
-                session.commit()
+
+            keys_start = time.perf_counter()
+            existing_keys = self._load_existing_keys(repo)
+            keys_ms = (time.perf_counter() - keys_start) * 1000
+
+            pending_entries: list[_DiscoveredRecord] = []
+            for key, entry in discovered.items():
+                if key in existing_keys:
+                    processed += 1
+                    skipped_count += 1
+                    if on_progress is not None:
+                        on_progress(
+                            current_source=entry.pn_dir,
+                            processed=processed,
+                            total=total,
+                            seeded_count=seeded_count,
+                            skipped_count=skipped_count,
+                        )
+                else:
+                    pending_entries.append(entry)
+
+            if pending_entries:
+                workers = min(effective_workers, len(pending_entries))
+                header_start = time.perf_counter()
+                with ThreadPoolExecutor(max_workers=workers) as executor:
+                    futures = {
+                        executor.submit(self._read_header, entry): entry
+                        for entry in pending_entries
+                    }
+                    try:
+                        for future in as_completed(futures):
+                            entry = futures[future]
+                            processed += 1
+                            try:
+                                domain_record = future.result()
+                                batch.append(self._to_catalog_row(entry, domain_record))
+                            except DatasetUnreadableError:
+                                skipped_count += 1
+                                logger.warning(
+                                    "Record %s skipped during seed: header unreadable",
+                                    entry.record,
+                                )
+
+                            if len(batch) >= effective_batch_size:
+                                flush_start = time.perf_counter()
+                                seeded_count += self._flush_batch(
+                                    session,
+                                    repo,
+                                    batch,
+                                    commit=commit,
+                                )
+                                flush_s += time.perf_counter() - flush_start
+                                existing_keys.update(
+                                    (str(row["dataset_code"]), str(row["record_id"]))
+                                    for row in batch
+                                )
+                                batch.clear()
+
+                            if on_progress is not None:
+                                on_progress(
+                                    current_source=entry.pn_dir,
+                                    processed=processed,
+                                    total=total,
+                                    seeded_count=seeded_count + len(batch),
+                                    skipped_count=skipped_count,
+                                )
+                    except Exception:
+                        for pending_future in futures:
+                            pending_future.cancel()
+                        raise
+                header_read_s = time.perf_counter() - header_start
+
+            if batch:
+                flush_start = time.perf_counter()
+                seeded_count += self._flush_batch(
+                    session,
+                    repo,
+                    batch,
+                    commit=commit,
+                )
+                flush_s += time.perf_counter() - flush_start
+                existing_keys.update(
+                    (str(row["dataset_code"]), str(row["record_id"])) for row in batch
+                )
+                batch.clear()
+
             if on_progress is not None:
                 on_progress(
                     current_source=None,
                     processed=total,
                     total=total,
-                    seeded_count=count,
+                    seeded_count=seeded_count,
                     skipped_count=skipped_count,
                 )
-            return count
-        except Exception:
-            if commit:
-                session.rollback()
-            raise
+
+            total_s = time.perf_counter() - seed_start
+            logger.info(
+                "Catalog seed finished in %.3fs (discover=%.2fms, existing_keys=%.2fms, "
+                "headers=%.3fs, flush=%.3fs, workers=%d, total=%d, seeded=%d, skipped=%d, batch_size=%d)",
+                total_s,
+                discover_ms,
+                keys_ms,
+                header_read_s,
+                flush_s,
+                effective_workers,
+                total,
+                seeded_count,
+                skipped_count,
+                effective_batch_size,
+            )
+            return seeded_count
         finally:
             if should_close:
                 session.close()

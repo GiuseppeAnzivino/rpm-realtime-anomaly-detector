@@ -1,6 +1,6 @@
 """TEST SUITE (UNIT TESTS)
     Description: Unit tests for the catalog repository in the ingestion service.
-    Responsibility: Verifies listing, lookup by dataset and record identifier, and upsert behavior for catalog metadata.
+    Responsibility: Verifies listing, lookup by dataset and record identifier, existing key lookup, and upsert behavior for catalog metadata.
     Independence: Runs against an ephemeral SQLite session without external network calls.
 """
 
@@ -45,6 +45,26 @@ def fixture_catalog_payload():
 #endregion
 
 #region Query Tests
+
+def test_list_existing_keys_returns_dataset_and_record_pairs(session, fixture_catalog_payload):
+    """Verify lightweight key lookup returns all persisted (dataset_code, record_id) pairs."""
+    repo = CatalogRepository(session)
+    repo.upsert_many([
+        fixture_catalog_payload(dataset_code="mitdb", record_id="100"),
+        fixture_catalog_payload(
+            dataset_code="bidmc",
+            dataset_name="BIDMC PPG and Respiration Dataset",
+            record_id="bidmc01",
+            sample_rate_hz=125,
+            sample_count=60001,
+            signals=["PLETH"],
+        ),
+    ])
+
+    keys = set(repo.list_existing_keys())
+
+    assert keys == {("mitdb", "100"), ("bidmc", "bidmc01")}
+
 
 def test_list_by_dataset_returns_only_matching_records_sorted(session, fixture_catalog_payload):
     """Verify filtering by dataset_code and ordering by record_id."""
