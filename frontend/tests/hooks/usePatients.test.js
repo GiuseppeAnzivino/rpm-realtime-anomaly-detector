@@ -1,7 +1,7 @@
 /**
  * TEST SUITE (USE PATIENTS ORCHESTRATOR HOOK)
- * Description: Integration tests for the `usePatients` hook composing patient listing, registration state, catalog records, and catalog seeding state.
- * Responsibility: Verifies initial state defaults, patient and catalog record loading, selection and reload delegation, and patient creation submission via `createPatient`.
+ * Description: Integration tests for the `usePatients` hook composing patient listing, registration state, assignment state, catalog records, clinicians list, and catalog seeding state.
+ * Responsibility: Verifies initial state defaults, patient, catalog record, and clinician loading, selection and reload delegation, patient creation submission via `createPatient`, and clinician assignment via `usePatientAssign`.
  * Independence: Uses Vitest, Testing Library `renderHook`/`act`/`waitFor`, and mocked auth/ingestion service modules.
  */
 
@@ -12,7 +12,9 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 // Services & Hook Under Test
+import { listClinicians } from "../../src/services/authService.js";
 import {
+  assignClinicianToPatient,
   createPatient,
   getRecordSeedProgress,
   listPatients,
@@ -37,6 +39,12 @@ const EXISTING_PATIENTS = [
   },
 ];
 
+const CLINICIAN_ID = "99999999-8888-7777-6666-555555555555";
+
+const EXISTING_CLINICIANS = [
+  { user_id: CLINICIAN_ID, full_name: "Dr. Alice Smith" },
+];
+
 //#endregion
 
 //#region Mocks & Setup
@@ -45,7 +53,12 @@ vi.mock("../../src/context/AuthContext.jsx", () => ({
   useAuth: () => ({ accessToken: "tok", token: "tok" }),
 }));
 
+vi.mock("../../src/services/authService.js", () => ({
+  listClinicians: vi.fn(),
+}));
+
 vi.mock("../../src/services/ingestionService.js", () => ({
+  assignClinicianToPatient: vi.fn(),
   createPatient: vi.fn(),
   listPatients: vi.fn(),
   listRecords: vi.fn(),
@@ -55,6 +68,7 @@ vi.mock("../../src/services/ingestionService.js", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  listClinicians.mockResolvedValue([]);
   listPatients.mockResolvedValue([]);
   listRecords.mockResolvedValue([]);
   seedRecords.mockResolvedValue({
@@ -83,12 +97,13 @@ beforeEach(() => {
 
 // Groups integration tests for the usePatients hook.
 describe("usePatients", () => {
-  // Checks initial state, catalog records loading, and that submitting register updates state and calls createPatient.
-  test("exposes initial state, loads catalog records, and delegates patient registration", async () => {
+  // Checks initial state, catalog records and clinicians loading, and that submitting register updates state and calls createPatient.
+  test("exposes initial state, loads catalog records and clinicians, and delegates patient registration", async () => {
     const catalogRecords = [
       { record: "100", dataset_source: "MIT-BIH Arrhythmia" },
     ];
     listRecords.mockResolvedValue(catalogRecords);
+    listClinicians.mockResolvedValue(EXISTING_CLINICIANS);
 
     const createdPayload = {
       patient_id: "pat-001",
@@ -102,6 +117,7 @@ describe("usePatients", () => {
     const { result } = renderHook(() => usePatients());
 
     expect(result.current.patients).toEqual([]);
+    expect(result.current.clinicians).toEqual([]);
     expect(result.current.loading).toBe(true);
     expect(result.current.loadError).toBe("");
     expect(result.current.selectedId).toBeNull();
@@ -114,14 +130,21 @@ describe("usePatients", () => {
     expect(result.current.register.registering).toBe(false);
     expect(result.current.register.error).toBe("");
     expect(result.current.register.created).toBeNull();
+    expect(result.current.assign.clinicianId).toBe("");
+    expect(result.current.assign.assigning).toBe(false);
+    expect(result.current.assign.error).toBe("");
+    expect(result.current.assign.assigned).toBeNull();
+    expect(result.current.assign.onUnassign).toBeUndefined();
 
     await waitFor(() => {
       expect(result.current.loading).toBe(false);
       expect(result.current.records).toEqual(catalogRecords);
+      expect(result.current.clinicians).toEqual(EXISTING_CLINICIANS);
       expect(result.current.catalogSeed.recordsCount).toBe(1);
     });
 
     expect(listPatients).toHaveBeenCalledWith("tok");
+    expect(listClinicians).toHaveBeenCalledWith("tok");
 
     act(() => {
       result.current.register.setLabel("P-004");
@@ -174,6 +197,44 @@ describe("usePatients", () => {
       expect(result.current.patients).toEqual([]);
     });
 
+    expect(listPatients).toHaveBeenCalledTimes(2);
+  });
+
+  // Checks that assign delegates assignment using the selected patient ID and reloads patients.
+  test("delegates clinician assignment for the selected patient", async () => {
+    const patientId = EXISTING_PATIENTS[0].patient_id;
+    const assignedPayload = {
+      patient_id: patientId,
+      clinician_id: CLINICIAN_ID,
+      assigned_at: "2026-12-17T12:00:00Z",
+    };
+
+    listPatients.mockResolvedValue(EXISTING_PATIENTS);
+    assignClinicianToPatient.mockResolvedValue(assignedPayload);
+
+    const { result } = renderHook(() => usePatients());
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+      expect(result.current.patients).toEqual(EXISTING_PATIENTS);
+    });
+
+    act(() => {
+      result.current.handleSelect(EXISTING_PATIENTS[0]);
+      result.current.assign.setClinicianId(CLINICIAN_ID);
+    });
+
+    await act(async () => {
+      await result.current.assign.onSubmit({ preventDefault: vi.fn() });
+    });
+
+    expect(assignClinicianToPatient).toHaveBeenCalledWith(
+      "tok",
+      patientId,
+      CLINICIAN_ID
+    );
+    expect(result.current.assign.assigned).toEqual(assignedPayload);
+    expect(result.current.assign.clinicianId).toBe("");
     expect(listPatients).toHaveBeenCalledTimes(2);
   });
 });

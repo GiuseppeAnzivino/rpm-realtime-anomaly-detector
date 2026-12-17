@@ -1,7 +1,7 @@
 /**
  * TEST SUITE (INGESTION SERVICE)
  * Description: Unit tests for `ingestionService` HTTP requests, bearer authentication, payload mapping, and `IngestionError` handling.
- * Responsibility: Verifies GET /api/ingestion/records, GET /api/ingestion/patients, POST and GET /api/ingestion/records/seed, POST /api/ingestion/patients request headers/bodies, responses, HTTP status and network error mapping, and non-JSON error fallbacks.
+ * Responsibility: Verifies GET /api/ingestion/records, GET /api/ingestion/patients, POST and GET /api/ingestion/records/seed, POST /api/ingestion/patients, and /api/ingestion/assignments/* request headers/bodies, responses, HTTP status and network error mapping, and non-JSON error fallbacks.
  * Independence: Uses Vitest and stubbed global `fetch` with synthetic JSON/HTTP `Response` objects without live network or backend calls.
  */
 
@@ -12,12 +12,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Service & Error Under Test
 import {
+  assignClinicianToPatient,
   createPatient,
   getRecordSeedProgress,
   IngestionError,
+  listAssignmentsForClinician,
   listPatients,
+  listPatientsForClinician,
   listRecords,
   seedRecords,
+  unassignClinicianFromPatient,
 } from "../../src/services/ingestionService";
 
 //#endregion
@@ -66,6 +70,20 @@ const SEED_PROGRESS = {
   seeded_count: 1,
   skipped_count: 0,
   error: null,
+};
+
+const PATIENT_ID = "11111111-2222-3333-4444-555555555555";
+const CLINICIAN_ID = "99999999-8888-7777-6666-555555555555";
+
+const CREATED_ASSIGNMENT = {
+  patient_id: PATIENT_ID,
+  clinician_id: CLINICIAN_ID,
+  assigned_at: "2026-12-17T12:00:00Z",
+};
+
+const CLINICIAN_ASSIGNMENTS = {
+  clinician_id: CLINICIAN_ID,
+  assignments: [CREATED_ASSIGNMENT],
 };
 
 /**
@@ -302,6 +320,89 @@ describe("createPatient", () => {
 
     expect(error).toBeInstanceOf(IngestionError);
     expect(error.status).toBe(0);
+  });
+});
+
+// Groups unit tests for clinician-patient assignment operations under /api/ingestion/assignments.
+describe("assignments", () => {
+  // Checks that assignClinicianToPatient posts clinician_id to /api/ingestion/assignments/patients/{patientId}.
+  it("posts clinician_id with bearer token and returns created assignment", async () => {
+    const fetchMock = mockFetch(jsonResponse(201, CREATED_ASSIGNMENT));
+
+    const result = await assignClinicianToPatient("tok", PATIENT_ID, CLINICIAN_ID);
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url.endsWith(`/api/ingestion/assignments/patients/${PATIENT_ID}`)).toBe(true);
+    expect(options.method).toBe("POST");
+    expect(options.headers.Authorization).toBe("Bearer tok");
+    expect(options.headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(options.body)).toEqual({ clinician_id: CLINICIAN_ID });
+    expect(result).toEqual(CREATED_ASSIGNMENT);
+  });
+
+  // Checks that non-OK responses during assignment throw IngestionError.
+  it("throws an IngestionError when assigning a clinician fails", async () => {
+    mockFetch(jsonResponse(404, { detail: "PatientNotFoundError" }));
+
+    const error = await assignClinicianToPatient("tok", PATIENT_ID, CLINICIAN_ID).catch(
+      (e) => e
+    );
+
+    expect(error).toBeInstanceOf(IngestionError);
+    expect(error.status).toBe(404);
+    expect(error.message).toBe("PatientNotFoundError");
+  });
+
+  // Checks that unassignClinicianFromPatient sends DELETE and returns null on 204.
+  it("deletes assignment with bearer token and returns null on 204", async () => {
+    const fetchMock = mockFetch(new Response(null, { status: 204 }));
+
+    const result = await unassignClinicianFromPatient(
+      "tok",
+      PATIENT_ID,
+      CLINICIAN_ID
+    );
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(
+      url.endsWith(
+        `/api/ingestion/assignments/patients/${PATIENT_ID}/clinicians/${CLINICIAN_ID}`
+      )
+    ).toBe(true);
+    expect(options.method).toBe("DELETE");
+    expect(options.headers.Authorization).toBe("Bearer tok");
+    expect(options.body).toBeUndefined();
+    expect(result).toBeNull();
+  });
+
+  // Checks that listAssignmentsForClinician requests assignments for the given clinician.
+  it("fetches clinician assignments with bearer token", async () => {
+    const fetchMock = mockFetch(jsonResponse(200, CLINICIAN_ASSIGNMENTS));
+
+    const result = await listAssignmentsForClinician("tok", CLINICIAN_ID);
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(
+      url.endsWith(`/api/ingestion/assignments/clinicians/${CLINICIAN_ID}`)
+    ).toBe(true);
+    expect(options.method).toBe("GET");
+    expect(options.headers.Authorization).toBe("Bearer tok");
+    expect(result).toEqual(CLINICIAN_ASSIGNMENTS);
+  });
+
+  // Checks that listPatientsForClinician requests patients assigned to the given clinician.
+  it("fetches patients assigned to a clinician with bearer token", async () => {
+    const fetchMock = mockFetch(jsonResponse(200, SAMPLE_PATIENTS));
+
+    const result = await listPatientsForClinician("tok", CLINICIAN_ID);
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(
+      url.endsWith(`/api/ingestion/assignments/clinicians/${CLINICIAN_ID}/patients`)
+    ).toBe(true);
+    expect(options.method).toBe("GET");
+    expect(options.headers.Authorization).toBe("Bearer tok");
+    expect(result).toEqual(SAMPLE_PATIENTS);
   });
 });
 

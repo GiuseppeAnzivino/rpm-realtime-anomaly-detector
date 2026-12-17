@@ -1,8 +1,8 @@
 /**
  * HOOK (USE PATIENTS)
- * Description: Composite React hook coordinating patient state, catalog records, and ingestion operation workflows.
- * Responsibility: Composes patient listing, creation, catalog record listing, and catalog seeding sub-hooks and exposes state and handlers to components.
- * Independence: Delegates domain requests and error mapping to sub-hooks and ingestionService without direct DOM logic.
+ * Description: Composite React hook coordinating patient state, catalog records, clinicians list, and ingestion operation workflows.
+ * Responsibility: Composes patient listing, creation, assignment, catalog record listing, clinicians listing, and catalog seeding sub-hooks and exposes state and handlers to components.
+ * Independence: Delegates domain requests and error mapping to sub-hooks and services without direct DOM logic.
  */
 
 //#region Import
@@ -14,6 +14,8 @@ import { useAuth } from "../context/AuthContext.jsx";
 
 // Hooks
 import { useCatalogSeed } from "./useCatalogSeed.js";
+import { useCliniciansList } from "./useCliniciansList.js";
+import { usePatientAssign } from "./usePatientAssign.js";
 import { usePatientCreate } from "./usePatientCreate.js";
 import { usePatientsList } from "./usePatientList.js";
 
@@ -25,13 +27,12 @@ import { listRecords } from "../services/ingestionService.js";
 //#region Hooks
 
 /**
- * Coordinate patient ingestion state, catalog records, and sub-hook controllers.
+ * Coordinate patient ingestion state, catalog records, available clinicians, and sub-hook controllers.
  *
- * @returns {object} Patient list/selection state, catalog records, and sub-hook controllers (`register`, `catalogSeed`).
+ * @returns {object} Patient list/selection state, catalog records, clinicians list, and sub-hook controllers (`register`, `assign`, `catalogSeed`).
  */
 export function usePatients() {
   const { accessToken } = useAuth();
-  const register = usePatientCreate({ accessToken });
   const {
     patients,
     loading,
@@ -41,6 +42,24 @@ export function usePatients() {
     selected,
     reload,
   } = usePatientsList();
+
+  const {
+    clinicians,
+    loading: isLoadingClinicians,
+    loadError: cliniciansError,
+    reload: reloadClinicians,
+  } = useCliniciansList();
+
+  const register = usePatientCreate({
+    accessToken,
+    reload,
+  });
+
+  const assign = usePatientAssign({
+    accessToken,
+    patientId: selectedId,
+    onCompleted: reload,
+  });
 
   const [records, setRecords] = useState([]);
   const [isLoadingRecords, setIsLoadingRecords] = useState(false);
@@ -95,9 +114,14 @@ export function usePatients() {
     selectedId,
     selected,
     records,
+    clinicians,
+    isLoadingClinicians,
+    cliniciansError,
     reload,
+    reloadClinicians,
     handleSelect,
     register,
+    assign,
     catalogSeed,
   };
 }

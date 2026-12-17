@@ -1,7 +1,7 @@
 /**
  * TEST SUITE (PATIENT SIMULATION)
- * Description: Integration tests for `PatientSimulation` rendering, patients table, catalog seeding, and patient creation flow.
- * Responsibility: Verifies presence of the patients table, catalog seed bar, and operation cards, and confirms patients listing/selection/retry, seeding progress, and patient creation flows.
+ * Description: Integration tests for `PatientSimulation` rendering, patients table, catalog seeding, patient creation, and clinician assignment flows.
+ * Responsibility: Verifies presence of the patients table, catalog seed bar, and operation cards, and confirms patients listing/selection/retry, seeding progress, patient creation, and active clinician dropdown assignment flows.
  * Independence: Uses Vitest, Testing Library, `user-event`, and mocked auth/ingestion modules.
  */
 
@@ -14,7 +14,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 // Component & Services Under Test
 import PatientSimulation from "../../../src/components/patients/PatientSimulation.jsx";
+import { listClinicians } from "../../../src/services/authService.js";
 import {
+  assignClinicianToPatient,
   createPatient,
   getRecordSeedProgress,
   listPatients,
@@ -46,6 +48,12 @@ const PATIENT_B = {
   registered_at: "2026-12-17T11:30:00Z",
 };
 
+const CLINICIAN_ID = "99999999-8888-7777-6666-555555555555";
+
+const CLINICIANS = [
+  { user_id: CLINICIAN_ID, full_name: "Dr. Alice Smith", revoked_at: null },
+];
+
 //#endregion
 
 //#region Mocks & Setup
@@ -54,7 +62,12 @@ vi.mock("../../../src/context/AuthContext.jsx", () => ({
   useAuth: () => ({ accessToken: "test-token", token: "test-token" }),
 }));
 
+vi.mock("../../../src/services/authService.js", () => ({
+  listClinicians: vi.fn(),
+}));
+
 vi.mock("../../../src/services/ingestionService.js", () => ({
+  assignClinicianToPatient: vi.fn(),
   createPatient: vi.fn(),
   listPatients: vi.fn(),
   listRecords: vi.fn(),
@@ -64,6 +77,7 @@ vi.mock("../../../src/services/ingestionService.js", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  listClinicians.mockResolvedValue(CLINICIANS);
   listPatients.mockResolvedValue([]);
   listRecords.mockResolvedValue([
     { record: "100", dataset_source: "mitdb" },
@@ -153,6 +167,47 @@ describe("PatientSimulation", () => {
     await user.click(row);
 
     expect(row).toHaveClass("selected");
+  });
+
+  // Checks that selecting a patient enables assignment and submits selected clinician from dropdown to assignClinicianToPatient.
+  test("assigns a clinician from dropdown to the selected patient and displays feedback", async () => {
+    const user = userEvent.setup();
+    listPatients.mockResolvedValue([PATIENT_A, PATIENT_B]);
+    assignClinicianToPatient.mockResolvedValue({
+      patient_id: PATIENT_A.patient_id,
+      clinician_id: CLINICIAN_ID,
+    });
+
+    render(<PatientSimulation />);
+
+    const assignSection = within(
+      screen.getByRole("region", { name: "Assign patient" })
+    );
+    const clinicianSelect = await assignSection.findByLabelText(/^clinician$/i);
+    expect(clinicianSelect).toBeDisabled();
+
+    const row = (await screen.findByText("Patient Alpha")).closest("tr");
+    await user.click(row);
+
+    await vi.waitFor(() => {
+      expect(clinicianSelect).toBeEnabled();
+    });
+    expect(
+      assignSection.getByText("Selected patient: Patient Alpha")
+    ).toBeInTheDocument();
+
+    await user.selectOptions(clinicianSelect, CLINICIAN_ID);
+    await user.click(assignSection.getByRole("button", { name: /^assign$/i }));
+
+    expect(assignClinicianToPatient).toHaveBeenCalledTimes(1);
+    expect(assignClinicianToPatient).toHaveBeenCalledWith(
+      "test-token",
+      PATIENT_A.patient_id,
+      CLINICIAN_ID
+    );
+    expect(await assignSection.findByRole("status")).toHaveTextContent(
+      CLINICIAN_ID
+    );
   });
 
   // Checks error alert messages across failure statuses when loading patients.
