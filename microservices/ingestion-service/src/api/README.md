@@ -11,6 +11,7 @@
 | `get_catalog` | Provide the dataset catalog of the application. |
 | `get_record_service` | Provide the record service of the application. |
 | `get_patient_service` | Provide a patient service bound to the request session. |
+| `get_assignment_service` | Provide an assignment service bound to the request session. |
 
 ### `exception_handlers.py`
 

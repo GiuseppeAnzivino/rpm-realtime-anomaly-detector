@@ -9,6 +9,7 @@
 | --- | --- |
 | `test_data_layer_error_is_an_exception` | Verify that the base class is a standard exception. |
 | `test_duplicate_patient_error_is_a_data_layer_error` | Verify that all data layer errors can be handled with a single except. |
+| `test_patient_not_found_error_is_a_data_layer_error` | Verify that PatientNotFoundError inherits from DataLayerError. |
 | `test_errors_keep_their_message` | Verify that the message given at creation is preserved. |
 | `test_package_reexports_the_same_classes` | Verify that the package exposes the very classes defined in the module. |
 
