@@ -28,6 +28,7 @@ def test_all_models_are_registered_in_the_metadata():
     assert "dataset_catalog_records" in Base.metadata.tables
     assert set(Base.metadata.tables) == {
         "patients",
+        "patient_assignments",
         "patient_signals",
         "dataset_catalog_records",
     }

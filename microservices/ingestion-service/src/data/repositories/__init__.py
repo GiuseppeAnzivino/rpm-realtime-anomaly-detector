@@ -5,6 +5,11 @@
 """
 
 from data.repositories.catalog_repository import CatalogRepository
+from data.repositories.patient_assignment_repository import PatientAssignmentRepository
 from data.repositories.patient_repository import PatientRepository
 
-__all__ = ["CatalogRepository", "PatientRepository"]
+__all__ = [
+    "CatalogRepository",
+    "PatientAssignmentRepository",
+    "PatientRepository",
+]
