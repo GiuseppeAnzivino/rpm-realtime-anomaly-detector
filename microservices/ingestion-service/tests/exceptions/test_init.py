@@ -17,7 +17,11 @@ from exceptions import data_layer_errors, dataset_errors
 
 #endregion
 
-DATA_LAYER_ERRORS = ["DataLayerError", "DuplicatePatientError"]
+DATA_LAYER_ERRORS = [
+    "DataLayerError",
+    "DuplicatePatientError",
+    "PatientNotFoundError",
+]
 DATASET_ERRORS = [
     "DatasetError",
     "DatasetRecordNotFoundError",
