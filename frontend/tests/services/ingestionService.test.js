@@ -1,8 +1,8 @@
 /**
-- TEST SUITE (INGESTION SERVICE)
-- Description: Unit tests for `ingestionService` HTTP requests, bearer authentication, payload mapping, and `IngestionError` handling.
-- Responsibility: Verifies GET /api/ingestion/records, POST and GET /api/ingestion/records/seed, POST /api/ingestion/patients request headers/bodies, responses, HTTP status and network error mapping, and non-JSON error fallbacks.
-- Independence: Uses Vitest and stubbed global `fetch` with synthetic JSON/HTTP `Response` objects without live network or backend calls.
+ * TEST SUITE (INGESTION SERVICE)
+ * Description: Unit tests for `ingestionService` HTTP requests, bearer authentication, payload mapping, and `IngestionError` handling.
+ * Responsibility: Verifies GET /api/ingestion/records, GET /api/ingestion/patients, POST and GET /api/ingestion/records/seed, POST /api/ingestion/patients request headers/bodies, responses, HTTP status and network error mapping, and non-JSON error fallbacks.
+ * Independence: Uses Vitest and stubbed global `fetch` with synthetic JSON/HTTP `Response` objects without live network or backend calls.
  */
 
 //#region Import
@@ -15,6 +15,7 @@ import {
   createPatient,
   getRecordSeedProgress,
   IngestionError,
+  listPatients,
   listRecords,
   seedRecords,
 } from "../../src/services/ingestionService";
@@ -30,6 +31,18 @@ const CREATED_PATIENT = {
   signals: ["MLII", "V5"],
   state: "IDLE",
 };
+
+const SAMPLE_PATIENTS = [
+  {
+    patient_id: "11111111-2222-3333-4444-555555555555",
+    label: "P-001",
+    dataset_source: "mitdb",
+    source_record: "100",
+    signals: ["MLII", "V5"],
+    ingestion_state: "IDLE",
+    registered_at: "2026-12-17T10:00:00Z",
+  },
+];
 
 const SAMPLE_RECORDS = [
   {
@@ -56,10 +69,10 @@ const SEED_PROGRESS = {
 };
 
 /**
-- Stub global `fetch` with a mock function resolving to `response`.
+ * Stub global `fetch` with a mock function resolving to `response`.
  *
-- @param {Response} response - Fetch response object returned by the mock.
-- @returns {ReturnType<typeof vi.fn>} Configured Vitest mock function bound to `globalThis.fetch`.
+ * @param {Response} response - Fetch response object returned by the mock.
+ * @returns {ReturnType<typeof vi.fn>} Configured Vitest mock function bound to `globalThis.fetch`.
  */
 function mockFetch(response) {
   const fn = vi.fn().mockResolvedValue(response);
@@ -68,11 +81,11 @@ function mockFetch(response) {
 }
 
 /**
-- Build a JSON `Response` instance with the given HTTP status and payload.
+ * Build a JSON `Response` instance with the given HTTP status and payload.
  *
-- @param {number} status - HTTP status code.
-- @param {unknown} data - Serializable response body.
-- @returns {Response} JSON-encoded fetch `Response`.
+ * @param {number} status - HTTP status code.
+ * @param {unknown} data - Serializable response body.
+ * @returns {Response} JSON-encoded fetch `Response`.
  */
 function jsonResponse(status, data) {
   return new Response(JSON.stringify(data), {
@@ -118,6 +131,34 @@ describe("listRecords", () => {
     expect(error).toBeInstanceOf(IngestionError);
     expect(error.status).toBe(401);
     expect(error.message).toBe("Not authenticated");
+  });
+});
+
+// Groups unit tests for listing registered patients via GET /api/ingestion/patients.
+describe("listPatients", () => {
+  // Checks that listPatients sends GET with Bearer auth and returns the patient list.
+  it("requests /api/ingestion/patients with the bearer token and returns patients", async () => {
+    const fetchMock = mockFetch(jsonResponse(200, SAMPLE_PATIENTS));
+
+    const result = await listPatients("tok");
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url.endsWith("/api/ingestion/patients")).toBe(true);
+    expect(options.method).toBe("GET");
+    expect(options.headers.Authorization).toBe("Bearer tok");
+    expect(options.body).toBeUndefined();
+    expect(result).toEqual(SAMPLE_PATIENTS);
+  });
+
+  // Checks that non-OK responses throw an IngestionError with status and detail.
+  it("throws an IngestionError when listing patients fails", async () => {
+    mockFetch(jsonResponse(403, { detail: "Forbidden" }));
+
+    const error = await listPatients("tok").catch((e) => e);
+
+    expect(error).toBeInstanceOf(IngestionError);
+    expect(error.status).toBe(403);
+    expect(error.message).toBe("Forbidden");
   });
 });
 

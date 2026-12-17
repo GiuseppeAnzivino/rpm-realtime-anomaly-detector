@@ -1,8 +1,8 @@
 /**
  * TEST SUITE (USE PATIENTS ORCHESTRATOR HOOK)
- * Description: Integration tests for the `usePatients` hook composing patient registration state, catalog records, and catalog seeding state.
- * Responsibility: Verifies initial state defaults, initial catalog record loading, `catalogSeed` controller exposure, and delegation of patient creation form updates and submission to `createPatient`.
- * Independence: Uses Vitest, Testing Library `renderHook`/`act`, and mocked auth/ingestion service modules.
+ * Description: Integration tests for the `usePatients` hook composing patient listing, registration state, catalog records, and catalog seeding state.
+ * Responsibility: Verifies initial state defaults, patient and catalog record loading, selection and reload delegation, and patient creation submission via `createPatient`.
+ * Independence: Uses Vitest, Testing Library `renderHook`/`act`/`waitFor`, and mocked auth/ingestion service modules.
  */
 
 //#region Import
@@ -15,10 +15,27 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   createPatient,
   getRecordSeedProgress,
+  listPatients,
   listRecords,
   seedRecords,
 } from "../../src/services/ingestionService.js";
 import { usePatients } from "../../src/hooks/usePatients.js";
+
+//#endregion
+
+//#region Fixtures
+
+const EXISTING_PATIENTS = [
+  {
+    patient_id: "11111111-2222-3333-4444-555555555555",
+    label: "P-001",
+    dataset_source: "MIT-BIH Arrhythmia",
+    source_record: "100",
+    signals: ["MLII", "V5"],
+    ingestion_state: "IDLE",
+    registered_at: "2026-12-17T10:00:00Z",
+  },
+];
 
 //#endregion
 
@@ -30,6 +47,7 @@ vi.mock("../../src/context/AuthContext.jsx", () => ({
 
 vi.mock("../../src/services/ingestionService.js", () => ({
   createPatient: vi.fn(),
+  listPatients: vi.fn(),
   listRecords: vi.fn(),
   seedRecords: vi.fn(),
   getRecordSeedProgress: vi.fn(),
@@ -37,6 +55,7 @@ vi.mock("../../src/services/ingestionService.js", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  listPatients.mockResolvedValue([]);
   listRecords.mockResolvedValue([]);
   seedRecords.mockResolvedValue({
     status: "running",
@@ -83,10 +102,10 @@ describe("usePatients", () => {
     const { result } = renderHook(() => usePatients());
 
     expect(result.current.patients).toEqual([]);
-    expect(result.current.loading).toBe(false);
-    expect(result.current.loadError).toBeNull();
+    expect(result.current.loading).toBe(true);
+    expect(result.current.loadError).toBe("");
     expect(result.current.selectedId).toBeNull();
-    expect(result.current.selected).toBeNull();
+    expect(result.current.selected).toBeUndefined();
     expect(result.current.catalogSeed).toBeDefined();
     expect(typeof result.current.catalogSeed.startSeed).toBe("function");
     expect(result.current.register.label).toBe("");
@@ -97,9 +116,12 @@ describe("usePatients", () => {
     expect(result.current.register.created).toBeNull();
 
     await waitFor(() => {
+      expect(result.current.loading).toBe(false);
       expect(result.current.records).toEqual(catalogRecords);
       expect(result.current.catalogSeed.recordsCount).toBe(1);
     });
+
+    expect(listPatients).toHaveBeenCalledWith("tok");
 
     act(() => {
       result.current.register.setLabel("P-004");
@@ -121,6 +143,38 @@ describe("usePatients", () => {
     );
     expect(result.current.register.created).toEqual(createdPayload);
     expect(result.current.register.error).toBe("");
+  });
+
+  // Checks that patients load, handleSelect updates selection, and reload re-fetches patients.
+  test("loads patients, supports selection via handleSelect, and reloads on demand", async () => {
+    listPatients
+      .mockResolvedValueOnce(EXISTING_PATIENTS)
+      .mockResolvedValueOnce([]);
+
+    const { result } = renderHook(() => usePatients());
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+      expect(result.current.patients).toEqual(EXISTING_PATIENTS);
+    });
+
+    act(() => {
+      result.current.handleSelect(EXISTING_PATIENTS[0]);
+    });
+
+    expect(result.current.selectedId).toBe(EXISTING_PATIENTS[0].patient_id);
+    expect(result.current.selected).toEqual(EXISTING_PATIENTS[0]);
+
+    act(() => {
+      result.current.reload();
+    });
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+      expect(result.current.patients).toEqual([]);
+    });
+
+    expect(listPatients).toHaveBeenCalledTimes(2);
   });
 });
 

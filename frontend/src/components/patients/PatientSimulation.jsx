@@ -12,6 +12,7 @@ import { usePatients } from "../../hooks/usePatients.js";
 
 // Components
 import CatalogSeedBar from "./CatalogSeedBar.jsx";
+import PatientTable from "./PatientTable.jsx";
 import RegisterPatientCard from "./RegisterPatientCard.jsx";
 
 //#endregion
@@ -24,7 +25,17 @@ import RegisterPatientCard from "./RegisterPatientCard.jsx";
  * @returns {import("react").JSX.Element} The patient simulation management view.
  */
 export default function PatientSimulation() {
-  const { register, catalogSeed, records } = usePatients();
+  const {
+    patients = [],
+    loading = false,
+    loadError = "",
+    selectedId = null,
+    handleSelect = () => {},
+    reload = () => {},
+    register,
+    catalogSeed,
+    records,
+  } = usePatients();
 
   return (
     <div className="accounts-layout">
@@ -39,9 +50,14 @@ export default function PatientSimulation() {
         />
       )}
 
-      <section className="card" aria-label="Patients">
-        <h3>Patients</h3>
-      </section>
+      <PatientTable
+        patients={patients}
+        loading={loading}
+        loadError={loadError}
+        selectedId={selectedId}
+        onSelect={handleSelect}
+        onRetry={reload}
+      />
 
       <div className="ops-grid">
         <RegisterPatientCard

@@ -131,4 +131,15 @@ export function createPatient(accessToken, { record, signals, label }) {
   });
 }
 
+/**
+ * List all registered patients in the ingestion service.
+ *
+ * @param {string} accessToken - Administrator bearer access token.
+ * @returns {Promise<object[]>} Serialized patient records.
+ * @throws {IngestionError} When fetching patients fails or the server is unreachable.
+ */
+export function listPatients(accessToken) {
+  return request("GET", "/patients", { token: accessToken });
+}
+
 //#endregion
