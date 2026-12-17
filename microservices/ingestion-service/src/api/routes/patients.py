@@ -1,6 +1,6 @@
 """API LAYER (PATIENT ROUTES)
     Description: Patient endpoints of the Ingestion-Service microservice.
-    Responsibility: Exposes POST /patients, which creates a patient in IDLE state from a dataset record.
+    Responsibility: Exposes POST /patients to create a patient in IDLE state from a dataset record and GET /patients to list registered patients.
     Independence: Delegates the logic to the patient service; errors are translated by the exception handlers.
 """
 
@@ -40,5 +40,21 @@ def create_patient(
     """
     patient = service.create_patient(body.record, body.signals, body.label)
     return PatientResponse.from_patient(patient)
+
+
+@router.get("", response_model=list[PatientResponse], status_code=status.HTTP_200_OK)
+def list_patients(
+    service: PatientService = Depends(get_patient_service),
+) -> list[PatientResponse]:
+    """List all registered patients.
+
+    Args:
+        service: Patient service.
+
+    Returns:
+        List of registered patients.
+    """
+    patients = service.list_patients()
+    return [PatientResponse.from_patient(patient) for patient in patients]
 
 #endregion

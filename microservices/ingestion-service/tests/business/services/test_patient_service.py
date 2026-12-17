@@ -1,6 +1,6 @@
 """TEST SUITE (UNIT TESTS)
     Description: Tests of the patient service.
-    Responsibility: Verifies the creation of a patient, the validation against the catalog and the propagation of the catalog and repository errors.
+    Responsibility: Verifies the creation of a patient, patient listing, the validation against the catalog and the propagation of the catalog and repository errors.
     Independence: In-memory SQLite database and a fake catalog.
 """
 
@@ -69,6 +69,24 @@ def test_two_patients_can_share_record_and_signals(service):
     second = service.create_patient("100", ["MLII", "V5"], "Patient 2")
 
     assert first.patient_id != second.patient_id
+
+#endregion
+
+#region Listing Tests
+
+def test_list_patients_returns_empty_list_when_none_exist(service):
+    """Verify that listing patients with no persisted records returns an empty list."""
+    assert service.list_patients() == []
+
+
+def test_list_patients_returns_all_registered_patients_in_order(service):
+    """Verify that listing patients returns all persisted patients deterministically."""
+    first = service.create_patient("100", ["MLII"], "Patient 1")
+    second = service.create_patient("100", ["V5"], "Patient 2")
+
+    patients = service.list_patients()
+
+    assert [patient.patient_id for patient in patients] == [first.patient_id, second.patient_id]
 
 #endregion
 
