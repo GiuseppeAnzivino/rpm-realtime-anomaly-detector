@@ -1,6 +1,6 @@
 """TESTS (WFDB DATASET CATALOG)
     Description: Unit test suite for the database-backed catalog seeded from PhysioNet via WFDB.
-    Responsibility: Verifies record discovery, header reading, seeding with progress, and catalog lookups.
+    Responsibility: Verifies record discovery, header reading, seeding with progress, skip logic, batching, and catalog lookups.
     Independence: Exercises WfdbDatasetCatalog with a mocked wfdb library, repository and session, no network.
 """
 
@@ -65,11 +65,23 @@ def fixture_repository_class(monkeypatch):
     return repository_class
 
 
+@pytest.fixture(name="upserted_batches")
+def fixture_upserted_batches():
+    """Collect snapshots of rows passed to upsert_many before batch clearing."""
+    return []
+
+
 @pytest.fixture(name="repo")
-def fixture_repo(repository_class):
+def fixture_repo(repository_class, upserted_batches):
     """Provide the mocked repository instance returned by the patched class."""
     repo = repository_class.return_value
-    repo.upsert_many.return_value = 0
+    repo.list_all.return_value = []
+
+    def capture_upsert(rows):
+        upserted_batches.append([dict(row) for row in rows])
+        return len(rows)
+
+    repo.upsert_many.side_effect = capture_upsert
     return repo
 
 
@@ -145,7 +157,6 @@ def fixture_seed_repo(wfdb_mock, repo, make_header):
     """Prepare two readable records on PhysioNet and return the mocked repository."""
     wfdb_mock.get_record_list.return_value = ["100", "101"]
     wfdb_mock.rdheader.return_value = make_header()
-    repo.upsert_many.return_value = 2
     return repo
 
 #endregion
@@ -156,6 +167,18 @@ def test_requires_a_session_or_a_session_factory():
     """Ensure the catalog cannot be built without any way to open a session."""
     with pytest.raises(ValueError, match="session_factory or session"):
         WfdbDatasetCatalog()
+
+
+def test_rejects_non_positive_batch_size(session, source):
+    """Ensure batch_size must be at least 1."""
+    with pytest.raises(ValueError, match="batch_size"):
+        WfdbDatasetCatalog(session, sources=(source,), batch_size=0)
+
+
+def test_rejects_non_positive_max_workers(session, source):
+    """Ensure max_workers must be at least 1."""
+    with pytest.raises(ValueError, match="max_workers"):
+        WfdbDatasetCatalog(session, sources=(source,), max_workers=0)
 
 
 def test_default_sources_cover_mitdb_and_bidmc():
@@ -483,14 +506,14 @@ def test_to_catalog_row_maps_the_repository_payload(entry, domain_record):
 
 #region Seeding Tests
 
-def test_seed_upserts_the_rows_and_commits(catalog, session, seed_repo, wfdb_mock):
+def test_seed_upserts_the_rows_and_commits(catalog, session, seed_repo, upserted_batches, wfdb_mock):
     """Ensure discovered records are upserted, committed, and the stored count is returned."""
     count = catalog.seed_from_physionet()
 
     assert count == 2
-    rows = seed_repo.upsert_many.call_args.args[0]
-    assert [row["record_id"] for row in rows] == ["100", "101"]
-    assert rows[0]["dataset_code"] == "mitdb"
+    rows = upserted_batches[0]
+    assert {row["record_id"] for row in rows} == {"100", "101"}
+    assert all(row["dataset_code"] == "mitdb" for row in rows)
     session.commit.assert_called_once_with()
     session.rollback.assert_not_called()
     wfdb_mock.get_record_list.assert_called_once_with("mitdb")
@@ -500,10 +523,53 @@ def test_seed_reads_every_header_from_its_directory(catalog, seed_repo, wfdb_moc
     """Ensure each discovered record has its header read from its own directory."""
     catalog.seed_from_physionet()
 
-    assert wfdb_mock.rdheader.call_args_list == [
-        call("100", pn_dir="mitdb"),
-        call("101", pn_dir="mitdb"),
-    ]
+    assert len(wfdb_mock.rdheader.call_args_list) == 2
+    wfdb_mock.rdheader.assert_has_calls(
+        [call("100", pn_dir="mitdb"), call("101", pn_dir="mitdb")],
+        any_order=True,
+    )
+
+
+def test_seed_skips_already_existing_records(
+    catalog, session, seed_repo, upserted_batches, wfdb_mock, make_row
+):
+    """Ensure records already present in the catalog are skipped without reading headers."""
+    wfdb_mock.get_record_list.return_value = ["100", "101", "102"]
+    seed_repo.list_all.return_value = [make_row(record_id="100", dataset_code="mitdb")]
+    on_progress = Mock()
+
+    count = catalog.seed_from_physionet(on_progress=on_progress)
+
+    assert count == 2
+    assert len(wfdb_mock.rdheader.call_args_list) == 2
+    wfdb_mock.rdheader.assert_has_calls(
+        [call("101", pn_dir="mitdb"), call("102", pn_dir="mitdb")],
+        any_order=True,
+    )
+    rows = upserted_batches[0]
+    assert {row["record_id"] for row in rows} == {"101", "102"}
+    assert on_progress.call_args_list[-1] == call(
+        current_source=None, processed=3, total=3, seeded_count=2, skipped_count=1
+    )
+
+
+def test_seed_flushes_in_batches_and_commits_per_batch(
+    session, source, seed_repo, upserted_batches, wfdb_mock, make_header
+):
+    """Ensure records are persisted and committed in chunks of batch_size."""
+    wfdb_mock.get_record_list.return_value = ["100", "101", "102"]
+    wfdb_mock.rdheader.return_value = make_header()
+    catalog = WfdbDatasetCatalog(session, sources=(source,), batch_size=2)
+
+    count = catalog.seed_from_physionet()
+
+    assert count == 3
+    assert len(upserted_batches) == 2
+    assert len(upserted_batches[0]) == 2
+    assert len(upserted_batches[1]) == 1
+    all_ids = {row["record_id"] for batch in upserted_batches for row in batch}
+    assert all_ids == {"100", "101", "102"}
+    assert session.commit.call_count == 2
 
 
 def test_seed_without_commit_leaves_the_transaction_to_the_caller(catalog, session, seed_repo):
@@ -546,16 +612,25 @@ def test_seed_closes_the_factory_session(session, source, seed_repo):
     session.close.assert_called_once_with()
 
 
-def test_seed_skips_unreadable_records(catalog, seed_repo, wfdb_mock, make_header):
+def test_seed_skips_unreadable_records(
+    session, source, repo, upserted_batches, wfdb_mock, make_header
+):
     """Ensure a record with an unreadable header is skipped and counted."""
-    wfdb_mock.rdheader.side_effect = [OSError("bad"), make_header()]
-    seed_repo.upsert_many.return_value = 1
+    wfdb_mock.get_record_list.return_value = ["100", "101"]
+
+    def read_side_effect(record, pn_dir=None):
+        if record == "100":
+            raise OSError("bad")
+        return make_header()
+
+    wfdb_mock.rdheader.side_effect = read_side_effect
+    catalog = WfdbDatasetCatalog(session, sources=(source,), max_workers=1)
     on_progress = Mock()
 
     count = catalog.seed_from_physionet(on_progress=on_progress)
 
     assert count == 1
-    rows = seed_repo.upsert_many.call_args.args[0]
+    rows = upserted_batches[0]
     assert [row["record_id"] for row in rows] == ["101"]
     assert on_progress.call_args_list[-1] == call(
         current_source=None, processed=2, total=2, seeded_count=1, skipped_count=1
@@ -572,8 +647,9 @@ def test_seed_aborts_on_an_unexpected_header_error(catalog, seed_repo, wfdb_mock
     seed_repo.upsert_many.assert_not_called()
 
 
-def test_seed_reports_progress_for_every_record(catalog, seed_repo):
+def test_seed_reports_progress_for_every_record(session, source, seed_repo):
     """Ensure progress is reported at the start, after each record, and at the end."""
+    catalog = WfdbDatasetCatalog(session, sources=(source,), max_workers=1)
     on_progress = Mock()
 
     catalog.seed_from_physionet(on_progress=on_progress)
@@ -586,9 +662,13 @@ def test_seed_reports_progress_for_every_record(catalog, seed_repo):
     ]
 
 
-def test_seed_final_progress_uses_the_stored_count(catalog, seed_repo):
+def test_seed_final_progress_uses_the_stored_count(catalog, seed_repo, upserted_batches):
     """Ensure the last progress report carries the count returned by the repository."""
-    seed_repo.upsert_many.return_value = 5
+    def return_five(rows):
+        upserted_batches.append([dict(row) for row in rows])
+        return 5
+
+    seed_repo.upsert_many.side_effect = return_five
     on_progress = Mock()
 
     catalog.seed_from_physionet(on_progress=on_progress)
@@ -606,13 +686,13 @@ def test_seed_with_explicit_sources_ignores_the_configured_ones(catalog, seed_re
 
 
 def test_seed_without_sources_stores_nothing(catalog, repo, wfdb_mock):
-    """Ensure an empty source list produces an empty upsert and a zero-total report."""
+    """Ensure an empty source list skips upsert and reports a zero-total run."""
     on_progress = Mock()
 
     count = catalog.seed_from_physionet(sources=(), on_progress=on_progress)
 
     assert count == 0
-    repo.upsert_many.assert_called_once_with([])
+    repo.upsert_many.assert_not_called()
     wfdb_mock.get_record_list.assert_not_called()
     assert on_progress.call_args_list == [
         call(current_source=None, processed=0, total=0, seeded_count=0, skipped_count=0),

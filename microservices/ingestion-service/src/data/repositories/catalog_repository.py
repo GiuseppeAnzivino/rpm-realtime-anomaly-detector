@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 # Third party
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -41,6 +41,19 @@ class CatalogRepository:
         self._session = session
 
     #region Queries
+
+    def list_existing_keys(self) -> list[tuple[str, str]]:
+        """
+            Return (dataset_code, record_id) pairs already present in the catalog.
+
+            Returns:
+                List of existing (dataset_code, record_id) tuples.
+        """
+        statement = select(
+            DatasetCatalogRecord.dataset_code,
+            DatasetCatalogRecord.record_id,
+        )
+        return [(str(ds), str(rec)) for ds, rec in self._session.execute(statement).all()]
 
     def list_by_dataset(self, dataset_code: str) -> list[DatasetCatalogRecord]:
         """
@@ -100,7 +113,7 @@ class CatalogRepository:
 
     def upsert_many(self, rows: list[dict]) -> int:
         """
-            Insert new catalog records or update existing ones in one commit.
+            Insert new catalog records or update existing ones in a batch.
 
             Args:
                 rows: Dictionaries matching DatasetCatalogRecord columns.
@@ -126,8 +139,6 @@ class CatalogRepository:
         ]
 
         try:
-            # Se usi solo PostgreSQL puoi usare on_conflict_do_update;
-            # se usi anche SQLite nei test, un fallback o merge evita errori di dialetto.
             dialect_name = self._session.bind.dialect.name if self._session.bind else ""
             if dialect_name == "postgresql":
                 stmt = pg_insert(DatasetCatalogRecord).values(payload)
@@ -143,12 +154,25 @@ class CatalogRepository:
                 )
                 self._session.execute(stmt)
             else:
-                for item in payload:
-                    existing = self.get_by_dataset_and_record(
-                        item["dataset_code"], item["record_id"]
+                keys = [(item["dataset_code"], item["record_id"]) for item in payload]
+                existing_rows = self._session.scalars(
+                    select(DatasetCatalogRecord).where(
+                        tuple_(
+                            DatasetCatalogRecord.dataset_code,
+                            DatasetCatalogRecord.record_id,
+                        ).in_(keys)
                     )
+                ).all()
+                existing_by_key = {
+                    (row.dataset_code, row.record_id): row for row in existing_rows
+                }
+
+                to_add: list[DatasetCatalogRecord] = []
+                for item in payload:
+                    key = (item["dataset_code"], item["record_id"])
+                    existing = existing_by_key.get(key)
                     if existing is None:
-                        self._session.add(DatasetCatalogRecord(**item))
+                        to_add.append(DatasetCatalogRecord(**item))
                     else:
                         existing.dataset_name = item["dataset_name"]
                         existing.sample_rate_hz = item["sample_rate_hz"]
@@ -156,7 +180,10 @@ class CatalogRepository:
                         existing.signals = item["signals"]
                         existing.discovered_at = item["discovered_at"]
 
-            self._session.commit()
+                if to_add:
+                    self._session.add_all(to_add)
+
+            self._session.flush()
         except IntegrityError:
             self._session.rollback()
             raise
