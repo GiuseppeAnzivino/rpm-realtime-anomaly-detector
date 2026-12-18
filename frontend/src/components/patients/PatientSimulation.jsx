@@ -1,7 +1,7 @@
 /**
  * COMPONENT (PATIENT SIMULATION)
  * Description: Patient ingestion and simulation management section showing the patient table and operation cards.
- * Responsibility: Connects patient and catalog seed state from the usePatients hook to operation cards.
+ * Responsibility: Connects patient, clinician, and catalog seed state from the usePatients hook to operation cards.
  * Independence: Delegates state management and backend calls to usePatients and renders child cards without direct API calls.
  */
 
@@ -11,7 +11,9 @@
 import { usePatients } from "../../hooks/usePatients.js";
 
 // Components
+import AssignPatientCard from "./AssignPatientCard.jsx";
 import CatalogSeedBar from "./CatalogSeedBar.jsx";
+import PatientTable from "./PatientTable.jsx";
 import RegisterPatientCard from "./RegisterPatientCard.jsx";
 
 //#endregion
@@ -24,7 +26,21 @@ import RegisterPatientCard from "./RegisterPatientCard.jsx";
  * @returns {import("react").JSX.Element} The patient simulation management view.
  */
 export default function PatientSimulation() {
-  const { register, catalogSeed, records } = usePatients();
+  const {
+    patients = [],
+    loading = false,
+    loadError = "",
+    selectedId = null,
+    selected = null,
+    handleSelect = () => {},
+    reload = () => {},
+    register,
+    assign,
+    catalogSeed,
+    records,
+    clinicians = [],
+    isLoadingClinicians = false,
+  } = usePatients();
 
   return (
     <div className="accounts-layout">
@@ -39,9 +55,14 @@ export default function PatientSimulation() {
         />
       )}
 
-      <section className="card" aria-label="Patients">
-        <h3>Patients</h3>
-      </section>
+      <PatientTable
+        patients={patients}
+        loading={loading}
+        loadError={loadError}
+        selectedId={selectedId}
+        onSelect={handleSelect}
+        onRetry={reload}
+      />
 
       <div className="ops-grid">
         <RegisterPatientCard
@@ -59,9 +80,23 @@ export default function PatientSimulation() {
           isLoadingRecords={catalogSeed?.isLoadingRecords ?? false}
         />
 
-        <section className="card" aria-label="Assign patient">
-          <h3>Assign patient</h3>
-        </section>
+        {assign ? (
+          <AssignPatientCard
+            selectedPatient={selected}
+            clinicianId={assign.clinicianId}
+            setClinicianId={assign.setClinicianId}
+            assigning={assign.assigning}
+            error={assign.error}
+            assigned={assign.assigned}
+            onSubmit={assign.onSubmit}
+            clinicians={clinicians}
+            isLoadingClinicians={isLoadingClinicians}
+          />
+        ) : (
+          <section className="card" aria-label="Assign patient">
+            <h3>Assign patient</h3>
+          </section>
+        )}
 
         <section className="card" aria-label="Replay settings">
           <h3>Replay settings</h3>

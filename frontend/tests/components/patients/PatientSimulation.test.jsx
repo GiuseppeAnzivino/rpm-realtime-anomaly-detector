@@ -1,7 +1,7 @@
 /**
  * TEST SUITE (PATIENT SIMULATION)
- * Description: Integration tests for `PatientSimulation` rendering, catalog seeding, and patient creation flow.
- * Responsibility: Verifies presence of the patients table, catalog seed bar, and operation cards, and confirms seeding progress and patient creation flows.
+ * Description: Integration tests for `PatientSimulation` rendering, patients table, catalog seeding, patient creation, and clinician assignment flows.
+ * Responsibility: Verifies presence of the patients table, catalog seed bar, and operation cards, and confirms patients listing/selection/retry, seeding progress, patient creation, and active clinician dropdown assignment flows.
  * Independence: Uses Vitest, Testing Library, `user-event`, and mocked auth/ingestion modules.
  */
 
@@ -14,12 +14,45 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 // Component & Services Under Test
 import PatientSimulation from "../../../src/components/patients/PatientSimulation.jsx";
+import { listClinicians } from "../../../src/services/authService.js";
 import {
+  assignClinicianToPatient,
   createPatient,
   getRecordSeedProgress,
+  listPatients,
   listRecords,
   seedRecords,
 } from "../../../src/services/ingestionService.js";
+
+//#endregion
+
+//#region Fixtures
+
+const PATIENT_A = {
+  patient_id: "11111111-2222-3333-4444-555555555555",
+  label: "Patient Alpha",
+  dataset_source: "mitdb",
+  source_record: "100",
+  signals: ["MLII", "V5"],
+  ingestion_state: "IDLE",
+  registered_at: "2026-12-17T10:00:00Z",
+};
+
+const PATIENT_B = {
+  patient_id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+  label: "Patient Beta",
+  dataset_source: "mitdb",
+  source_record: "101",
+  signals: [],
+  ingestion_state: "RUNNING",
+  registered_at: "2026-12-17T11:30:00Z",
+};
+
+const CLINICIAN_ID = "99999999-8888-7777-6666-555555555555";
+
+const CLINICIANS = [
+  { user_id: CLINICIAN_ID, full_name: "Dr. Alice Smith", revoked_at: null },
+];
 
 //#endregion
 
@@ -29,8 +62,14 @@ vi.mock("../../../src/context/AuthContext.jsx", () => ({
   useAuth: () => ({ accessToken: "test-token", token: "test-token" }),
 }));
 
+vi.mock("../../../src/services/authService.js", () => ({
+  listClinicians: vi.fn(),
+}));
+
 vi.mock("../../../src/services/ingestionService.js", () => ({
+  assignClinicianToPatient: vi.fn(),
   createPatient: vi.fn(),
+  listPatients: vi.fn(),
   listRecords: vi.fn(),
   seedRecords: vi.fn(),
   getRecordSeedProgress: vi.fn(),
@@ -38,6 +77,8 @@ vi.mock("../../../src/services/ingestionService.js", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  listClinicians.mockResolvedValue(CLINICIANS);
+  listPatients.mockResolvedValue([]);
   listRecords.mockResolvedValue([
     { record: "100", dataset_source: "mitdb" },
   ]);
@@ -72,16 +113,132 @@ afterEach(() => {
 // Groups integration tests for PatientSimulation.
 describe("PatientSimulation", () => {
   // Checks that the patients heading, catalog seed bar, and operation cards render.
-  test("renders the patients table, catalog seed bar, and ingestion operation cards", () => {
+  test("renders the patients table, catalog seed bar, and ingestion operation cards", async () => {
     render(<PatientSimulation />);
 
     expect(screen.getByRole("heading", { name: "Patients" })).toBeInTheDocument();
+    expect(await screen.findByText("No patients yet.")).toBeInTheDocument();
     expect(
       screen.getByRole("region", { name: "Dataset catalog seeding" })
     ).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Register patient" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Assign patient" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Replay settings" })).toBeInTheDocument();
+  });
+
+  // Checks that a loading indicator appears while fetching patients and resolves to rows.
+  test("shows a loading message and then renders patient rows", async () => {
+    let resolvePatients;
+    listPatients.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePatients = resolve;
+        })
+    );
+
+    render(<PatientSimulation />);
+
+    expect(screen.getByText("Loading patients...")).toBeInTheDocument();
+
+    await act(async () => {
+      resolvePatients([PATIENT_A, PATIENT_B]);
+    });
+
+    expect(listPatients).toHaveBeenCalledWith("test-token");
+    const alphaRow = (await screen.findByText("Patient Alpha")).closest("tr");
+    expect(alphaRow).toBeInTheDocument();
+    expect(within(alphaRow).getByText("11111111")).toBeInTheDocument();
+    expect(within(alphaRow).getByText("MLII, V5")).toBeInTheDocument();
+    expect(within(alphaRow).getByText("idle")).toBeInTheDocument();
+    expect(screen.getByText("Patient Beta")).toBeInTheDocument();
+    expect(screen.queryByText("Loading patients...")).not.toBeInTheDocument();
+  });
+
+  // Checks that clicking a patient row marks it as selected.
+  test("selects a patient row when clicked", async () => {
+    const user = userEvent.setup();
+    listPatients.mockResolvedValue([PATIENT_A, PATIENT_B]);
+
+    render(<PatientSimulation />);
+
+    const row = (await screen.findByText("Patient Alpha")).closest("tr");
+    expect(row).not.toHaveClass("selected");
+
+    await user.click(row);
+
+    expect(row).toHaveClass("selected");
+  });
+
+  // Checks that selecting a patient enables assignment and submits selected clinician from dropdown to assignClinicianToPatient.
+  test("assigns a clinician from dropdown to the selected patient and displays feedback", async () => {
+    const user = userEvent.setup();
+    listPatients.mockResolvedValue([PATIENT_A, PATIENT_B]);
+    assignClinicianToPatient.mockResolvedValue({
+      patient_id: PATIENT_A.patient_id,
+      clinician_id: CLINICIAN_ID,
+    });
+
+    render(<PatientSimulation />);
+
+    const assignSection = within(
+      screen.getByRole("region", { name: "Assign patient" })
+    );
+    const clinicianSelect = await assignSection.findByLabelText(/^clinician$/i);
+    expect(clinicianSelect).toBeDisabled();
+
+    const row = (await screen.findByText("Patient Alpha")).closest("tr");
+    await user.click(row);
+
+    await vi.waitFor(() => {
+      expect(clinicianSelect).toBeEnabled();
+    });
+    expect(
+      assignSection.getByText("Selected patient: Patient Alpha")
+    ).toBeInTheDocument();
+
+    await user.selectOptions(clinicianSelect, CLINICIAN_ID);
+    await user.click(assignSection.getByRole("button", { name: /^assign$/i }));
+
+    expect(assignClinicianToPatient).toHaveBeenCalledTimes(1);
+    expect(assignClinicianToPatient).toHaveBeenCalledWith(
+      "test-token",
+      PATIENT_A.patient_id,
+      CLINICIAN_ID
+    );
+    expect(await assignSection.findByRole("status")).toHaveTextContent(
+      CLINICIAN_ID
+    );
+  });
+
+  // Checks error alert messages across failure statuses when loading patients.
+  test.each([
+    [401, /session|expired|unauthorized/i],
+    [403, /permission|forbidden/i],
+    [0, /reach|network|server|load patients/i],
+    [500, /unable to load patients|server|error/i],
+  ])("shows an error alert when listing patients fails with status %i", async (status, matcher) => {
+    listPatients.mockRejectedValue(Object.assign(new Error("Request failed"), { status }));
+
+    render(<PatientSimulation />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(matcher);
+  });
+
+  // Checks that clicking Retry after a patient load failure re-fetches and renders rows.
+  test("retries loading patients when Retry is clicked", async () => {
+    const user = userEvent.setup();
+    listPatients
+      .mockRejectedValueOnce(Object.assign(new Error("Network error"), { status: 0 }))
+      .mockResolvedValue([PATIENT_A]);
+
+    render(<PatientSimulation />);
+
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByText("Patient Alpha")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(listPatients).toHaveBeenCalledTimes(2);
   });
 
   // Checks that clicking the seed button starts seeding, polls progress, and completes.
@@ -168,7 +325,9 @@ describe("PatientSimulation", () => {
     );
     await user.selectOptions(registerSection.getByLabelText(/dataset/i), "mitdb");
     await user.selectOptions(registerSection.getByLabelText(/record/i), "100");
-    await user.click(registerSection.getByRole("button", { name: /register/i }));
+    await user.click(
+      registerSection.getByRole("button", { name: /register/i })
+    );
 
     expect(
       await registerSection.findByText(/duplicate/i)

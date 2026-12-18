@@ -101,6 +101,15 @@
 | `disables the revoke buttons while the request is in progress` | Checks that Confirm revoke and Cancel are disabled with "Revoking..." while the request is in progress. |
 | `selecting another row closes the revoke confirmation` | Checks that selecting another row dismisses an open revocation confirmation prompt. |
 
+### `components/patients/AssignPatientCard.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `AssignPatientCard (unit) > disables controls when no patient is selected and does not render Unassign` | Checks that select and submit button are disabled when no patient is selected and no Unassign button is rendered. |
+| `AssignPatientCard (unit) > includes only active clinicians in dropdown and calls setClinicianId and onSubmit` | Checks that clinician dropdown includes only active clinicians, populates options, and calls setClinicianId and onSubmit. |
+| `AssignPatientCard (unit) > disables select while loading clinicians or when no active clinicians are available` | Checks that select stays disabled while clinicians are loading or when no active clinicians are available. |
+| `AssignPatientCard (unit) > renders error alert, assigned status, and assigning loading state` | Checks error alert rendering, assigned status, and assigning loading state. |
+
 ### `components/patients/CatalogSeedBar.test.jsx`
 
 | Test | Description |
@@ -116,9 +125,24 @@
 | Test | Description |
 | --- | --- |
 | `PatientSimulation > renders the patients table, catalog seed bar, and ingestion operation cards` | Checks that the patients heading, catalog seed bar, and operation cards render. |
+| `PatientSimulation > shows a loading message and then renders patient rows` | Checks that a loading indicator appears while fetching patients and resolves to rows. |
+| `PatientSimulation > selects a patient row when clicked` | Checks that clicking a patient row marks it as selected. |
+| `PatientSimulation > assigns a clinician from dropdown to the selected patient and displays feedback` | Checks that selecting a patient enables assignment and submits selected clinician from dropdown to assignClinicianToPatient. |
+| `PatientSimulation > shows an error alert when listing patients fails with status %i` | Checks error alert messages across failure statuses when loading patients. |
+| `PatientSimulation > retries loading patients when Retry is clicked` | Checks that clicking Retry after a patient load failure re-fetches and renders rows. |
 | `PatientSimulation > triggers catalog seeding and updates progress until completed` | Checks that clicking the seed button starts seeding, polls progress, and completes. |
 | `PatientSimulation > registers a patient and displays success feedback` | Checks that submitting the register form creates a patient in IDLE state and shows feedback. |
 | `PatientSimulation > displays an error message when patient identifier already exists` | Checks that duplicate patient (409) displays a clear error message. |
+
+### `components/patients/PatientTable.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `PatientTable > shows a loading message when loading is true` | Checks that a loading message is shown while patients are being fetched. |
+| `PatientTable > shows a message when there are no patients` | Checks that an empty state message renders when there are no patients. |
+| `PatientTable > renders patient rows with signals and state badges` | Checks that patient rows, truncated IDs, formatted signals, and ingestion badges render. |
+| `PatientTable > shows an error alert and triggers onRetry when Retry is clicked` | Checks that an error alert and Retry button render when loadError is provided. |
+| `PatientTable > calls onSelect and marks the selected row` | Checks that clicking a row invokes onSelect with that patient and highlights the selected row. |
 
 ### `components/patients/RegisterPatientCard.test.jsx`
 
@@ -192,6 +216,14 @@
 | `sets loadError when loading fails` | Checks that a 500 error from listClinicians populates loadError after loading finishes. |
 | `computes selected, canEdit and canDelete from selectedId` | Checks that changing selectedId updates selected and sets canEdit/canDelete according to clinician status. |
 
+### `hooks/usePatientAssign.test.js`
+
+| Test | Description |
+| --- | --- |
+| `usePatientAssign > blocks assignment when patientId or clinicianId is missing` | Checks that submitting without a selected patient or clinician sets an error and skips API and callback. |
+| `usePatientAssign > assigns clinician, resets input, stores assigned info, and calls onCompleted` | Checks that valid submission assigns the clinician, stores assigned info, clears input, and calls onCompleted. |
+| `usePatientAssign > sets error when assignment fails` | Checks that a 404 error from assignClinicianToPatient sets the mapped error message. |
+
 ### `hooks/usePatientCreate.test.js`
 
 | Test | Description |
@@ -200,11 +232,21 @@
 | `usePatientCreate > creates patient, resets form fields, stores created info and reloads` | Checks that valid submission creates the patient, stores created info, clears fields, and reloads. |
 | `usePatientCreate > sets error when create fails` | Checks that a 409 conflict error from createPatient populates the duplicate-patient error state. |
 
+### `hooks/usePatientList.test.js`
+
+| Test | Description |
+| --- | --- |
+| `loads patients and exposes accessToken and reload` | Checks that usePatientsList loads patients initially, exposes accessToken, and refreshes state on reload. |
+| `sets loadError when loading fails` | Checks that an error from listPatients populates loadError after loading finishes. |
+| `computes selected from selectedId` | Checks that changing selectedId updates selected to the matching patient or undefined when cleared. |
+
 ### `hooks/usePatients.test.js`
 
 | Test | Description |
 | --- | --- |
-| `usePatients > exposes initial state, loads catalog records, and delegates patient registration` | Checks initial state, catalog records loading, and that submitting register updates state and calls createPatient. |
+| `usePatients > exposes initial state, loads catalog records and clinicians, and delegates patient registration` | Checks initial state, catalog records and clinicians loading, and that submitting register updates state and calls createPatient. |
+| `usePatients > loads patients, supports selection via handleSelect, and reloads on demand` | Checks that patients load, handleSelect updates selection, and reload re-fetches patients. |
+| `usePatients > delegates clinician assignment for the selected patient` | Checks that assign delegates assignment using the selected patient ID and reloads patients. |
 
 ### `pages/AdminPage.test.jsx`
 
@@ -279,6 +321,8 @@
 | --- | --- |
 | `listRecords > requests /api/ingestion/records with the bearer token and returns records` | Checks that listRecords sends GET with Bearer auth and returns the record list. |
 | `listRecords > throws an IngestionError when listing records fails` | Checks that non-OK responses throw an IngestionError with status and detail. |
+| `listPatients > requests /api/ingestion/patients with the bearer token and returns patients` | Checks that listPatients sends GET with Bearer auth and returns the patient list. |
+| `listPatients > throws an IngestionError when listing patients fails` | Checks that non-OK responses throw an IngestionError with status and detail. |
 | `seedRecords and getRecordSeedProgress > posts to /api/ingestion/records/seed with the bearer token and returns progress` | Checks that seedRecords sends POST /api/ingestion/records/seed with Bearer auth. |
 | `seedRecords and getRecordSeedProgress > gets /api/ingestion/records/seed with the bearer token and returns progress` | Checks that getRecordSeedProgress sends GET /api/ingestion/records/seed with Bearer auth. |
 | `seedRecords and getRecordSeedProgress > throws an IngestionError when seed requests are forbidden` | Checks that unauthorized/forbidden responses throw IngestionError with status. |
@@ -290,6 +334,11 @@
 | `createPatient > throws an IngestionError with status 503 when dataset file is unreadable` | Checks that a 503 response throws an IngestionError when the record file is unreadable. |
 | `createPatient > uses a generic message when the error body is not JSON` | Checks that non-JSON error responses preserve status and fall back to "Request failed". |
 | `createPatient > reports status 0 when the gateway is unreachable` | Checks that a network rejection produces an IngestionError with status 0. |
+| `assignments > posts clinician_id with bearer token and returns created assignment` | Checks that assignClinicianToPatient posts clinician_id to /api/ingestion/assignments/patients/{patientId}. |
+| `assignments > throws an IngestionError when assigning a clinician fails` | Checks that non-OK responses during assignment throw IngestionError. |
+| `assignments > deletes assignment with bearer token and returns null on 204` | Checks that unassignClinicianFromPatient sends DELETE and returns null on 204. |
+| `assignments > fetches clinician assignments with bearer token` | Checks that listAssignmentsForClinician requests assignments for the given clinician. |
+| `assignments > fetches patients assigned to a clinician with bearer token` | Checks that listPatientsForClinician requests patients assigned to the given clinician. |
 
 ### `utils/clinicians/errorMessage.test.js`
 

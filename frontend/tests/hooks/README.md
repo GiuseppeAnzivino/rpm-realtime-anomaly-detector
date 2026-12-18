@@ -53,6 +53,14 @@
 | `sets loadError when loading fails` | Checks that a 500 error from listClinicians populates loadError after loading finishes. |
 | `computes selected, canEdit and canDelete from selectedId` | Checks that changing selectedId updates selected and sets canEdit/canDelete according to clinician status. |
 
+### `usePatientAssign.test.js`
+
+| Test | Description |
+| --- | --- |
+| `usePatientAssign > blocks assignment when patientId or clinicianId is missing` | Checks that submitting without a selected patient or clinician sets an error and skips API and callback. |
+| `usePatientAssign > assigns clinician, resets input, stores assigned info, and calls onCompleted` | Checks that valid submission assigns the clinician, stores assigned info, clears input, and calls onCompleted. |
+| `usePatientAssign > sets error when assignment fails` | Checks that a 404 error from assignClinicianToPatient sets the mapped error message. |
+
 ### `usePatientCreate.test.js`
 
 | Test | Description |
@@ -61,10 +69,20 @@
 | `usePatientCreate > creates patient, resets form fields, stores created info and reloads` | Checks that valid submission creates the patient, stores created info, clears fields, and reloads. |
 | `usePatientCreate > sets error when create fails` | Checks that a 409 conflict error from createPatient populates the duplicate-patient error state. |
 
+### `usePatientList.test.js`
+
+| Test | Description |
+| --- | --- |
+| `loads patients and exposes accessToken and reload` | Checks that usePatientsList loads patients initially, exposes accessToken, and refreshes state on reload. |
+| `sets loadError when loading fails` | Checks that an error from listPatients populates loadError after loading finishes. |
+| `computes selected from selectedId` | Checks that changing selectedId updates selected to the matching patient or undefined when cleared. |
+
 ### `usePatients.test.js`
 
 | Test | Description |
 | --- | --- |
-| `usePatients > exposes initial state, loads catalog records, and delegates patient registration` | Checks initial state, catalog records loading, and that submitting register updates state and calls createPatient. |
+| `usePatients > exposes initial state, loads catalog records and clinicians, and delegates patient registration` | Checks initial state, catalog records and clinicians loading, and that submitting register updates state and calls createPatient. |
+| `usePatients > loads patients, supports selection via handleSelect, and reloads on demand` | Checks that patients load, handleSelect updates selection, and reload re-fetches patients. |
+| `usePatients > delegates clinician assignment for the selected patient` | Checks that assign delegates assignment using the selected patient ID and reloads patients. |
 
 <!-- AUTO-GENERATED:END -->

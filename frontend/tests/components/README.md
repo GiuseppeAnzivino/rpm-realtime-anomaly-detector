@@ -101,6 +101,15 @@
 | `disables the revoke buttons while the request is in progress` | Checks that Confirm revoke and Cancel are disabled with "Revoking..." while the request is in progress. |
 | `selecting another row closes the revoke confirmation` | Checks that selecting another row dismisses an open revocation confirmation prompt. |
 
+### `patients/AssignPatientCard.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `AssignPatientCard (unit) > disables controls when no patient is selected and does not render Unassign` | Checks that select and submit button are disabled when no patient is selected and no Unassign button is rendered. |
+| `AssignPatientCard (unit) > includes only active clinicians in dropdown and calls setClinicianId and onSubmit` | Checks that clinician dropdown includes only active clinicians, populates options, and calls setClinicianId and onSubmit. |
+| `AssignPatientCard (unit) > disables select while loading clinicians or when no active clinicians are available` | Checks that select stays disabled while clinicians are loading or when no active clinicians are available. |
+| `AssignPatientCard (unit) > renders error alert, assigned status, and assigning loading state` | Checks error alert rendering, assigned status, and assigning loading state. |
+
 ### `patients/CatalogSeedBar.test.jsx`
 
 | Test | Description |
@@ -116,9 +125,24 @@
 | Test | Description |
 | --- | --- |
 | `PatientSimulation > renders the patients table, catalog seed bar, and ingestion operation cards` | Checks that the patients heading, catalog seed bar, and operation cards render. |
+| `PatientSimulation > shows a loading message and then renders patient rows` | Checks that a loading indicator appears while fetching patients and resolves to rows. |
+| `PatientSimulation > selects a patient row when clicked` | Checks that clicking a patient row marks it as selected. |
+| `PatientSimulation > assigns a clinician from dropdown to the selected patient and displays feedback` | Checks that selecting a patient enables assignment and submits selected clinician from dropdown to assignClinicianToPatient. |
+| `PatientSimulation > shows an error alert when listing patients fails with status %i` | Checks error alert messages across failure statuses when loading patients. |
+| `PatientSimulation > retries loading patients when Retry is clicked` | Checks that clicking Retry after a patient load failure re-fetches and renders rows. |
 | `PatientSimulation > triggers catalog seeding and updates progress until completed` | Checks that clicking the seed button starts seeding, polls progress, and completes. |
 | `PatientSimulation > registers a patient and displays success feedback` | Checks that submitting the register form creates a patient in IDLE state and shows feedback. |
 | `PatientSimulation > displays an error message when patient identifier already exists` | Checks that duplicate patient (409) displays a clear error message. |
+
+### `patients/PatientTable.test.jsx`
+
+| Test | Description |
+| --- | --- |
+| `PatientTable > shows a loading message when loading is true` | Checks that a loading message is shown while patients are being fetched. |
+| `PatientTable > shows a message when there are no patients` | Checks that an empty state message renders when there are no patients. |
+| `PatientTable > renders patient rows with signals and state badges` | Checks that patient rows, truncated IDs, formatted signals, and ingestion badges render. |
+| `PatientTable > shows an error alert and triggers onRetry when Retry is clicked` | Checks that an error alert and Retry button render when loadError is provided. |
+| `PatientTable > calls onSelect and marks the selected row` | Checks that clicking a row invokes onSelect with that patient and highlights the selected row. |
 
 ### `patients/RegisterPatientCard.test.jsx`
 

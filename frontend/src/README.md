@@ -66,6 +66,15 @@
 | --- | --- |
 | `RevokeClinicianCard` | Render the card form used to revoke a selected clinician account. |
 
+### `components/patients/AssignPatientCard.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `getClinicianId` | ⚠️ *Commento mancante* |
+| `getClinicianLabel` | ⚠️ *Commento mancante* |
+| `isActiveClinician` | ⚠️ *Commento mancante* |
+| `AssignPatientCard` | Render the card form used to assign an active clinician to a selected patient. |
+
 ### `components/patients/CatalogSeedBar.jsx`
 
 | Function / Component / Method | Description |
@@ -78,6 +87,15 @@
 | Function / Component / Method | Description |
 | --- | --- |
 | `PatientSimulation` | Render the patient ingestion and simulation layout with operation cards. |
+
+### `components/patients/PatientTable.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `ingestionStateOf` | Normalize the ingestion state label for display and badge styling. |
+| `formatSignals` | Format signal channel codes for compact display in the table. |
+| `formatDate` | Format an ISO date string for display, or a dash when missing. |
+| `PatientTable` | Render the patients table inside a card container. |
 
 ### `components/patients/RegisterPatientCard.jsx`
 
@@ -138,17 +156,30 @@
 | --- | --- |
 | `useCliniciansList` | Manage clinician account list state, selection, permissions, and reload lifecycle. |
 
+### `hooks/usePatientAssign.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `usePatientAssign` | Manage state and submission logic for assigning a clinician to a patient. |
+
 ### `hooks/usePatientCreate.js`
 
 | Function / Component / Method | Description |
 | --- | --- |
 | `usePatientCreate` | Manage state and submission logic for creating a new patient in IDLE state. |
 
+### `hooks/usePatientList.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `listPatientsErrorMessage` | Format a patient list error into a readable alert message. |
+| `usePatientsList` | Manage registered patient list state, selection, and reload lifecycle. |
+
 ### `hooks/usePatients.js`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `usePatients` | Coordinate patient ingestion state, catalog records, and sub-hook controllers. |
+| `usePatients` | Coordinate patient ingestion state, catalog records, available clinicians, and sub-hook controllers. |
 
 ### `pages/AdminPage.jsx`
 
@@ -196,13 +227,18 @@
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `IngestionError` | - Error raised when a patient ingestion or simulation request fails. |
-| `IngestionError.constructor` | - Create a new IngestionError instance with a message and HTTP or transport status. |
-| `request` | - Send an HTTP request to the /api/ingestion backend and return parsed JSON or null. |
-| `listRecords` | - List all available dataset records in the ingestion catalog. |
-| `seedRecords` | - Trigger background seeding of the dataset record catalog. |
-| `getRecordSeedProgress` | - Fetch the current progress snapshot of the background catalog seeding job. |
-| `createPatient` | - Create a new patient for ingestion in IDLE state. |
+| `IngestionError` | Error raised when a patient ingestion, assignment, or simulation request fails. |
+| `IngestionError.constructor` | Create a new IngestionError instance with a message and HTTP or transport status. |
+| `request` | Send an HTTP request to the /api/ingestion backend and return parsed JSON or null. |
+| `listRecords` | List all available dataset records in the ingestion catalog. |
+| `seedRecords` | Trigger background seeding of the dataset record catalog. |
+| `getRecordSeedProgress` | Fetch the current progress snapshot of the background catalog seeding job. |
+| `createPatient` | Create a new patient for ingestion in IDLE state. |
+| `listPatients` | List all registered patients in the ingestion service. |
+| `assignClinicianToPatient` | Assign a clinician to an existing patient. |
+| `unassignClinicianFromPatient` | Remove a clinician-to-patient assignment. |
+| `listAssignmentsForClinician` | List assignments for a given clinician. |
+| `listPatientsForClinician` | List patients assigned to a given clinician. |
 
 ### `utils/clinicians/errorMessage.js`
 

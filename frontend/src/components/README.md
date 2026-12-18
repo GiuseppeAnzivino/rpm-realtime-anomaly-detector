@@ -60,6 +60,15 @@
 | --- | --- |
 | `RevokeClinicianCard` | Render the card form used to revoke a selected clinician account. |
 
+### `patients/AssignPatientCard.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `getClinicianId` | ⚠️ *Commento mancante* |
+| `getClinicianLabel` | ⚠️ *Commento mancante* |
+| `isActiveClinician` | ⚠️ *Commento mancante* |
+| `AssignPatientCard` | Render the card form used to assign an active clinician to a selected patient. |
+
 ### `patients/CatalogSeedBar.jsx`
 
 | Function / Component / Method | Description |
@@ -72,6 +81,15 @@
 | Function / Component / Method | Description |
 | --- | --- |
 | `PatientSimulation` | Render the patient ingestion and simulation layout with operation cards. |
+
+### `patients/PatientTable.jsx`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `ingestionStateOf` | Normalize the ingestion state label for display and badge styling. |
+| `formatSignals` | Format signal channel codes for compact display in the table. |
+| `formatDate` | Format an ISO date string for display, or a dash when missing. |
+| `PatientTable` | Render the patients table inside a card container. |
 
 ### `patients/RegisterPatientCard.jsx`
 
