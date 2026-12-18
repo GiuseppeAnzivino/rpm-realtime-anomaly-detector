@@ -15,6 +15,7 @@ import pytest
 import exceptions
 from exceptions import (
     DataLayerError,
+    DuplicateAssignmentError,
     DuplicatePatientError,
     PatientNotFoundError,
     data_layer_errors,
@@ -38,13 +39,22 @@ def test_patient_not_found_error_is_a_data_layer_error():
     """Verify that PatientNotFoundError inherits from DataLayerError."""
     assert issubclass(PatientNotFoundError, DataLayerError)
 
+def test_duplicate_assignment_error_is_a_data_layer_error():
+    """Verify that DuplicateAssignmentError inherits from DataLayerError."""
+    assert issubclass(DuplicateAssignmentError, DataLayerError)
+
 #endregion
 
 #region Message Tests
 
 @pytest.mark.parametrize(
     "error_class",
-    [DataLayerError, DuplicatePatientError, PatientNotFoundError],
+    [
+        DataLayerError,
+        DuplicateAssignmentError,
+        DuplicatePatientError,
+        PatientNotFoundError,
+    ],
 )
 def test_errors_keep_their_message(error_class):
     """Verify that the message given at creation is preserved."""
@@ -56,7 +66,12 @@ def test_errors_keep_their_message(error_class):
 
 @pytest.mark.parametrize(
     "name",
-    ["DataLayerError", "DuplicatePatientError", "PatientNotFoundError"],
+    [
+        "DataLayerError",
+        "DuplicateAssignmentError",
+        "DuplicatePatientError",
+        "PatientNotFoundError",
+    ],
 )
 def test_package_reexports_the_same_classes(name):
     """Verify that the package exposes the very classes defined in the module."""

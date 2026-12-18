@@ -6,6 +6,7 @@
 
 from exceptions.data_layer_errors import (
     DataLayerError,
+    DuplicateAssignmentError,
     DuplicatePatientError,
     PatientNotFoundError,
 )
@@ -18,6 +19,7 @@ from exceptions.dataset_errors import (
 
 __all__ = [
     "DataLayerError",
+    "DuplicateAssignmentError",
     "DuplicatePatientError",
     "PatientNotFoundError",
     "DatasetError",

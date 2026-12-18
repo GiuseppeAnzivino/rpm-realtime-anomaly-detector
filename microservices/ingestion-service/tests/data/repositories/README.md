@@ -28,7 +28,7 @@
 | Test | Description |
 | --- | --- |
 | `test_assign_persists_assignment_with_timestamp` | Verify that assigning a clinician creates a persisted PatientAssignment. |
-| `test_assign_duplicate_pair_raises_integrity_error_and_leaves_session_usable` | Verify that assigning the same clinician twice to a patient raises IntegrityError. |
+| `test_assign_duplicate_pair_raises_duplicate_assignment_error_and_leaves_session_usable` | Verify that assigning the same clinician twice to a patient raises DuplicateAssignmentError. |
 | `test_assign_unknown_patient_raises_integrity_error` | Verify that assigning a clinician to a non-existent patient fails on FK. |
 | `test_unassign_removes_existing_assignment_and_returns_true` | Verify that unassign deletes an existing assignment and returns True. |
 | `test_unassign_missing_assignment_returns_false` | Verify that unassign returns False when no assignment exists. |

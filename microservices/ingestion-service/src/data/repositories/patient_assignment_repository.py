@@ -20,6 +20,9 @@ from sqlalchemy.orm import Session
 # Data layer
 from data.models import PatientAssignment
 
+# Exception
+from exceptions import DuplicateAssignmentError
+
 # endregion
 
 # region Patient Assignment Repository
@@ -56,8 +59,14 @@ class PatientAssignmentRepository:
                 The persisted PatientAssignment instance.
 
             Raises:
-                IntegrityError: If the pair is already assigned or the patient does not exist.
+                DuplicateAssignmentError: If the clinician is already assigned to the patient.
+                IntegrityError: If another database constraint is violated (e.g., patient does not exist).
         """
+        if self.exists(patient_id, clinician_id):
+            raise DuplicateAssignmentError(
+                f"Patient {patient_id} is already assigned to clinician {clinician_id}."
+            )
+
         assignment = PatientAssignment(
             patient_id=patient_id,
             clinician_id=clinician_id,
@@ -65,8 +74,12 @@ class PatientAssignmentRepository:
         self._session.add(assignment)
         try:
             self._session.commit()
-        except IntegrityError:
+        except IntegrityError as exc:
             self._session.rollback()
+            if self.exists(patient_id, clinician_id):
+                raise DuplicateAssignmentError(
+                    f"Patient {patient_id} is already assigned to clinician {clinician_id}."
+                ) from exc
             raise
         self._session.refresh(assignment)
         return assignment

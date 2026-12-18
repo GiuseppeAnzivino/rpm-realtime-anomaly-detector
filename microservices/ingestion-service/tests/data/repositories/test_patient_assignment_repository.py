@@ -23,6 +23,9 @@ from data.enums import IngestionState
 from data.models import Base, Patient, PatientAssignment
 from data.repositories.patient_assignment_repository import PatientAssignmentRepository
 
+# Exception
+from exceptions import DuplicateAssignmentError
+
 # endregion
 
 # region Fixtures
@@ -109,16 +112,16 @@ def test_assign_persists_assignment_with_timestamp(
     assert repository.exists(patient.patient_id, clinician_id) is True
 
 
-def test_assign_duplicate_pair_raises_integrity_error_and_leaves_session_usable(
+def test_assign_duplicate_pair_raises_duplicate_assignment_error_and_leaves_session_usable(
     repository: PatientAssignmentRepository,
     build_patient,
 ):
-    """Verify that assigning the same clinician twice to a patient raises IntegrityError."""
+    """Verify that assigning the same clinician twice to a patient raises DuplicateAssignmentError."""
     patient = build_patient(label="Luigi Verdi")
     clinician_id = uuid.uuid4()
     repository.assign(patient.patient_id, clinician_id)
 
-    with pytest.raises(IntegrityError):
+    with pytest.raises(DuplicateAssignmentError):
         repository.assign(patient.patient_id, clinician_id)
 
     # Repository/session remains usable after rollback

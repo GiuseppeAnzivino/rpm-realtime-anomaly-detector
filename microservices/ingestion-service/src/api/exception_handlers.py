@@ -1,12 +1,12 @@
 """API LAYER (EXCEPTION HANDLERS)
     Description: Translation of the application exceptions into HTTP responses.
-    Responsibility: Maps record not found and patient not found to 404, unreadable record to 503, invalid signal selection to 422 and duplicate label to 409, without exposing internal details.
+    Responsibility: Maps record not found and patient not found to 404, unreadable record to 503, invalid signal selection to 422, and duplicate label or assignment to 409, without exposing internal details.
     Independence: Depends only on FastAPI and on the application exceptions.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Third party
 from fastapi import FastAPI, Request
@@ -16,14 +16,16 @@ from fastapi.responses import JSONResponse
 from exceptions import (
     DatasetRecordNotFoundError,
     DatasetUnreadableError,
+    DuplicateAssignmentError,
     DuplicatePatientError,
     InvalidSignalSelectionError,
     PatientNotFoundError,
 )
 
-#endregion
+# endregion
 
-#region Handlers
+# region Handlers
+
 
 def _build_handler(status_code: int, detail: str | None = None):
     """Build a handler that answers with a fixed status and detail.
@@ -52,6 +54,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(PatientNotFoundError, _build_handler(404, "Patient not found"))
     app.add_exception_handler(DatasetUnreadableError, _build_handler(503, "Dataset record unavailable"))
     app.add_exception_handler(InvalidSignalSelectionError, _build_handler(422))
+    app.add_exception_handler(DuplicateAssignmentError,_build_handler(409, "This patient is already assigned to the selected clinician"))
     app.add_exception_handler(DuplicatePatientError, _build_handler(409, "A patient with this label already exists"))
 
-#endregion
+# endregion
