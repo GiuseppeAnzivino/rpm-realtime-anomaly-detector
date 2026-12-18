@@ -45,16 +45,29 @@
 | --- | --- |
 | `useCliniciansList` | Manage clinician account list state, selection, permissions, and reload lifecycle. |
 
+### `usePatientAssign.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `usePatientAssign` | Manage state and submission logic for assigning a clinician to a patient. |
+
 ### `usePatientCreate.js`
 
 | Function / Component / Method | Description |
 | --- | --- |
 | `usePatientCreate` | Manage state and submission logic for creating a new patient in IDLE state. |
 
+### `usePatientList.js`
+
+| Function / Component / Method | Description |
+| --- | --- |
+| `listPatientsErrorMessage` | Format a patient list error into a readable alert message. |
+| `usePatientsList` | Manage registered patient list state, selection, and reload lifecycle. |
+
 ### `usePatients.js`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `usePatients` | Coordinate patient ingestion state, catalog records, and sub-hook controllers. |
+| `usePatients` | Coordinate patient ingestion state, catalog records, available clinicians, and sub-hook controllers. |
 
 <!-- AUTO-GENERATED:END -->

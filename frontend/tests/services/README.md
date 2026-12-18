@@ -41,6 +41,8 @@
 | --- | --- |
 | `listRecords > requests /api/ingestion/records with the bearer token and returns records` | Checks that listRecords sends GET with Bearer auth and returns the record list. |
 | `listRecords > throws an IngestionError when listing records fails` | Checks that non-OK responses throw an IngestionError with status and detail. |
+| `listPatients > requests /api/ingestion/patients with the bearer token and returns patients` | Checks that listPatients sends GET with Bearer auth and returns the patient list. |
+| `listPatients > throws an IngestionError when listing patients fails` | Checks that non-OK responses throw an IngestionError with status and detail. |
 | `seedRecords and getRecordSeedProgress > posts to /api/ingestion/records/seed with the bearer token and returns progress` | Checks that seedRecords sends POST /api/ingestion/records/seed with Bearer auth. |
 | `seedRecords and getRecordSeedProgress > gets /api/ingestion/records/seed with the bearer token and returns progress` | Checks that getRecordSeedProgress sends GET /api/ingestion/records/seed with Bearer auth. |
 | `seedRecords and getRecordSeedProgress > throws an IngestionError when seed requests are forbidden` | Checks that unauthorized/forbidden responses throw IngestionError with status. |
@@ -52,5 +54,10 @@
 | `createPatient > throws an IngestionError with status 503 when dataset file is unreadable` | Checks that a 503 response throws an IngestionError when the record file is unreadable. |
 | `createPatient > uses a generic message when the error body is not JSON` | Checks that non-JSON error responses preserve status and fall back to "Request failed". |
 | `createPatient > reports status 0 when the gateway is unreachable` | Checks that a network rejection produces an IngestionError with status 0. |
+| `assignments > posts clinician_id with bearer token and returns created assignment` | Checks that assignClinicianToPatient posts clinician_id to /api/ingestion/assignments/patients/{patientId}. |
+| `assignments > throws an IngestionError when assigning a clinician fails` | Checks that non-OK responses during assignment throw IngestionError. |
+| `assignments > deletes assignment with bearer token and returns null on 204` | Checks that unassignClinicianFromPatient sends DELETE and returns null on 204. |
+| `assignments > fetches clinician assignments with bearer token` | Checks that listAssignmentsForClinician requests assignments for the given clinician. |
+| `assignments > fetches patients assigned to a clinician with bearer token` | Checks that listPatientsForClinician requests patients assigned to the given clinician. |
 
 <!-- AUTO-GENERATED:END -->
