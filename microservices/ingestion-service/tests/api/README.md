@@ -22,5 +22,6 @@
 | `test_unknown_signal_answers_422` | Verify that a signal absent from the record answers 422 naming the signal. |
 | `test_duplicate_label_answers_409` | Verify that a label already used, ignoring case and spaces, answers 409. |
 | `test_assign_to_unknown_patient_answers_404` | Verify that assigning a clinician to a non-existent patient answers 404. |
+| `test_duplicate_assignment_answers_409` | Verify that assigning the same clinician twice to a patient answers 409. |
 
 <!-- AUTO-GENERATED:END -->

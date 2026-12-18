@@ -74,4 +74,30 @@ def test_assign_to_unknown_patient_answers_404(client):
     assert response.status_code == 404
     assert response.json() == {"detail": "Patient not found"}
 
+def test_duplicate_assignment_answers_409(client):
+    """Verify that assigning the same clinician twice to a patient answers 409."""
+    created = client.post(
+        "/api/ingestion/patients",
+        json={"record": "100", "signals": ["MLII"], "label": "Mario"},
+    )
+    assert created.status_code in (200, 201)
+    patient_id = created.json()["patient_id"]
+    clinician_id = str(uuid.uuid4())
+
+    first = client.post(
+        f"/api/ingestion/assignments/patients/{patient_id}",
+        json={"clinician_id": clinician_id},
+    )
+    assert first.status_code in (200, 201)
+
+    duplicate = client.post(
+        f"/api/ingestion/assignments/patients/{patient_id}",
+        json={"clinician_id": clinician_id},
+    )
+
+    assert duplicate.status_code == 409
+    assert duplicate.json() == {
+        "detail": "This patient is already assigned to the selected clinician"
+    }
+
 #endregion

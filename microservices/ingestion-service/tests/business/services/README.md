@@ -9,9 +9,7 @@
 | --- | --- |
 | `test_assign_clinician_creates_assignment_when_patient_exists_and_not_assigned` | Verify assign_clinician persists and returns the assignment on valid input. |
 | `test_assign_clinician_raises_patient_not_found_when_patient_missing` | Verify assign_clinician raises PatientNotFoundError when patient does not exist. |
-| `test_assign_clinician_raises_duplicate_error_when_already_assigned` | Verify assign_clinician raises DuplicatePatientError if assignment already exists. |
-| `test_assign_clinician_maps_concurrent_duplicate_integrity_error` | Verify concurrent IntegrityError on duplicate assignment maps to DuplicatePatientError. |
-| `test_assign_clinician_reraises_unrelated_integrity_error` | Verify unrelated IntegrityError is not swallowed or misclassified. |
+| `test_assign_clinician_raises_duplicate_assignment_error` | Verify assign_clinician propagates DuplicateAssignmentError from repository. |
 | `test_unassign_clinician_delegates_to_repository` | Verify unassign_clinician delegates and returns repository result. |
 | `test_list_assignments_for_clinician_returns_assignments` | Verify list_assignments_for_clinician returns assignments for the clinician. |
 | `test_list_patients_for_clinician_fetches_patients_by_assigned_ids` | Verify list_patients_for_clinician resolves IDs first and loads matching patients. |

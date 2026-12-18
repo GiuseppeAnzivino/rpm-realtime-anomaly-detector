@@ -18,8 +18,10 @@ class DuplicatePatientError(DataLayerError):
     Labels are compared without surrounding spaces and ignoring case.
     """
 
-
 class PatientNotFoundError(DataLayerError):
     """Raised when a requested patient does not exist."""
+
+class DuplicateAssignmentError(DataLayerError):
+    """Raised when a patient is already assigned to the specified clinician."""
 
 #endregion

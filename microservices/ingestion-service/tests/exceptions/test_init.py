@@ -19,6 +19,7 @@ from exceptions import data_layer_errors, dataset_errors
 
 DATA_LAYER_ERRORS = [
     "DataLayerError",
+    "DuplicateAssignmentError",
     "DuplicatePatientError",
     "PatientNotFoundError",
 ]

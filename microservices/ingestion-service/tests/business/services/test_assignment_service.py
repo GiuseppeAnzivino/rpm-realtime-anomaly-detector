@@ -15,7 +15,6 @@ import uuid
 
 # Third party
 import pytest
-from sqlalchemy.exc import IntegrityError
 
 # Business layer
 from business.services.assignment_service import AssignmentService
@@ -25,7 +24,7 @@ from data.models import Patient, PatientAssignment
 from data.repositories import PatientAssignmentRepository, PatientRepository
 
 # Application exceptions
-from exceptions import DuplicatePatientError, PatientNotFoundError
+from exceptions import DuplicateAssignmentError, PatientNotFoundError
 
 # endregion
 
@@ -72,14 +71,12 @@ def test_assign_clinician_creates_assignment_when_patient_exists_and_not_assigne
     expected = PatientAssignment(patient_id=patient_id, clinician_id=clinician_id)
 
     patient_repo.get_by_id.return_value = MagicMock(spec=Patient, patient_id=patient_id)
-    assignment_repo.exists.return_value = False
     assignment_repo.assign.return_value = expected
 
     result = service.assign_clinician(patient_id, clinician_id)
 
     assert result is expected
     patient_repo.get_by_id.assert_called_once_with(patient_id)
-    assignment_repo.exists.assert_called_once_with(patient_id, clinician_id)
     assignment_repo.assign.assert_called_once_with(patient_id, clinician_id)
 
 
@@ -96,60 +93,24 @@ def test_assign_clinician_raises_patient_not_found_when_patient_missing(
     with pytest.raises(PatientNotFoundError):
         service.assign_clinician(patient_id, clinician_id)
 
-    assignment_repo.exists.assert_not_called()
     assignment_repo.assign.assert_not_called()
 
 
-def test_assign_clinician_raises_duplicate_error_when_already_assigned(
+def test_assign_clinician_raises_duplicate_assignment_error(
     service: AssignmentService,
     assignment_repo: MagicMock,
     patient_repo: MagicMock,
 ):
-    """Verify assign_clinician raises DuplicatePatientError if assignment already exists."""
+    """Verify assign_clinician propagates DuplicateAssignmentError from repository."""
     patient_id = uuid.uuid4()
     clinician_id = uuid.uuid4()
     patient_repo.get_by_id.return_value = MagicMock(spec=Patient, patient_id=patient_id)
-    assignment_repo.exists.return_value = True
+    assignment_repo.assign.side_effect = DuplicateAssignmentError("already assigned")
 
-    with pytest.raises(DuplicatePatientError):
+    with pytest.raises(DuplicateAssignmentError):
         service.assign_clinician(patient_id, clinician_id)
 
-    assignment_repo.assign.assert_not_called()
-
-
-def test_assign_clinician_maps_concurrent_duplicate_integrity_error(
-    service: AssignmentService,
-    assignment_repo: MagicMock,
-    patient_repo: MagicMock,
-):
-    """Verify concurrent IntegrityError on duplicate assignment maps to DuplicatePatientError."""
-    patient_id = uuid.uuid4()
-    clinician_id = uuid.uuid4()
-    patient_repo.get_by_id.return_value = MagicMock(spec=Patient, patient_id=patient_id)
-    assignment_repo.exists.side_effect = [False, True]
-    assignment_repo.assign.side_effect = IntegrityError("dup", {}, Exception("dup"))
-
-    with pytest.raises(DuplicatePatientError):
-        service.assign_clinician(patient_id, clinician_id)
-
-
-def test_assign_clinician_reraises_unrelated_integrity_error(
-    service: AssignmentService,
-    assignment_repo: MagicMock,
-    patient_repo: MagicMock,
-):
-    """Verify unrelated IntegrityError is not swallowed or misclassified."""
-    patient_id = uuid.uuid4()
-    clinician_id = uuid.uuid4()
-    patient_repo.get_by_id.return_value = MagicMock(spec=Patient, patient_id=patient_id)
-    assignment_repo.exists.side_effect = [False, False]
-    original_error = IntegrityError("err", {}, Exception("err"))
-    assignment_repo.assign.side_effect = original_error
-
-    with pytest.raises(IntegrityError) as exc_info:
-        service.assign_clinician(patient_id, clinician_id)
-
-    assert exc_info.value is original_error
+    assignment_repo.assign.assert_called_once_with(patient_id, clinician_id)
 
 
 def test_unassign_clinician_delegates_to_repository(

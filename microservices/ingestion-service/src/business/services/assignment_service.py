@@ -12,9 +12,6 @@ from __future__ import annotations  # Defer type annotation evaluation
 from collections.abc import Sequence
 import uuid
 
-# Third party
-from sqlalchemy.exc import IntegrityError
-
 # Data layer
 from data.models import Patient, PatientAssignment
 from data.repositories import PatientAssignmentRepository, PatientRepository
@@ -60,24 +57,12 @@ class AssignmentService:
 
         Raises:
             PatientNotFoundError: If no patient exists with the given ID.
-            DuplicatePatientError: If the clinician is already assigned to the patient.
+            DuplicateAssignmentError: If the clinician is already assigned to the patient.
         """
         if self._patient_repository.get_by_id(patient_id) is None:
             raise PatientNotFoundError(f"Patient {patient_id} not found")
 
-        if self._assignment_repository.exists(patient_id, clinician_id):
-            raise DuplicatePatientError(
-                f"Clinician {clinician_id} is already assigned to patient {patient_id}"
-            )
-
-        try:
-            return self._assignment_repository.assign(patient_id, clinician_id)
-        except IntegrityError as error:
-            if self._assignment_repository.exists(patient_id, clinician_id):
-                raise DuplicatePatientError(
-                    f"Clinician {clinician_id} is already assigned to patient {patient_id}"
-                ) from error
-            raise
+        return self._assignment_repository.assign(patient_id, clinician_id)
 
     def unassign_clinician(
         self,
