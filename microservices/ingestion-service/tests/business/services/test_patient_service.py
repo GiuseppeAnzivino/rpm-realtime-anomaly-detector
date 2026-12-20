@@ -1,15 +1,16 @@
 """TEST SUITE (UNIT TESTS)
     Description: Tests of the patient service.
-    Responsibility: Verifies the creation of a patient, patient listing, the validation against the catalog and the propagation of the catalog and repository errors.
+    Responsibility: Verifies the creation of a patient, patient listing, the validation against the catalog and the propagation of the catalog, validation, and repository errors.
     Independence: In-memory SQLite database and a fake catalog.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
 #region Import
 
 # Third party
 import pytest
+from sqlalchemy.exc import SQLAlchemyError
 
 # Business layer
 from business.services.patient_service import PatientService
@@ -19,6 +20,7 @@ from data.models import Patient
 
 # Application exceptions
 from exceptions import (
+    DataLayerError,
     DatasetRecordNotFoundError,
     DatasetUnreadableError,
     DuplicatePatientError,
@@ -30,9 +32,9 @@ from exceptions import (
 #region Fixtures
 
 @pytest.fixture(name="service")
-def fixture_service(patient_repository, catalog):
-    """Provide a patient service backed by the test database and the fake catalog."""
-    return PatientService(patient_repository, catalog)
+def fixture_service(patient_repository, catalog, session):
+    """Provide a patient service backed by the test database, session, and fake catalog."""
+    return PatientService(patient_repository, catalog, session)
 
 #endregion
 
@@ -109,7 +111,7 @@ def test_create_patient_unreadable_record(service, session):
 
 #endregion
 
-#region Signal Selection Tests
+#region Signal & Label Validation Tests
 
 def test_create_patient_signal_not_in_record(service, session):
     """Verify that a signal absent from the record is rejected and nothing is persisted."""
@@ -130,9 +132,16 @@ def test_create_patient_duplicate_signals(service):
     with pytest.raises(InvalidSignalSelectionError):
         service.create_patient("100", ["MLII", "MLII"], "Patient 1")
 
+
+@pytest.mark.parametrize("blank_label", ["", "   ", "\t\n"])
+def test_create_patient_blank_label_raises_invalid_signal_selection(service, blank_label):
+    """Verify that an empty or whitespace-only label is rejected."""
+    with pytest.raises(InvalidSignalSelectionError):
+        service.create_patient("100", ["MLII"], blank_label)
+
 #endregion
 
-#region Label Tests
+#region Label & Transaction Tests
 
 def test_create_patient_duplicate_label(service):
     """Verify that a label already used, ignoring case and spaces, raises DuplicatePatientError."""
@@ -140,5 +149,30 @@ def test_create_patient_duplicate_label(service):
 
     with pytest.raises(DuplicatePatientError):
         service.create_patient("100", ["V5"], " patient 1 ")
+
+
+def test_create_patient_rolls_back_on_commit_failure(service, session, monkeypatch):
+    """Verify that a failed commit rolls back the session and propagates the error."""
+    def test_failing_commit():
+        raise SQLAlchemyError("commit failed")
+
+    monkeypatch.setattr(session, "commit", test_failing_commit)
+
+    with pytest.raises(SQLAlchemyError):
+        service.create_patient("100", ["MLII"], "Patient 1")
+
+    assert session.query(Patient).count() == 0
+
+
+def test_create_patient_propagates_data_layer_error(patient_repository, catalog, session, monkeypatch):
+    """Verify that DataLayerError from the repository propagates without swallowing it."""
+    def test_failing_add(_patient):
+        raise DataLayerError("boom")
+
+    monkeypatch.setattr(patient_repository, "add", test_failing_add)
+    service = PatientService(patient_repository, catalog, session)
+
+    with pytest.raises(DataLayerError):
+        service.create_patient("100", ["MLII"], "Patient 1")
 
 #endregion

@@ -32,10 +32,10 @@ from data.repositories import PatientAssignmentRepository, PatientRepository
 
 
 def get_session(request: Request) -> Iterator[Session]:
-    """Provide a database session bound to the request transaction lifecycle.
+    """Provide a database session bound to the request lifecycle.
 
-    Commits when the request finishes without errors and rolls back on failure
-    before closing the session.
+    Rolls back on failure before closing the session; commits are handled by
+    the write use cases in the service layer.
 
     Args:
         request: Current request.
@@ -46,7 +46,6 @@ def get_session(request: Request) -> Iterator[Session]:
     with request.app.state.session_factory() as session:
         try:
             yield session
-            session.commit()
         except Exception:
             session.rollback()
             raise
@@ -89,7 +88,7 @@ def get_patient_service(
     Returns:
         The patient service.
     """
-    return PatientService(PatientRepository(session), catalog)
+    return PatientService(PatientRepository(session), catalog, session)
 
 
 def get_assignment_service(
@@ -106,6 +105,7 @@ def get_assignment_service(
     return AssignmentService(
         assignment_repository=PatientAssignmentRepository(session),
         patient_repository=PatientRepository(session),
+        session=session,
     )
 
 

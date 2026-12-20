@@ -1,15 +1,18 @@
 """BUSINESS LAYER (PATIENT SERVICE)
     Description: Patient use cases of the Ingestion-Service microservice.
     Responsibility: Validates a patient creation request against the dataset catalog, persists the new patient in IDLE state, and lists registered patients.
-    Independence: Depends only on the catalog interface, the patient repository and the application exceptions.
+    Independence: Depends on business models/catalog, data models/repository, SQLAlchemy session boundary, and application exceptions.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Standard library
 from collections.abc import Sequence
+
+# Third-party
+from sqlalchemy.orm import Session
 
 # Business layer
 from business.models.dataset import DatasetRecord
@@ -20,30 +23,39 @@ from data.models import Patient, PatientSignal
 from data.repositories import PatientRepository
 
 # Application exceptions
-from exceptions import InvalidSignalSelectionError
+from exceptions import DataLayerError, DuplicatePatientError, InvalidSignalSelectionError
 
-#endregion
+# endregion
 
-#region Patient Service
+# region Patient Service
+
 
 class PatientService:
     """Create and manage patients."""
 
-    def __init__(self, repository: PatientRepository, catalog: DatasetCatalog) -> None:
+    def __init__(
+        self,
+        repository: PatientRepository,
+        catalog: DatasetCatalog,
+        session: Session,
+    ) -> None:
         """Initialize the service.
 
         Args:
             repository: Repository used to persist and query patients.
             catalog: Catalog of the supported dataset records.
+            session: Same SQLAlchemy session injected into the repository,
+                used here to commit or roll back the transaction.
         """
         self._repository = repository
         self._catalog = catalog
+        self._session = session
 
     def create_patient(self, record: str, signals: Sequence[str], label: str) -> Patient:
         """Create a patient in IDLE state from a catalog record.
 
-        The client is not trusted: record and signals are checked against the
-        catalog, and the uniqueness of the label is enforced by the database.
+        The client is not trusted: label, record, and signals are validated
+        before persistence, and label uniqueness is enforced by the database.
 
         Args:
             record: Catalog record identifier.
@@ -56,20 +68,31 @@ class PatientService:
         Raises:
             DatasetRecordNotFoundError: If the record is not in the catalog.
             DatasetUnreadableError: If the record file cannot be read.
-            InvalidSignalSelectionError: If the selection is empty, has duplicates
-                or contains signals absent from the record.
+            InvalidSignalSelectionError: If the label is blank or the signal
+                selection is empty, has duplicates, or contains unknown channels.
             DuplicatePatientError: If the label is already used.
+            DataLayerError: If a database error occurs during persistence.
         """
+        cleaned_label = label.strip()
+        if not cleaned_label:
+            raise InvalidSignalSelectionError("Patient label cannot be empty")
+
         dataset_record = self._catalog.get_record(record)
         self._validate_signals(dataset_record, signals)
 
         patient = Patient(
-            label=label.strip(),
+            label=cleaned_label,
             dataset_source=dataset_record.dataset_source,
             source_record=dataset_record.record,
             signals=[PatientSignal(channel_code=code) for code in signals],
         )
+
         self._repository.add(patient)
+        try:
+            self._session.commit()
+        except Exception:
+            self._session.rollback()
+            raise
         return patient
 
     def list_patients(self) -> list[Patient]:
@@ -102,4 +125,5 @@ class PatientService:
                 f"Signals not present in record {dataset_record.record}: {', '.join(unknown)}"
             )
 
-#endregion
+
+# endregion

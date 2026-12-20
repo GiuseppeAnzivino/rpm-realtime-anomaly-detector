@@ -1,7 +1,7 @@
 """BUSINESS LAYER (ASSIGNMENT SERVICE)
     Description: Clinician assignment use cases of the Ingestion-Service microservice.
     Responsibility: Validates patient existence and assignment rules before delegating persistence and queries to repositories.
-    Independence: Depends only on data repositories, domain models, and application exceptions; knows nothing about HTTP.
+    Independence: Depends on data repositories, domain models, SQLAlchemy session boundary, and application exceptions; knows nothing about HTTP.
 """
 
 from __future__ import annotations  # Defer type annotation evaluation
@@ -12,12 +12,15 @@ from __future__ import annotations  # Defer type annotation evaluation
 from collections.abc import Sequence
 import uuid
 
+# Third-party
+from sqlalchemy.orm import Session
+
 # Data layer
-from data.models import Patient, PatientAssignment
+from data.models import PatientAssignment
 from data.repositories import PatientAssignmentRepository, PatientRepository
 
 # Application exceptions
-from exceptions import DuplicatePatientError, PatientNotFoundError
+from exceptions import DataLayerError, DuplicateAssignmentError, PatientNotFoundError
 
 # endregion
 
@@ -31,15 +34,19 @@ class AssignmentService:
         self,
         assignment_repository: PatientAssignmentRepository,
         patient_repository: PatientRepository,
+        session: Session,
     ) -> None:
         """Initialize the service.
 
         Args:
             assignment_repository: Repository managing patient-clinician links.
             patient_repository: Repository used to verify and retrieve patients.
+            session: Same SQLAlchemy session injected into the repositories,
+                used here to commit or roll back write transactions.
         """
         self._assignment_repository = assignment_repository
         self._patient_repository = patient_repository
+        self._session = session
 
     def assign_clinician(
         self,
@@ -58,11 +65,18 @@ class AssignmentService:
         Raises:
             PatientNotFoundError: If no patient exists with the given ID.
             DuplicateAssignmentError: If the clinician is already assigned to the patient.
+            DataLayerError: If a database error occurs during persistence.
         """
         if self._patient_repository.get_by_id(patient_id) is None:
             raise PatientNotFoundError(f"Patient {patient_id} not found")
 
-        return self._assignment_repository.assign(patient_id, clinician_id)
+        assignment = self._assignment_repository.assign(patient_id, clinician_id)
+        try:
+            self._session.commit()
+        except Exception:
+            self._session.rollback()
+            raise
+        return assignment
 
     def unassign_clinician(
         self,
@@ -77,8 +91,17 @@ class AssignmentService:
 
         Returns:
             True if the assignment existed and was removed, False otherwise.
+
+        Raises:
+            DataLayerError: If a database error occurs during deletion.
         """
-        return self._assignment_repository.unassign(patient_id, clinician_id)
+        removed = self._assignment_repository.unassign(patient_id, clinician_id)
+        try:
+            self._session.commit()
+        except Exception:
+            self._session.rollback()
+            raise
+        return removed
 
     def list_assignments_for_clinician(
         self,
@@ -93,5 +116,6 @@ class AssignmentService:
             Sequence of PatientAssignment records for the clinician.
         """
         return self._assignment_repository.list_by_clinician(clinician_id)
+
 
 # endregion

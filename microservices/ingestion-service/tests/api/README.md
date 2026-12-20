@@ -8,10 +8,11 @@
 | Test | Description |
 | --- | --- |
 | `test_get_session_yields_a_session_and_closes_it` | Verify that the dependency yields a session from the factory and then closes it. |
+| `test_get_session_rolls_back_and_reraises_on_exception` | Verify that an exception inside the request rolls back the session and propagates. |
 | `test_get_catalog_returns_the_state_catalog` | Verify that the catalog is the one stored in the application state. |
 | `test_get_record_service_returns_the_state_record_service` | Verify that the record service is the one stored in the application state. |
-| `test_get_patient_service_builds_the_service` | Verify that the service is built with the given session and catalog. |
-| `test_get_assignment_service_builds_the_service` | Verify that the assignment service is built with the given session. |
+| `test_get_patient_service_builds_the_service_with_session` | Verify that the patient service is built with the given session and catalog. |
+| `test_get_assignment_service_builds_the_service_with_session` | Verify that the assignment service is built with the given session. |
 
 ### `test_exception_handlers.py`
 

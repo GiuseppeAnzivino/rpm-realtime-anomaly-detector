@@ -7,11 +7,14 @@
 
 | Test | Description |
 | --- | --- |
-| `test_assign_clinician_creates_assignment_when_patient_exists_and_not_assigned` | Verify assign_clinician persists and returns the assignment on valid input. |
+| `test_assign_clinician_creates_assignment_when_patient_exists` | Verify assign_clinician persists and returns the assignment on valid input. |
 | `test_assign_clinician_raises_patient_not_found_when_patient_missing` | Verify assign_clinician raises PatientNotFoundError when patient does not exist. |
-| `test_assign_clinician_raises_duplicate_assignment_error` | Verify assign_clinician propagates DuplicateAssignmentError from repository. |
-| `test_unassign_clinician_delegates_to_repository` | Verify unassign_clinician delegates and returns repository result. |
-| `test_list_assignments_for_clinician_returns_assignments` | Verify list_assignments_for_clinician returns assignments for the clinician. |
+| `test_assign_clinician_raises_duplicate_assignment_error` | Verify assign_clinician raises DuplicateAssignmentError on duplicate link. |
+| `test_unassign_clinician_removes_existing_and_returns_false_when_absent` | Verify unassign_clinician deletes an existing assignment and reports missing ones. |
+| `test_list_assignments_for_clinician_returns_assignments` | Verify list_assignments_for_clinician returns persisted assignments. |
+| `test_assign_clinician_rolls_back_when_commit_fails` | Verify assign_clinician rolls back and re-raises when commit fails. |
+| `test_assign_clinician_propagates_data_layer_error` | Verify assign_clinician propagates DataLayerError without committing. |
+| `test_unassign_clinician_rolls_back_when_commit_fails` | Verify unassign_clinician rolls back and re-raises when commit fails. |
 
 ### `test_dataset_catalog.py`
 
@@ -19,6 +22,7 @@
 | --- | --- |
 | `test_fake_catalog_satisfies_the_protocol` | Verify that an object with list_records and get_record is a DatasetCatalog. |
 | `test_object_without_the_operations_is_not_a_catalog` | Verify that an unrelated object does not satisfy the protocol. |
+| `test_partial_catalog_implementations_do_not_satisfy_the_protocol` | Verify that objects implementing only one catalog method are rejected. |
 
 ### `test_init.py`
 
@@ -42,7 +46,10 @@
 | `test_create_patient_signal_not_in_record` | Verify that a signal absent from the record is rejected and nothing is persisted. |
 | `test_create_patient_without_signals` | Verify that an empty selection is rejected. |
 | `test_create_patient_duplicate_signals` | Verify that a selection with repeated signals is rejected. |
+| `test_create_patient_blank_label_raises_invalid_signal_selection` | Verify that an empty or whitespace-only label is rejected. |
 | `test_create_patient_duplicate_label` | Verify that a label already used, ignoring case and spaces, raises DuplicatePatientError. |
+| `test_create_patient_rolls_back_on_commit_failure` | Verify that a failed commit rolls back the session and propagates the error. |
+| `test_create_patient_propagates_data_layer_error` | Verify that DataLayerError from the repository propagates without swallowing it. |
 
 ### `test_record_service.py`
 

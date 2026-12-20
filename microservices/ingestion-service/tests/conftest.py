@@ -8,6 +8,9 @@ from __future__ import annotations  # Defer type annotation evaluation
 
 #region Import
 
+# Standard library
+import uuid
+
 # Third party
 import pytest
 from fastapi.testclient import TestClient
@@ -111,6 +114,18 @@ def fixture_patient_assignment_repository(session):
 def fixture_catalog_repository(session):
     """Provide a catalog repository backed by the test database."""
     return CatalogRepository(session)
+
+#endregion
+
+#region Service Fixtures
+
+@pytest.fixture(name="sample_patient_id")
+def fixture_sample_patient_id(session, build_patient) -> uuid.UUID:
+    """Persist and return a sample patient identifier."""
+    patient = build_patient()
+    session.add(patient)
+    session.commit()
+    return patient.patient_id
 
 #endregion
 
