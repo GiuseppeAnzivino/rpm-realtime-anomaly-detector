@@ -9,11 +9,14 @@ from __future__ import annotations
 #region Import
 
 # Standard library
-from datetime import datetime, timezone
+from datetime import datetime
 
 # Third party
 from sqlalchemy import DateTime, Integer, JSON, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
+
+# Shared utilities
+from time_utils import utc_now
 
 # Data layer
 from data.models.base import Base
@@ -43,7 +46,7 @@ class DatasetCatalogRecord(Base):
     signals: Mapped[list[str]] = mapped_column(JSON, nullable=False)
     discovered_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
+        default=utc_now,
         nullable=False,
     )
 

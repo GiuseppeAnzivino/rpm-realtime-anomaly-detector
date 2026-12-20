@@ -1,10 +1,10 @@
 """TEST SUITE (UNIT TESTS)
     Description: Tests of the PatientSignal model and of its relation with Patient.
-    Responsibility: Verifies the saving of the signals with the patient, the primary key, the foreign key and the removal of the signals with the patient.
+    Responsibility: Verifies the saving of the signals with the patient, the primary key, the foreign key, required columns and the removal of the signals with the patient.
     Independence: In-memory SQLite database, no external services.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
 #region Import
 
@@ -50,9 +50,21 @@ def test_a_patient_can_have_no_signals_at_model_level(session, build_patient):
 
     assert session.query(PatientSignal).count() == 0
 
+
+def test_signal_channel_code_max_length(session, build_patient):
+    """Verify that a channel code fitting String(20) is persisted without truncation."""
+    channel = "CHANNEL_20_CHARS_MAX"[:20]
+    patient = build_patient(signals=(channel,))
+    session.add(patient)
+    session.commit()
+    session.expire_all()
+
+    stored = session.execute(select(PatientSignal)).scalar_one()
+    assert stored.channel_code == channel
+
 #endregion
 
-#region Key Tests
+#region Key & Column Tests
 
 def test_the_same_signal_can_belong_to_different_patients(session, build_patient):
     """Verify that two patients may reproduce the same channel."""
@@ -72,6 +84,18 @@ def test_a_patient_cannot_have_the_same_signal_twice(session, build_patient):
     with pytest.raises(IntegrityError):
         session.execute(
             insert(PatientSignal).values(patient_id=patient.patient_id, channel_code="MLII")
+        )
+
+
+def test_signal_required_channel_code_is_enforced(session, build_patient):
+    """Verify that a signal without channel_code is rejected by the database."""
+    patient = build_patient(signals=())
+    session.add(patient)
+    session.commit()
+
+    with pytest.raises(IntegrityError):
+        session.execute(
+            insert(PatientSignal).values(patient_id=patient.patient_id, channel_code=None)
         )
 
 #endregion
@@ -109,6 +133,7 @@ def test_database_cascade_removes_the_signals_of_a_deleted_patient(
     foreign_key_session.execute(delete(Patient))
     foreign_key_session.commit()
 
+    # Confirm child rows are removed at SQL level so no orphan records remain
     assert foreign_key_session.execute(select(PatientSignal)).first() is None
 
 #endregion

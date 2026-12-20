@@ -4,9 +4,9 @@
     Independence: Depends only on SQLAlchemy, the PatientAssignment model, and data/application errors.
 """
 
-from __future__ import annotations  # Defer type annotation evaluation
+from __future__ import annotations
 
-# region Import
+#region Import
 
 # Standard library
 from collections.abc import Sequence
@@ -14,19 +14,18 @@ import uuid
 
 # Third party
 from sqlalchemy import delete, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 # Data layer
 from data.models import PatientAssignment
 
 # Exception
-from exceptions import DuplicateAssignmentError
+from exceptions import DataLayerError, DuplicateAssignmentError
 
-# endregion
+#endregion
 
-# region Patient Assignment Repository
-
+#region Patient Assignment Repository
 
 class PatientAssignmentRepository:
     """
@@ -45,11 +44,13 @@ class PatientAssignmentRepository:
         """
         self._session = session
 
-    # region Mutations
+    #region Mutations
 
     def assign(self, patient_id: uuid.UUID, clinician_id: uuid.UUID) -> PatientAssignment:
         """
-            Assign a clinician to a patient.
+            Assign a clinician to a patient in the current transaction.
+
+            The caller controls commit/rollback boundaries.
 
             Args:
                 patient_id: Identifier of the simulated patient.
@@ -60,33 +61,34 @@ class PatientAssignmentRepository:
 
             Raises:
                 DuplicateAssignmentError: If the clinician is already assigned to the patient.
-                IntegrityError: If another database constraint is violated (e.g., patient does not exist).
+                DataLayerError: If another database constraint or error occurs.
         """
-        if self.exists(patient_id, clinician_id):
-            raise DuplicateAssignmentError(
-                f"Patient {patient_id} is already assigned to clinician {clinician_id}."
-            )
-
         assignment = PatientAssignment(
             patient_id=patient_id,
             clinician_id=clinician_id,
         )
         self._session.add(assignment)
         try:
-            self._session.commit()
+            self._session.flush()
         except IntegrityError as exc:
-            self._session.rollback()
-            if self.exists(patient_id, clinician_id):
+            if _is_duplicate_assignment(exc):
                 raise DuplicateAssignmentError(
                     f"Patient {patient_id} is already assigned to clinician {clinician_id}."
                 ) from exc
-            raise
-        self._session.refresh(assignment)
+            raise DataLayerError(
+                f"Failed to assign patient {patient_id} to clinician {clinician_id}."
+            ) from exc
+        except SQLAlchemyError as exc:
+            raise DataLayerError(
+                f"Database error while assigning patient {patient_id} to clinician {clinician_id}."
+            ) from exc
         return assignment
 
     def unassign(self, patient_id: uuid.UUID, clinician_id: uuid.UUID) -> bool:
         """
-            Remove an assignment between a patient and a clinician.
+            Remove an assignment between a patient and a clinician in the current transaction.
+
+            The caller controls commit/rollback boundaries.
 
             Args:
                 patient_id: Identifier of the simulated patient.
@@ -94,6 +96,9 @@ class PatientAssignmentRepository:
 
             Returns:
                 True if a row was deleted, False if no matching assignment existed.
+
+            Raises:
+                DataLayerError: If a database error occurs.
         """
         statement = delete(PatientAssignment).where(
             PatientAssignment.patient_id == patient_id,
@@ -101,15 +106,16 @@ class PatientAssignmentRepository:
         )
         try:
             result = self._session.execute(statement)
-            self._session.commit()
-        except Exception:
-            self._session.rollback()
-            raise
+            self._session.flush()
+        except SQLAlchemyError as exc:
+            raise DataLayerError(
+                f"Failed to unassign patient {patient_id} from clinician {clinician_id}."
+            ) from exc
         return bool(result.rowcount)
 
-    # endregion
+    #endregion
 
-    # region Queries
+    #region Queries
 
     def get(self, patient_id: uuid.UUID, clinician_id: uuid.UUID) -> PatientAssignment | None:
         """
@@ -156,6 +162,14 @@ class PatientAssignmentRepository:
         )
         return list(self._session.scalars(statement).all())
 
-    # endregion
+    #endregion
 
-# endregion
+#endregion
+
+#region Internal Helpers
+
+def _is_duplicate_assignment(exc: IntegrityError) -> bool:
+    orig_text = str(exc.orig or "").lower()
+    return "patient_assignments_pkey" in orig_text or "unique constraint" in orig_text
+
+#endregion

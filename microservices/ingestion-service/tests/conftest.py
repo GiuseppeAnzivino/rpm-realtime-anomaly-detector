@@ -4,7 +4,7 @@
     Independence: SQLite in memory, no external services.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
 #region Import
 
@@ -17,7 +17,11 @@ from sqlalchemy.pool import StaticPool
 
 # Data layer
 from data.models import Base, Patient, PatientSignal
-from data.repositories import CatalogRepository, PatientRepository
+from data.repositories import (
+    CatalogRepository,
+    PatientAssignmentRepository,
+    PatientRepository,
+)
 
 # Integration layer
 from integration import WfdbDatasetCatalog
@@ -40,9 +44,11 @@ def fixture_session():
     """Provide an isolated in-memory database session for each test."""
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
-    with Session(engine) as db:
-        yield db
-    engine.dispose()
+    try:
+        with Session(engine) as db:
+            yield db
+    finally:
+        engine.dispose()
 
 
 @pytest.fixture(name="foreign_key_session")
@@ -60,9 +66,11 @@ def fixture_foreign_key_session():
         cursor.close()
 
     Base.metadata.create_all(engine)
-    with Session(engine) as db:
-        yield db
-    engine.dispose()
+    try:
+        with Session(engine) as db:
+            yield db
+    finally:
+        engine.dispose()
 
 #endregion
 
@@ -91,6 +99,12 @@ def fixture_build_patient():
 def fixture_patient_repository(session):
     """Provide a patient repository backed by the test database."""
     return PatientRepository(session)
+
+
+@pytest.fixture(name="patient_assignment_repository")
+def fixture_patient_assignment_repository(session):
+    """Provide a patient assignment repository backed by the test database."""
+    return PatientAssignmentRepository(session)
 
 
 @pytest.fixture(name="catalog_repository")

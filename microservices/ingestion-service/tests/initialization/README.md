@@ -7,8 +7,14 @@
 
 | Test | Description |
 | --- | --- |
-| `test_create_session_factory_creates_the_tables` | Verify that the tables of the models exist after creating the factory. |
-| `test_sessions_do_not_expire_on_commit` | Verify that objects stay readable after a commit. |
+| `test_create_session_factory_creates_tables_on_empty_sqlite` | Verify that all tables registered on Base.metadata exist after factory creation. |
+| `test_create_session_factory_is_idempotent_when_called_twice` | Verify that creating a factory against an already-initialized database does not fail. |
+| `test_sessions_do_not_expire_on_commit` | Verify that sessions keep objects readable after a commit. |
+| `test_engine_configures_pool_pre_ping` | Verify that the underlying engine enables pool_pre_ping to detect stale connections. |
+| `test_session_factory_isolated_across_memory_databases` | Verify that separate sqlite:// factories do not share engine instances. |
+| `test_create_session_factory_raises_on_invalid_url` | Verify that malformed or unsupported database URLs fail loudly. |
+| `test_session_factory_rolls_back_uncommitted_changes` | Verify that rolling back a session leaves no uncommitted state behind. |
+| `test_session_factory_thread_safety_under_concurrent_reads` | Verify that concurrent sessions opened from the factory execute cleanly across threads. |
 
 ### `test_init.py`
 

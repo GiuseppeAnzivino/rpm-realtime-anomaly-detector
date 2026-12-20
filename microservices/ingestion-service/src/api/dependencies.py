@@ -32,7 +32,10 @@ from data.repositories import PatientAssignmentRepository, PatientRepository
 
 
 def get_session(request: Request) -> Iterator[Session]:
-    """Provide a database session that is closed at the end of the request.
+    """Provide a database session bound to the request transaction lifecycle.
+
+    Commits when the request finishes without errors and rolls back on failure
+    before closing the session.
 
     Args:
         request: Current request.
@@ -41,7 +44,12 @@ def get_session(request: Request) -> Iterator[Session]:
         A session created by the application session factory.
     """
     with request.app.state.session_factory() as session:
-        yield session
+        try:
+            yield session
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
 
 
 def get_catalog(request: Request) -> DatasetCatalog:

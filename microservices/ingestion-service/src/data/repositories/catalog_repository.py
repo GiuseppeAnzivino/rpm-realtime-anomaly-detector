@@ -8,17 +8,20 @@ from __future__ import annotations
 
 #region Import
 
-# Standard library
-from datetime import datetime, timezone
-
 # Third party
-from sqlalchemy import select, tuple_
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
+
+# Shared utilities
+from time_utils import utc_now
 
 # Data layer
 from data.models import DatasetCatalogRecord
+
+# Exception
+from exceptions import DataLayerError
 
 #endregion
 
@@ -28,7 +31,8 @@ class CatalogRepository:
     """
         Reads and writes PhysioNet catalog records stored in the Ingestion DB.
 
-        The session is injected, so the caller decides which database is used.
+        The session is injected, so the caller controls transactions and
+        database selection.
     """
 
     def __init__(self, session: Session) -> None:
@@ -115,16 +119,21 @@ class CatalogRepository:
         """
             Insert new catalog records or update existing ones in a batch.
 
+            The caller controls commit/rollback boundaries.
+
             Args:
                 rows: Dictionaries matching DatasetCatalogRecord columns.
 
             Returns:
                 Number of rows processed.
+
+            Raises:
+                DataLayerError: If a database error occurs during upsert.
         """
         if not rows:
             return 0
 
-        now = datetime.now(timezone.utc)
+        now = utc_now()
         payload = [
             {
                 "dataset_code": row["dataset_code"],
@@ -152,9 +161,8 @@ class CatalogRepository:
             )
             self._session.execute(stmt)
             self._session.flush()
-        except IntegrityError:
-            self._session.rollback()
-            raise
+        except (IntegrityError, SQLAlchemyError) as exc:
+            raise DataLayerError("Failed to upsert catalog records.") from exc
 
         return len(payload)
 

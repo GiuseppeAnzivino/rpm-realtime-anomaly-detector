@@ -1,10 +1,10 @@
 """TEST SUITE (UNIT TESTS)
     Description: Tests of the Patient model.
-    Responsibility: Verifies the stored fields, the defaults, the required columns, the case-insensitive uniqueness of the label and the persistence of the ingestion parameters.
+    Responsibility: Verifies the stored fields, the defaults, the required columns, the case-insensitive uniqueness of the label, relationships, cascades and the persistence of the ingestion parameters.
     Independence: In-memory SQLite database, no external services.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
 #region Import
 
@@ -22,7 +22,7 @@ from time_utils import ensure_utc, utc_now
 
 # Data layer
 from data.enums import IngestionState
-from data.models import Patient, PatientAssignment
+from data.models import Patient, PatientAssignment, PatientSignal
 
 #endregion
 
@@ -152,6 +152,36 @@ def test_patients_can_share_record_and_signals(session, build_patient):
     session.commit()
 
     assert session.query(Patient).count() == 2
+
+#endregion
+
+#region Relationships & Cascades Tests
+
+def test_patient_signals_ordered_by_channel_code(session, build_patient):
+    """Verify that signals are loaded sorted by channel_code."""
+    patient = build_patient(label="Patient 1", signals=("V5", "MLII"))
+    session.add(patient)
+    session.commit()
+    session.expire_all()
+
+    stored = session.get(Patient, patient.patient_id)
+    assert [signal.channel_code for signal in stored.signals] == ["MLII", "V5"]
+
+
+def test_patient_delete_cascades_signals_and_assignments(foreign_key_session, build_patient):
+    """Verify that deleting a Patient removes related signals and assignments."""
+    patient = build_patient(label="Patient 1", signals=("MLII",))
+    patient.assignments = [PatientAssignment(clinician_id=uuid.uuid4())]
+
+    foreign_key_session.add(patient)
+    foreign_key_session.commit()
+
+    foreign_key_session.delete(patient)
+    foreign_key_session.commit()
+
+    # Confirm child rows are removed so no orphan records remain
+    assert foreign_key_session.query(PatientSignal).count() == 0
+    assert foreign_key_session.query(PatientAssignment).count() == 0
 
 #endregion
 

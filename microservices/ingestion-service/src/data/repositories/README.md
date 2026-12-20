@@ -19,22 +19,23 @@
 | Function / Method | Description |
 | --- | --- |
 | `PatientAssignmentRepository.__init__` | Initialize the repository. |
-| `PatientAssignmentRepository.assign` | Assign a clinician to a patient. |
-| `PatientAssignmentRepository.unassign` | Remove an assignment between a patient and a clinician. |
+| `PatientAssignmentRepository.assign` | Assign a clinician to a patient in the current transaction. |
+| `PatientAssignmentRepository.unassign` | Remove an assignment between a patient and a clinician in the current transaction. |
 | `PatientAssignmentRepository.get` | Fetch a specific assignment by composite primary key. |
 | `PatientAssignmentRepository.exists` | Check whether a clinician is already assigned to a patient. |
 | `PatientAssignmentRepository.list_by_clinician` | List all assignments for a given clinician, ordered by assigned_at. |
 | `PatientAssignmentRepository.list_by_patient` | List all clinician assignments for a given patient. |
+| `_is_duplicate_assignment` | ⚠️ *Docstring mancante* |
 
 ### `patient_repository.py`
 
 | Function / Method | Description |
 | --- | --- |
 | `PatientRepository.__init__` | Initialize the repository. |
-| `PatientRepository.add` | Store a patient together with its signals. |
+| `PatientRepository.add` | Store a patient together with its signals in the current transaction. |
 | `PatientRepository.get_by_id` | Retrieve a single patient by primary key. |
 | `PatientRepository.list_all` | List all registered patients ordered deterministically. |
 | `PatientRepository.list_by_ids` | List patients matching the provided identifiers. |
-| `PatientRepository._label_exists` | Tell whether a patient already has the label, ignoring case. |
+| `_is_constraint_violation` | ⚠️ *Docstring mancante* |
 
 <!-- AUTO-GENERATED:END -->

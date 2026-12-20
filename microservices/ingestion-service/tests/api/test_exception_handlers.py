@@ -4,12 +4,22 @@
     Independence: Application with in-memory database and fake catalog.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
 #region Import
 
 # Standard library
 import uuid
+
+# Third party
+from fastapi.testclient import TestClient
+from sqlalchemy.exc import SQLAlchemyError
+
+# Application exceptions
+from exceptions import DataLayerError
+
+# Main
+from main import create_app
 
 #endregion
 
@@ -34,6 +44,7 @@ def test_unreadable_record_answers_503(client):
     )
 
     assert response.status_code == 503
+    assert response.json() == {"detail": "Dataset record unavailable"}
 
 
 def test_unknown_signal_answers_422(client):
@@ -44,6 +55,7 @@ def test_unknown_signal_answers_422(client):
     )
 
     assert response.status_code == 422
+    assert "ECG" in response.json()["detail"]
 
 
 def test_duplicate_label_answers_409(client):
@@ -59,6 +71,7 @@ def test_duplicate_label_answers_409(client):
     )
 
     assert response.status_code == 409
+    assert response.json() == {"detail": "A patient with this label already exists"}
 
 
 def test_assign_to_unknown_patient_answers_404(client):
@@ -73,6 +86,7 @@ def test_assign_to_unknown_patient_answers_404(client):
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Patient not found"}
+
 
 def test_duplicate_assignment_answers_409(client):
     """Verify that assigning the same clinician twice to a patient answers 409."""
@@ -99,5 +113,31 @@ def test_duplicate_assignment_answers_409(client):
     assert duplicate.json() == {
         "detail": "This patient is already assigned to the selected clinician"
     }
+
+
+def test_data_layer_error_answers_500_without_leaking_details(api_session_factory, catalog):
+    """Verify that DataLayerError maps to 500 without exposing internal DB details."""
+
+    def fixture_failing_session():
+        session = api_session_factory()
+
+        def fixture_fail_flush():
+            raise DataLayerError("secret SQL constraint failure") from SQLAlchemyError("boom")
+
+        session.flush = fixture_fail_flush
+        return session
+
+    failing_client = TestClient(
+        create_app(session_factory=fixture_failing_session, catalog=catalog)
+    )
+
+    response = failing_client.post(
+        "/api/ingestion/patients",
+        json={"record": "100", "signals": ["MLII"], "label": "Mario"},
+    )
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Database operation failed"}
+    assert "secret" not in response.text
 
 #endregion

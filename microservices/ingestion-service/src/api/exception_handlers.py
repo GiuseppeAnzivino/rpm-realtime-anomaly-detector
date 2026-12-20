@@ -1,6 +1,6 @@
 """API LAYER (EXCEPTION HANDLERS)
     Description: Translation of the application exceptions into HTTP responses.
-    Responsibility: Maps record not found and patient not found to 404, unreadable record to 503, invalid signal selection to 422, and duplicate label or assignment to 409, without exposing internal details.
+    Responsibility: Maps record not found and patient not found to 404, unreadable record to 503, invalid signal selection to 422, duplicate label or assignment to 409, and data layer errors to 500, without exposing internal details.
     Independence: Depends only on FastAPI and on the application exceptions.
 """
 
@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 
 # Application exceptions
 from exceptions import (
+    DataLayerError,
     DatasetRecordNotFoundError,
     DatasetUnreadableError,
     DuplicateAssignmentError,
@@ -54,7 +55,8 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(PatientNotFoundError, _build_handler(404, "Patient not found"))
     app.add_exception_handler(DatasetUnreadableError, _build_handler(503, "Dataset record unavailable"))
     app.add_exception_handler(InvalidSignalSelectionError, _build_handler(422))
-    app.add_exception_handler(DuplicateAssignmentError,_build_handler(409, "This patient is already assigned to the selected clinician"))
+    app.add_exception_handler(DuplicateAssignmentError, _build_handler(409, "This patient is already assigned to the selected clinician"))
     app.add_exception_handler(DuplicatePatientError, _build_handler(409, "A patient with this label already exists"))
+    app.add_exception_handler(DataLayerError, _build_handler(500, "Database operation failed"))
 
 # endregion
