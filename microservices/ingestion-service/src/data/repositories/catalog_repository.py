@@ -139,50 +139,18 @@ class CatalogRepository:
         ]
 
         try:
-            dialect_name = self._session.bind.dialect.name if self._session.bind else ""
-            if dialect_name == "postgresql":
-                stmt = pg_insert(DatasetCatalogRecord).values(payload)
-                stmt = stmt.on_conflict_do_update(
-                    constraint="uq_catalog_dataset_record",
-                    set_={
-                        "dataset_name": stmt.excluded.dataset_name,
-                        "sample_rate_hz": stmt.excluded.sample_rate_hz,
-                        "sample_count": stmt.excluded.sample_count,
-                        "signals": stmt.excluded.signals,
-                        "discovered_at": stmt.excluded.discovered_at,
-                    },
-                )
-                self._session.execute(stmt)
-            else:
-                keys = [(item["dataset_code"], item["record_id"]) for item in payload]
-                existing_rows = self._session.scalars(
-                    select(DatasetCatalogRecord).where(
-                        tuple_(
-                            DatasetCatalogRecord.dataset_code,
-                            DatasetCatalogRecord.record_id,
-                        ).in_(keys)
-                    )
-                ).all()
-                existing_by_key = {
-                    (row.dataset_code, row.record_id): row for row in existing_rows
-                }
-
-                to_add: list[DatasetCatalogRecord] = []
-                for item in payload:
-                    key = (item["dataset_code"], item["record_id"])
-                    existing = existing_by_key.get(key)
-                    if existing is None:
-                        to_add.append(DatasetCatalogRecord(**item))
-                    else:
-                        existing.dataset_name = item["dataset_name"]
-                        existing.sample_rate_hz = item["sample_rate_hz"]
-                        existing.sample_count = item["sample_count"]
-                        existing.signals = item["signals"]
-                        existing.discovered_at = item["discovered_at"]
-
-                if to_add:
-                    self._session.add_all(to_add)
-
+            stmt = pg_insert(DatasetCatalogRecord).values(payload)
+            stmt = stmt.on_conflict_do_update(
+                constraint="uq_catalog_dataset_record",
+                set_={
+                    "dataset_name": stmt.excluded.dataset_name,
+                    "sample_rate_hz": stmt.excluded.sample_rate_hz,
+                    "sample_count": stmt.excluded.sample_count,
+                    "signals": stmt.excluded.signals,
+                    "discovered_at": stmt.excluded.discovered_at,
+                },
+            )
+            self._session.execute(stmt)
             self._session.flush()
         except IntegrityError:
             self._session.rollback()

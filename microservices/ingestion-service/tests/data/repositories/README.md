@@ -32,7 +32,7 @@
 | `test_assign_unknown_patient_raises_integrity_error` | Verify that assigning a clinician to a non-existent patient fails on FK. |
 | `test_unassign_removes_existing_assignment_and_returns_true` | Verify that unassign deletes an existing assignment and returns True. |
 | `test_unassign_missing_assignment_returns_false` | Verify that unassign returns False when no assignment exists. |
-| `test_list_by_clinician_and_list_patient_ids_by_clinician` | Verify listing assignments and patient IDs scoped to a single clinician. |
+| `test_list_by_clinician_returns_assignments_scoped_to_clinician` | Verify listing assignments scoped to a single clinician in order. |
 | `test_list_by_patient_returns_all_assigned_clinicians` | Verify listing all assignments associated with a given patient. |
 
 ### `test_patient_repository.py`

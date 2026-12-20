@@ -145,17 +145,6 @@ class PatientAssignmentRepository:
         )
         return list(self._session.scalars(statement).all())
 
-    def list_patient_ids_by_clinician(self, clinician_id: uuid.UUID) -> list[uuid.UUID]:
-        """
-            Return only the patient IDs assigned to a clinician.
-        """
-        statement = (
-            select(PatientAssignment.patient_id)
-            .where(PatientAssignment.clinician_id == clinician_id)
-            .order_by(PatientAssignment.assigned_at.asc(), PatientAssignment.patient_id.asc())
-        )
-        return list(self._session.scalars(statement).all())
-
     def list_by_patient(self, patient_id: uuid.UUID) -> Sequence[PatientAssignment]:
         """
             List all clinician assignments for a given patient.

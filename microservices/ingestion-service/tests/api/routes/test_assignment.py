@@ -27,9 +27,6 @@ from api.routes.assignment import router
 # Business layer
 from business.services import AssignmentService
 
-# Data layer
-from data.enums import IngestionState
-
 # endregion
 
 # region Helpers
@@ -168,46 +165,6 @@ def test_list_assignments_for_clinician_returns_200_and_list(
         ]
     }
     assignment_service.list_assignments_for_clinician.assert_called_once_with(
-        clinician_id
-    )
-
-
-def test_list_patients_for_clinician_returns_200_and_patients(
-    client: TestClient,
-    assignment_service: MagicMock,
-):
-    """Verify GET /assignments/clinicians/{clinician_id}/patients returns serialized patients."""
-    clinician_id = uuid.uuid4()
-    patient_id = uuid.uuid4()
-    registered_at = datetime(2026, 12, 17, 15, 30, 0, tzinfo=timezone.utc)
-
-    assignment_service.list_patients_for_clinician.return_value = [
-        SimpleNamespace(
-            patient_id=patient_id,
-            label="Patient 1",
-            dataset_source="mitdb",
-            source_record="100",
-            signals=[SimpleNamespace(channel_code="MLII")],
-            ingestion_state=IngestionState.IDLE,
-            registered_at=registered_at,
-        )
-    ]
-
-    response = client.get(f"/assignments/clinicians/{clinician_id}/patients")
-
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json() == [
-        {
-            "patient_id": str(patient_id),
-            "label": "Patient 1",
-            "dataset_source": "mitdb",
-            "source_record": "100",
-            "signals": ["MLII"],
-            "ingestion_state": IngestionState.IDLE.value,
-            "registered_at": fixture_iso_z(registered_at),
-        }
-    ]
-    assignment_service.list_patients_for_clinician.assert_called_once_with(
         clinician_id
     )
 

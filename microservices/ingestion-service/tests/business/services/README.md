@@ -12,8 +12,6 @@
 | `test_assign_clinician_raises_duplicate_assignment_error` | Verify assign_clinician propagates DuplicateAssignmentError from repository. |
 | `test_unassign_clinician_delegates_to_repository` | Verify unassign_clinician delegates and returns repository result. |
 | `test_list_assignments_for_clinician_returns_assignments` | Verify list_assignments_for_clinician returns assignments for the clinician. |
-| `test_list_patients_for_clinician_fetches_patients_by_assigned_ids` | Verify list_patients_for_clinician resolves IDs first and loads matching patients. |
-| `test_list_patients_for_clinician_returns_empty_when_no_assignments` | Verify list_patients_for_clinician returns [] when clinician has no assignments. |
 
 ### `test_dataset_catalog.py`
 

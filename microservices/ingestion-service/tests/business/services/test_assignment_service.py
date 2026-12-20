@@ -1,7 +1,7 @@
 """TEST SUITE (UNIT TESTS)
     Description: Unit tests for AssignmentService.
     Responsibility: Verifies clinician assignment, duplicate/missing-patient error handling,
-    unassignment, and listing assignments or assigned patients for a clinician.
+    unassignment, and listing assignments for a clinician.
     Independence: Mocks repository dependencies; no database or external services required.
 """
 
@@ -147,45 +147,6 @@ def test_list_assignments_for_clinician_returns_assignments(
 
     assert list(result) == items
     assignment_repo.list_by_clinician.assert_called_once_with(clinician_id)
-
-
-def test_list_patients_for_clinician_fetches_patients_by_assigned_ids(
-    service: AssignmentService,
-    assignment_repo: MagicMock,
-    patient_repo: MagicMock,
-):
-    """Verify list_patients_for_clinician resolves IDs first and loads matching patients."""
-    clinician_id = uuid.uuid4()
-    id_1 = uuid.uuid4()
-    id_2 = uuid.uuid4()
-    p1 = MagicMock(spec=Patient, patient_id=id_1)
-    p2 = MagicMock(spec=Patient, patient_id=id_2)
-
-    assignment_repo.list_patient_ids_by_clinician.return_value = [id_1, id_2]
-    patient_repo.list_by_ids.return_value = [p1, p2]
-
-    result = service.list_patients_for_clinician(clinician_id)
-
-    assert result == [p1, p2]
-    assignment_repo.list_patient_ids_by_clinician.assert_called_once_with(clinician_id)
-    patient_repo.list_by_ids.assert_called_once_with([id_1, id_2])
-
-
-def test_list_patients_for_clinician_returns_empty_when_no_assignments(
-    service: AssignmentService,
-    assignment_repo: MagicMock,
-    patient_repo: MagicMock,
-):
-    """Verify list_patients_for_clinician returns [] when clinician has no assignments."""
-    clinician_id = uuid.uuid4()
-    assignment_repo.list_patient_ids_by_clinician.return_value = []
-    patient_repo.list_by_ids.return_value = []
-
-    result = service.list_patients_for_clinician(clinician_id)
-
-    assert result == []
-    assignment_repo.list_patient_ids_by_clinician.assert_called_once_with(clinician_id)
-    patient_repo.list_by_ids.assert_called_once_with([])
 
 
 # endregion

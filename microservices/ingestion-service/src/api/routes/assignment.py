@@ -75,17 +75,4 @@ def list_assignments_for_clinician(
     return ClinicianAssignmentListResponse.from_assignments(assignments)
 
 
-@router.get(
-    "/clinicians/{clinician_id}/patients",
-    response_model=list[PatientResponse],
-)
-def list_patients_for_clinician(
-    clinician_id: UUID,
-    service: AssignmentService = Depends(get_assignment_service),
-) -> list[PatientResponse]:
-    """List patients assigned to a given clinician."""
-    patients = service.list_patients_for_clinician(clinician_id)
-    return [PatientResponse.from_patient(patient) for patient in patients]
-
-
 # endregion

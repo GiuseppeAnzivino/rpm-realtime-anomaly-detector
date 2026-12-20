@@ -94,16 +94,4 @@ class AssignmentService:
         """
         return self._assignment_repository.list_by_clinician(clinician_id)
 
-    def list_patients_for_clinician(self, clinician_id: uuid.UUID) -> list[Patient]:
-        """List all patients assigned to a given clinician.
-
-        Args:
-            clinician_id: Logical identifier of the clinician.
-
-        Returns:
-            List of Patient models assigned to the clinician.
-        """
-        patient_ids = self._assignment_repository.list_patient_ids_by_clinician(clinician_id)
-        return self._patient_repository.list_by_ids(patient_ids)
-
 # endregion

@@ -24,7 +24,6 @@
 | `PatientAssignmentRepository.get` | Fetch a specific assignment by composite primary key. |
 | `PatientAssignmentRepository.exists` | Check whether a clinician is already assigned to a patient. |
 | `PatientAssignmentRepository.list_by_clinician` | List all assignments for a given clinician, ordered by assigned_at. |
-| `PatientAssignmentRepository.list_patient_ids_by_clinician` | Return only the patient IDs assigned to a clinician. |
 | `PatientAssignmentRepository.list_by_patient` | List all clinician assignments for a given patient. |
 
 ### `patient_repository.py`

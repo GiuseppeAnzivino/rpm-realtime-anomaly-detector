@@ -166,11 +166,11 @@ def test_unassign_missing_assignment_returns_false(
 # region Query & Listing Tests
 
 
-def test_list_by_clinician_and_list_patient_ids_by_clinician(
+def test_list_by_clinician_returns_assignments_scoped_to_clinician(
     repository: PatientAssignmentRepository,
     build_patient,
 ):
-    """Verify listing assignments and patient IDs scoped to a single clinician."""
+    """Verify listing assignments scoped to a single clinician in order."""
     clinician_a = uuid.uuid4()
     clinician_b = uuid.uuid4()
 
@@ -183,11 +183,13 @@ def test_list_by_clinician_and_list_patient_ids_by_clinician(
     repository.assign(patient_3.patient_id, clinician_b)
 
     assignments = repository.list_by_clinician(clinician_a)
-    patient_ids = repository.list_patient_ids_by_clinician(clinician_a)
 
     assert len(assignments) == 2
     assert all(isinstance(item, PatientAssignment) for item in assignments)
-    assert patient_ids == [patient_1.patient_id, patient_2.patient_id]
+    assert [item.patient_id for item in assignments] == [
+        patient_1.patient_id,
+        patient_2.patient_id,
+    ]
 
 
 def test_list_by_patient_returns_all_assigned_clinicians(
