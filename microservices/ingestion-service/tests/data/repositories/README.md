@@ -11,9 +11,9 @@
 | `test_list_by_dataset_returns_only_matching_records_sorted` | Verify filtering by dataset_code and ordering by record_id. |
 | `test_list_all_orders_by_dataset_then_record_id` | Verify full catalog listing orders deterministically across datasets. |
 | `test_get_by_dataset_and_record_handles_hit_and_miss` | Verify exact lookup returns matching row or None when absent. |
+| `test_get_by_record_id_handles_hit_miss_and_deterministic_tie_break` | Verify record_id lookup returns None when absent and breaks ties by dataset_code. |
 | `test_upsert_many_with_empty_input_is_a_no_op` | Verify empty batch returns zero and leaves table untouched. |
 | `test_upsert_many_compiles_postgresql_on_conflict_do_update` | Verify upsert_many compiles PostgreSQL ON CONFLICT DO UPDATE and flushes. |
-| `test_upsert_many_rolls_back_and_wraps_db_errors_as_data_layer_error` | Verify upsert_many rolls back and raises DataLayerError on SQLAlchemy failures. |
 | `test_upsert_many_wraps_db_errors_as_data_layer_error` | Verify upsert_many raises DataLayerError on SQLAlchemy failures without rolling back. |
 
 ### `test_init.py`

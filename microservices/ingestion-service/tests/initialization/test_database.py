@@ -134,14 +134,23 @@ def test_session_factory_rolls_back_uncommitted_changes(fixture_shared_sqlite_fa
 
 #region Concurrency Tests
 
-def test_session_factory_thread_safety_under_concurrent_reads(fixture_shared_sqlite_factory):
+def test_session_factory_thread_safety_under_concurrent_reads(tmp_path):
     """Verify that concurrent sessions opened from the factory execute cleanly across threads."""
-    def test_probe(_worker_id: int) -> int:
-        with fixture_shared_sqlite_factory() as session:
-            return int(session.execute(text("SELECT 1")).scalar())
+    db_path = tmp_path / "thread_safety.db"
+    factory = create_session_factory(f"sqlite:///{db_path}")
+    engine = factory.kw["bind"]
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(pool.map(test_probe, range(12)))
+    def test_probe(_worker_id: int) -> int:
+        with factory() as session:
+            value = session.execute(text("SELECT 1")).scalar()
+            assert value == 1
+            return int(value)
+
+    try:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(test_probe, range(12)))
+    finally:
+        engine.dispose()
 
     assert results == [1] * 12
 

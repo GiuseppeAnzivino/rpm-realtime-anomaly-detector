@@ -1,12 +1,12 @@
 """TEST SUITE (UNIT TESTS)
     Description: Unit tests for the catalog repository in the ingestion service.
-    Responsibility: Verifies listing, lookup by dataset and record identifier, existing key lookup, and upsert behavior for catalog metadata.
+    Responsibility: Verifies listing, lookup by dataset/record or record_id, existing key lookup, and upsert behavior for catalog metadata.
     Independence: Query tests run against an ephemeral SQLite session; upsert tests verify PostgreSQL compilation and error wrapping without external DB calls.
 """
 
 from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Standard library
 from datetime import datetime, timezone
@@ -25,9 +25,10 @@ from data.repositories import CatalogRepository
 # Exceptions
 from exceptions import DataLayerError
 
-#endregion
+# endregion
 
-#region Fixtures
+# region Fixtures
+
 
 @pytest.fixture(name="fixture_catalog_payload")
 def fixture_catalog_payload():
@@ -75,9 +76,11 @@ def fixture_catalog_record():
 
     return fixture_build_record
 
-#endregion
 
-#region Query Tests
+# endregion
+
+# region Query Tests
+
 
 def test_list_existing_keys_returns_dataset_and_record_pairs(
     session,
@@ -86,19 +89,21 @@ def test_list_existing_keys_returns_dataset_and_record_pairs(
     fixture_catalog_record,
 ):
     """Verify lightweight key lookup returns all persisted (dataset_code, record_id) pairs."""
-    session.add_all([
-        fixture_catalog_record(fixture_catalog_payload(dataset_code="mitdb", record_id="100")),
-        fixture_catalog_record(
-            fixture_catalog_payload(
-                dataset_code="bidmc",
-                dataset_name="BIDMC PPG and Respiration Dataset",
-                record_id="bidmc01",
-                sample_rate_hz=125,
-                sample_count=60001,
-                signals=["PLETH"],
-            )
-        ),
-    ])
+    session.add_all(
+        [
+            fixture_catalog_record(fixture_catalog_payload(dataset_code="mitdb", record_id="100")),
+            fixture_catalog_record(
+                fixture_catalog_payload(
+                    dataset_code="bidmc",
+                    dataset_name="BIDMC PPG and Respiration Dataset",
+                    record_id="bidmc01",
+                    sample_rate_hz=125,
+                    sample_count=60001,
+                    signals=["PLETH"],
+                )
+            ),
+        ]
+    )
     session.flush()
 
     keys = set(catalog_repository.list_existing_keys())
@@ -113,20 +118,22 @@ def test_list_by_dataset_returns_only_matching_records_sorted(
     fixture_catalog_record,
 ):
     """Verify filtering by dataset_code and ordering by record_id."""
-    session.add_all([
-        fixture_catalog_record(fixture_catalog_payload(dataset_code="mitdb", record_id="105")),
-        fixture_catalog_record(fixture_catalog_payload(dataset_code="mitdb", record_id="100")),
-        fixture_catalog_record(
-            fixture_catalog_payload(
-                dataset_code="bidmc",
-                dataset_name="BIDMC PPG and Respiration Dataset",
-                record_id="bidmc01",
-                sample_rate_hz=125,
-                sample_count=60001,
-                signals=["PLETH", "RESP"],
-            )
-        ),
-    ])
+    session.add_all(
+        [
+            fixture_catalog_record(fixture_catalog_payload(dataset_code="mitdb", record_id="105")),
+            fixture_catalog_record(fixture_catalog_payload(dataset_code="mitdb", record_id="100")),
+            fixture_catalog_record(
+                fixture_catalog_payload(
+                    dataset_code="bidmc",
+                    dataset_name="BIDMC PPG and Respiration Dataset",
+                    record_id="bidmc01",
+                    sample_rate_hz=125,
+                    sample_count=60001,
+                    signals=["PLETH", "RESP"],
+                )
+            ),
+        ]
+    )
     session.flush()
 
     mitdb_records = catalog_repository.list_by_dataset("mitdb")
@@ -142,29 +149,31 @@ def test_list_all_orders_by_dataset_then_record_id(
     fixture_catalog_record,
 ):
     """Verify full catalog listing orders deterministically across datasets."""
-    session.add_all([
-        fixture_catalog_record(fixture_catalog_payload(dataset_code="mitdb", record_id="100")),
-        fixture_catalog_record(
-            fixture_catalog_payload(
-                dataset_code="bidmc",
-                dataset_name="BIDMC PPG and Respiration Dataset",
-                record_id="bidmc02",
-                sample_rate_hz=125,
-                sample_count=60001,
-                signals=["PLETH"],
-            )
-        ),
-        fixture_catalog_record(
-            fixture_catalog_payload(
-                dataset_code="bidmc",
-                dataset_name="BIDMC PPG and Respiration Dataset",
-                record_id="bidmc01",
-                sample_rate_hz=125,
-                sample_count=60001,
-                signals=["PLETH"],
-            )
-        ),
-    ])
+    session.add_all(
+        [
+            fixture_catalog_record(fixture_catalog_payload(dataset_code="mitdb", record_id="100")),
+            fixture_catalog_record(
+                fixture_catalog_payload(
+                    dataset_code="bidmc",
+                    dataset_name="BIDMC PPG and Respiration Dataset",
+                    record_id="bidmc02",
+                    sample_rate_hz=125,
+                    sample_count=60001,
+                    signals=["PLETH"],
+                )
+            ),
+            fixture_catalog_record(
+                fixture_catalog_payload(
+                    dataset_code="bidmc",
+                    dataset_name="BIDMC PPG and Respiration Dataset",
+                    record_id="bidmc01",
+                    sample_rate_hz=125,
+                    sample_count=60001,
+                    signals=["PLETH"],
+                )
+            ),
+        ]
+    )
     session.flush()
 
     all_records = catalog_repository.list_all()
@@ -193,9 +202,41 @@ def test_get_by_dataset_and_record_handles_hit_and_miss(
     assert found.record_id == "100"
     assert missing is None
 
-#endregion
 
-#region Upsert & Mutation Tests
+def test_get_by_record_id_handles_hit_miss_and_deterministic_tie_break(
+    session,
+    catalog_repository,
+    fixture_catalog_payload,
+    fixture_catalog_record,
+):
+    """Verify record_id lookup returns None when absent and breaks ties by dataset_code."""
+    session.add_all(
+        [
+            fixture_catalog_record(fixture_catalog_payload(dataset_code="mitdb", record_id="100")),
+            fixture_catalog_record(
+                fixture_catalog_payload(
+                    dataset_code="aami",
+                    dataset_name="AAMI ECG",
+                    record_id="100",
+                )
+            ),
+        ]
+    )
+    session.flush()
+
+    found = catalog_repository.get_by_record_id("100")
+    missing = catalog_repository.get_by_record_id("999")
+
+    assert found is not None
+    assert found.dataset_code == "aami"
+    assert found.record_id == "100"
+    assert missing is None
+
+
+# endregion
+
+# region Upsert & Mutation Tests
+
 
 @pytest.mark.parametrize("empty_rows", [[], ()])
 def test_upsert_many_with_empty_input_is_a_no_op(session, catalog_repository, empty_rows):
@@ -234,23 +275,6 @@ def test_upsert_many_compiles_postgresql_on_conflict_do_update(fixture_catalog_p
 
 
 @pytest.mark.parametrize("db_error", [IntegrityError("dup", {}, None), SQLAlchemyError("db down")])
-def test_upsert_many_rolls_back_and_wraps_db_errors_as_data_layer_error(
-    fixture_catalog_payload,
-    db_error,
-):
-    """Verify upsert_many rolls back and raises DataLayerError on SQLAlchemy failures."""
-    mock_session = MagicMock()
-    mock_session.execute.side_effect = db_error
-
-    repo = CatalogRepository(mock_session)
-    payload = [fixture_catalog_payload(record_id="100")]
-
-    with pytest.raises(DataLayerError) as raised:
-        repo.upsert_many(payload)
-
-    assert raised.value.__cause__ is db_error
-
-@pytest.mark.parametrize("db_error", [IntegrityError("dup", {}, None), SQLAlchemyError("db down")])
 def test_upsert_many_wraps_db_errors_as_data_layer_error(
     fixture_catalog_payload,
     db_error,
@@ -268,4 +292,5 @@ def test_upsert_many_wraps_db_errors_as_data_layer_error(
     assert raised.value.__cause__ is db_error
     mock_session.rollback.assert_not_called()
 
-#endregion
+
+# endregion

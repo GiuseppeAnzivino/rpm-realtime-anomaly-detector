@@ -1,7 +1,7 @@
 """BUSINESS LAYER (RECORD SERVICE)
-    Description: Coordinates catalog record lookups for UI selection and on-demand background seeding.
-    Responsibility: Exposes record listing/retrieval and non-blocking seed execution with progress tracking.
-    Independence: Depends only on DatasetCatalog protocol, domain models, and a seed callable.
+    Description: Record catalog lookup use cases and delegation to catalog seeding.
+    Responsibility: Lists/retrieves dataset records for UI selection and exposes seed start/status operations.
+    Independence: Depends on business models, business DTO mappers, data CatalogRepository, CatalogSeedService, and application exceptions.
 """
 
 from __future__ import annotations  # Defer type annotation evaluation
@@ -9,37 +9,21 @@ from __future__ import annotations  # Defer type annotation evaluation
 # region Import
 
 # Standard library
-from dataclasses import asdict, dataclass
-from threading import Lock, Thread
-from typing import Callable
+from typing import TYPE_CHECKING
 
 # Business layer
-from business.models.dataset import DatasetRecord
-from business.services import DatasetCatalog
+from business.dto.catalog_dto import to_domain_record
+from business.models import DatasetRecord
+from business.services.catalog_seed_service import CatalogSeedService, SeedProgress
 
-# endregion
+# Data layer
+from data.repositories import CatalogRepository
 
-# region Data Types
+# Application exceptions
+from exceptions import DatasetRecordNotFoundError
 
-# Called as seed_fn(on_progress=<callable>) and returns the number of seeded records
-SeedCallback = Callable[..., int]
-
-
-@dataclass(frozen=True)
-class SeedProgress:
-    """Snapshot of the background catalog seeding job."""
-
-    status: str = "idle"  # "idle" | "running" | "completed" | "error"
-    current_source: str | None = None
-    processed: int = 0
-    total: int = 0
-    seeded_count: int = 0
-    skipped_count: int = 0
-    error: str | None = None
-
-    def to_dict(self) -> dict[str, object]:
-        return asdict(self)
-
+if TYPE_CHECKING:
+    from integration.models import DatasetSourceConfig
 
 # endregion
 
@@ -47,123 +31,94 @@ class SeedProgress:
 
 
 class RecordService:
-    """Service for listing/reading dataset records and running catalog seeding on demand."""
+    """Service for listing/reading dataset records and delegating catalog seeding."""
 
     def __init__(
         self,
-        catalog: DatasetCatalog,
-        seed_fn: SeedCallback | None = None,
+        repository: CatalogRepository,
+        seed_service: CatalogSeedService | None = None,
     ) -> None:
-        self._catalog = catalog
-        self._seed_fn = seed_fn
-        self._lock = Lock()
-        self._progress = SeedProgress()
+        """Initialize the record service.
+
+        Args:
+            repository: Repository used to query catalog records (bound to the request session).
+            seed_service: Optional coordinator handling background or on-demand catalog seeding.
+        """
+        self._repository = repository
+        self._seed_service = seed_service
+
+    # region Getter
 
     def list_records(self) -> tuple[DatasetRecord, ...]:
-        """Return available dataset records for UI dropdowns or selection lists."""
-        return self._catalog.list_records()
-
-    def get_record(self, record: str) -> DatasetRecord:
-        """Return metadata for a single record identifier."""
-        return self._catalog.get_record(record)
-
-    def get_seed_status(self) -> SeedProgress:
-        """Return the current or last seed run snapshot (immutable, so safe to share)."""
-        with self._lock:
-            return self._progress
-
-    def start_seed(self) -> SeedProgress:
-        """Start background catalog seeding if not already running.
+        """Return all catalog records stored in the database.
 
         Returns:
-            The current SeedProgress snapshot.
+            A tuple of DatasetRecord domain objects.
         """
-        with self._lock:
-            if self._seed_fn is None:
-                self._progress = SeedProgress(
-                    status="error",
-                    error="Seed operation is not configured.",
-                )
-                return self._progress
+        return tuple(to_domain_record(row) for row in self._repository.list_all())
 
-            # The status is the source of truth: it flips to "completed" or "error"
-            # under this same lock, so there is no window where a finished run
-            # still looks alive
-            if self._progress.status == "running":
-                return self._progress
+    def get_record(self, record: str) -> DatasetRecord:
+        """Return metadata for a single record from the database.
 
-            self._progress = SeedProgress(status="running")
-            Thread(
-                target=self._run_seed,
-                name="record-catalog-seed",
-                daemon=True,
-            ).start()
-            return self._progress
+        Args:
+            record: Identifier of the dataset record to retrieve.
 
-    def _update_progress(
+        Returns:
+            The matching DatasetRecord domain object.
+
+        Raises:
+            DatasetRecordNotFoundError: If no record with the given identifier exists in the catalog.
+        """
+        row = self._repository.get_by_record_id(record)
+        if row is None:
+            raise DatasetRecordNotFoundError(f"Record {record} is not in the catalog")
+        return to_domain_record(row)
+
+    # endregion
+
+    # region Seeding Delegation
+
+    def start_seed(
         self,
+        sources: tuple[DatasetSourceConfig, ...] | None = None,
         *,
-        current_source: str | None = None,
-        processed: int | None = None,
-        total: int | None = None,
-        seeded_count: int | None = None,
-        skipped_count: int | None = None,
-    ) -> None:
-        with self._lock:
-            self._progress = SeedProgress(
-                status="running",
-                current_source=(
-                    current_source if current_source is not None else self._progress.current_source
-                ),
-                processed=processed if processed is not None else self._progress.processed,
-                total=total if total is not None else self._progress.total,
-                seeded_count=(
-                    seeded_count if seeded_count is not None else self._progress.seeded_count
-                ),
-                skipped_count=(
-                    skipped_count if skipped_count is not None else self._progress.skipped_count
-                ),
-                error=None,
+        commit: bool = True,
+        batch_size: int | None = None,
+        max_workers: int | None = None,
+    ) -> SeedProgress:
+        """Start background catalog seeding if configured and not already running.
+
+        Args:
+            sources: Optional dataset sources override; uses default sources when None.
+            commit: Whether to commit each batch transaction.
+            batch_size: Optional override for the number of records per batch.
+            max_workers: Optional maximum number of worker threads for header fetching.
+
+        Returns:
+            The current or newly started SeedProgress snapshot.
+        """
+        if self._seed_service is None:
+            return SeedProgress(
+                running=False,
+                error="Seed operation is not configured.",
             )
+        return self._seed_service.start_seed(
+            sources=sources,
+            commit=commit,
+            batch_size=batch_size,
+            max_workers=max_workers,
+        )
 
-    def _run_seed(self) -> None:
-        assert self._seed_fn is not None
+    def get_seed_status(self) -> SeedProgress:
+        """Return a thread-safe snapshot of the current catalog seeding progress.
 
-        def on_progress(**kwargs: object) -> None:
-            self._update_progress(
-                current_source=kwargs.get("current_source") if isinstance(kwargs.get("current_source"), str) else None,
-                processed=kwargs.get("processed") if isinstance(kwargs.get("processed"), int) else None,
-                total=kwargs.get("total") if isinstance(kwargs.get("total"), int) else None,
-                seeded_count=kwargs.get("seeded_count") if isinstance(kwargs.get("seeded_count"), int) else None,
-                skipped_count=kwargs.get("skipped_count") if isinstance(kwargs.get("skipped_count"), int) else None,
-            )
+        Returns:
+            A copy of the latest SeedProgress snapshot.
+        """
+        if self._seed_service is None:
+            return SeedProgress(running=False, error="Seed operation is not configured.")
+        return self._seed_service.get_seed_status()
 
-        try:
-            count = self._seed_fn(on_progress=on_progress)
-
-            with self._lock:
-                final_seeded = count if isinstance(count, int) else self._progress.seeded_count
-                final_total = max(self._progress.total, self._progress.processed)
-                self._progress = SeedProgress(
-                    status="completed",
-                    current_source=None,
-                    processed=final_total,
-                    total=final_total,
-                    seeded_count=final_seeded,
-                    skipped_count=self._progress.skipped_count,
-                    error=None,
-                )
-        except Exception as exc:  # pragma: no cover - defensive error capture for UI status
-            with self._lock:
-                self._progress = SeedProgress(
-                    status="error",
-                    current_source=self._progress.current_source,
-                    processed=self._progress.processed,
-                    total=self._progress.total,
-                    seeded_count=self._progress.seeded_count,
-                    skipped_count=self._progress.skipped_count,
-                    error=str(exc),
-                )
-
+    # endregion
 
 # endregion

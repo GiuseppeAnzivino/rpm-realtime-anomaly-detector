@@ -44,7 +44,7 @@ class PatientAssignmentRepository:
         """
         self._session = session
 
-    #region Mutations
+    #region Assignment Operations
 
     def assign(self, patient_id: uuid.UUID, clinician_id: uuid.UUID) -> PatientAssignment:
         """
@@ -72,16 +72,10 @@ class PatientAssignmentRepository:
             self._session.flush()
         except IntegrityError as exc:
             if _is_duplicate_assignment(exc):
-                raise DuplicateAssignmentError(
-                    f"Patient {patient_id} is already assigned to clinician {clinician_id}."
-                ) from exc
-            raise DataLayerError(
-                f"Failed to assign patient {patient_id} to clinician {clinician_id}."
-            ) from exc
+                raise DuplicateAssignmentError(f"Patient {patient_id} is already assigned to clinician {clinician_id}.") from exc
+            raise DataLayerError(f"Failed to assign patient {patient_id} to clinician {clinician_id}.") from exc
         except SQLAlchemyError as exc:
-            raise DataLayerError(
-                f"Database error while assigning patient {patient_id} to clinician {clinician_id}."
-            ) from exc
+            raise DataLayerError(f"Database error while assigning patient {patient_id} to clinician {clinician_id}.") from exc
         return assignment
 
     def unassign(self, patient_id: uuid.UUID, clinician_id: uuid.UUID) -> bool:
@@ -108,14 +102,12 @@ class PatientAssignmentRepository:
             result = self._session.execute(statement)
             self._session.flush()
         except SQLAlchemyError as exc:
-            raise DataLayerError(
-                f"Failed to unassign patient {patient_id} from clinician {clinician_id}."
-            ) from exc
+            raise DataLayerError(f"Failed to unassign patient {patient_id} from clinician {clinician_id}.") from exc
         return bool(result.rowcount)
 
     #endregion
 
-    #region Queries
+    #region Getter
 
     def get(self, patient_id: uuid.UUID, clinician_id: uuid.UUID) -> PatientAssignment | None:
         """

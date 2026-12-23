@@ -6,7 +6,7 @@
 
 from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Standard library
 import uuid
@@ -18,8 +18,12 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+# Business layer
+from business.models import DatasetRecord, SignalInfo
+from business.services import CatalogSeedService
+
 # Data layer
-from data.models import Base, Patient, PatientSignal
+from data.models import Base, DatasetCatalogRecord, Patient, PatientSignal
 from data.repositories import (
     CatalogRepository,
     PatientAssignmentRepository,
@@ -27,10 +31,8 @@ from data.repositories import (
 )
 
 # Integration layer
-from integration import WfdbDatasetCatalog
-
-# Business layer
-from business.models import DatasetRecord, SignalInfo
+from integration.models import DEFAULT_SOURCES
+from integration.physionet_client import PhysioNetClient
 
 # Application exceptions
 from exceptions import DatasetRecordNotFoundError, DatasetUnreadableError
@@ -38,9 +40,10 @@ from exceptions import DatasetRecordNotFoundError, DatasetUnreadableError
 # Main
 from main import create_app
 
-#endregion
+# endregion
 
-#region Database Fixtures
+# region Database Fixtures
+
 
 @pytest.fixture(name="session")
 def fixture_session():
@@ -58,7 +61,7 @@ def fixture_session():
 def fixture_foreign_key_session():
     """Provide a session on SQLite with foreign keys enforced, as PostgreSQL does.
 
-        SQLite ignores foreign keys unless the pragma is enabled on every connection.
+    SQLite ignores foreign keys unless the pragma is enabled on every connection.
     """
     engine = create_engine("sqlite://")
 
@@ -75,15 +78,17 @@ def fixture_foreign_key_session():
     finally:
         engine.dispose()
 
-#endregion
 
-#region Data Fixtures
+# endregion
+
+# region Data Fixtures
+
 
 @pytest.fixture(name="build_patient")
 def fixture_build_patient():
     """Provide a factory of in-memory patients with their signals, not yet saved.
 
-        Any column can be overridden by keyword, including with None.
+    Any column can be overridden by keyword, including with None.
     """
 
     def build(label="Patient 1", signals=("MLII", "V1"), **overrides):
@@ -94,9 +99,11 @@ def fixture_build_patient():
 
     return build
 
-#endregion
 
-#region Repository Fixtures
+# endregion
+
+# region Repository Fixtures
+
 
 @pytest.fixture(name="patient_repository")
 def fixture_patient_repository(session):
@@ -115,9 +122,11 @@ def fixture_catalog_repository(session):
     """Provide a catalog repository backed by the test database."""
     return CatalogRepository(session)
 
-#endregion
 
-#region Service Fixtures
+# endregion
+
+# region Service Fixtures
+
 
 @pytest.fixture(name="sample_patient_id")
 def fixture_sample_patient_id(session, build_patient) -> uuid.UUID:
@@ -127,14 +136,16 @@ def fixture_sample_patient_id(session, build_patient) -> uuid.UUID:
     session.commit()
     return patient.patient_id
 
-#endregion
 
-#region Catalog Fakes
+# endregion
+
+# region Catalog Fakes
+
 
 class FakeDatasetCatalog:
     """In-memory dataset catalog that satisfies the DatasetCatalog protocol.
 
-        Records listed in unreadable are known but their file cannot be read.
+    Records listed in unreadable are known but their file cannot be read.
     """
 
     def __init__(self, records=(), unreadable=()):
@@ -170,9 +181,11 @@ class FakeDatasetCatalog:
             raise DatasetRecordNotFoundError(f"Record {record} not found")
         return self._records[record]
 
-#endregion
 
-#region Catalog Fixtures
+# endregion
+
+# region Catalog Fixtures
+
 
 @pytest.fixture(name="record_100")
 def fixture_record_100():
@@ -194,15 +207,17 @@ def fixture_catalog(record_100):
     """Provide a fake catalog with record 100 and an unreadable record named broken."""
     return FakeDatasetCatalog(records=(record_100,), unreadable=("broken",))
 
-#endregion
 
-#region API Fixtures
+# endregion
+
+# region API Fixtures
+
 
 @pytest.fixture(name="api_session_factory")
 def fixture_api_session_factory():
     """Provide a session factory on an in-memory database usable from any thread.
 
-        The routes run in a worker thread, so SQLite must share one connection between threads.
+    The routes run in a worker thread, so SQLite must share one connection between threads.
     """
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
@@ -210,15 +225,59 @@ def fixture_api_session_factory():
     engine.dispose()
 
 
+@pytest.fixture(name="physionet_client")
+def fixture_physionet_client():
+    """Provide a PhysioNetClient configured with default sources for tests."""
+    return PhysioNetClient(sources=DEFAULT_SOURCES)
+
+
+@pytest.fixture(name="seed_service")
+def fixture_seed_service(api_session_factory, physionet_client):
+    """Provide a CatalogSeedService backed by the shared API SQLite session factory."""
+    return CatalogSeedService(
+        session_factory=api_session_factory,
+        client=physionet_client,
+        sources=DEFAULT_SOURCES,
+    )
+
+
 @pytest.fixture(name="client")
-def fixture_client(api_session_factory, catalog):
-    """Provide a test client of the application with the test database and the fake catalog."""
-    return TestClient(create_app(session_factory=api_session_factory, catalog=catalog))
+def fixture_client(api_session_factory, seed_service, physionet_client):
+    """Provide a test client pre-populated with MIT-BIH record 100 in the catalog."""
+    with api_session_factory() as db:
+        db.add(
+            DatasetCatalogRecord(
+                dataset_code="mitdb",
+                dataset_name="MIT-BIH Arrhythmia",
+                record_id="100",
+                sample_rate_hz=360.0,
+                sample_count=650000,
+                signals=[
+                    {"code": "MLII", "unit": "mV"},
+                    {"code": "V5", "unit": "mV"},
+                ],
+            )
+        )
+        db.commit()
+
+    return TestClient(
+        create_app(
+            session_factory=api_session_factory,
+            seed_service=seed_service,
+            physionet_client=physionet_client,
+        )
+    )
 
 
 @pytest.fixture(name="empty_client")
-def fixture_empty_client(api_session_factory):
-    """Provide a test client whose catalog has no records."""
-    return TestClient(create_app(session_factory=api_session_factory, catalog=FakeDatasetCatalog()))
+def fixture_empty_client(api_session_factory, physionet_client):
+    """Provide a test client with an empty catalog and no background seed service."""
+    return TestClient(
+        create_app(
+            session_factory=api_session_factory,
+            physionet_client=physionet_client,
+        )
+    )
 
-#endregion
+
+# endregion

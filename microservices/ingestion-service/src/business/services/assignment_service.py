@@ -48,6 +48,8 @@ class AssignmentService:
         self._patient_repository = patient_repository
         self._session = session
 
+    # region Patient Assignment
+
     def assign_clinician(
         self,
         patient_id: uuid.UUID,
@@ -103,6 +105,10 @@ class AssignmentService:
             raise
         return removed
 
+    # endregion
+
+    # region Listing Assignment
+
     def list_assignments_for_clinician(
         self,
         clinician_id: uuid.UUID,
@@ -117,5 +123,6 @@ class AssignmentService:
         """
         return self._assignment_repository.list_by_clinician(clinician_id)
 
+    # endregion
 
 # endregion

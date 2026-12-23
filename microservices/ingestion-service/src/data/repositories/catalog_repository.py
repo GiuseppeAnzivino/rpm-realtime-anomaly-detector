@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-#region Import
+# region Import
 
 # Third party
 from sqlalchemy import select
@@ -23,9 +23,10 @@ from data.models import DatasetCatalogRecord
 # Exception
 from exceptions import DataLayerError
 
-#endregion
+# endregion
 
-#region Dataset Catalog Repository
+# region Dataset Catalog Repository
+
 
 class CatalogRepository:
     """
@@ -44,7 +45,7 @@ class CatalogRepository:
         """
         self._session = session
 
-    #region Queries
+    # region Getter
 
     def list_existing_keys(self) -> list[tuple[str, str]]:
         """
@@ -111,9 +112,26 @@ class CatalogRepository:
         )
         return self._session.scalar(statement)
 
-    #endregion
+    def get_by_record_id(self, record_id: str) -> DatasetCatalogRecord | None:
+        """
+            Fetch a single catalog record by record identifier.
 
-    #region Mutations
+            Args:
+                record_id: Record identifier within the catalog (e.g. '100', 'bidmc01').
+
+            Returns:
+                The matching record if present, otherwise None.
+        """
+        statement = (
+            select(DatasetCatalogRecord)
+            .where(DatasetCatalogRecord.record_id == record_id)
+            .order_by(DatasetCatalogRecord.dataset_code.asc())
+        )
+        return self._session.scalars(statement).first()
+
+    # endregion
+
+    # region Insert
 
     def upsert_many(self, rows: list[dict]) -> int:
         """
@@ -166,6 +184,6 @@ class CatalogRepository:
 
         return len(payload)
 
-    #endregion
+    # endregion
 
-#endregion
+# endregion

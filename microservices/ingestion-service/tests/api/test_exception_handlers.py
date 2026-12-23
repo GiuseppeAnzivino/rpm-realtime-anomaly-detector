@@ -1,29 +1,34 @@
 """TEST SUITE (UNIT TESTS)
     Description: Tests of the exception handlers.
     Responsibility: Verifies the HTTP status and message of every application exception raised by the endpoints.
-    Independence: Application with in-memory database and fake catalog.
+    Independence: Application with in-memory database and overridden service for unreadable records.
 """
 
 from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Standard library
 import uuid
+from unittest.mock import Mock
 
 # Third party
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
+# API layer
+from api.dependencies import get_patient_service
+
 # Application exceptions
-from exceptions import DataLayerError
+from exceptions import DataLayerError, DatasetUnreadableError
 
 # Main
 from main import create_app
 
-#endregion
+# endregion
 
-#region Handler Tests
+# region Handler Tests
+
 
 def test_unknown_record_answers_404(client):
     """Verify that a record outside the catalog answers 404."""
@@ -36,12 +41,18 @@ def test_unknown_record_answers_404(client):
     assert response.json() == {"detail": "Dataset record not found"}
 
 
-def test_unreadable_record_answers_503(client):
+def test_unreadable_record_answers_503(api_session_factory):
     """Verify that an unreadable record answers 503."""
-    response = client.post(
-        "/api/ingestion/patients",
-        json={"record": "broken", "signals": ["MLII"], "label": "Mario"},
-    )
+    app = create_app(session_factory=api_session_factory)
+    service = Mock()
+    service.create_patient.side_effect = DatasetUnreadableError("Record broken is unreadable")
+    app.dependency_overrides[get_patient_service] = lambda: service
+
+    with TestClient(app) as unreadable_client:
+        response = unreadable_client.post(
+            "/api/ingestion/patients",
+            json={"record": "broken", "signals": ["MLII"], "label": "Mario"},
+        )
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Dataset record unavailable"}
@@ -115,7 +126,7 @@ def test_duplicate_assignment_answers_409(client):
     }
 
 
-def test_data_layer_error_answers_500_without_leaking_details(api_session_factory, catalog):
+def test_data_layer_error_answers_500_without_leaking_details(api_session_factory):
     """Verify that DataLayerError maps to 500 without exposing internal DB details."""
 
     def fixture_failing_session():
@@ -128,7 +139,7 @@ def test_data_layer_error_answers_500_without_leaking_details(api_session_factor
         return session
 
     failing_client = TestClient(
-        create_app(session_factory=fixture_failing_session, catalog=catalog)
+        create_app(session_factory=fixture_failing_session)
     )
 
     response = failing_client.post(
@@ -140,4 +151,5 @@ def test_data_layer_error_answers_500_without_leaking_details(api_session_factor
     assert response.json() == {"detail": "Database operation failed"}
     assert "secret" not in response.text
 
-#endregion
+
+# endregion

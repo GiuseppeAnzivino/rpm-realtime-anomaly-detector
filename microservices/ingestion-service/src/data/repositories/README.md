@@ -12,6 +12,7 @@
 | `CatalogRepository.list_by_dataset` | List all catalog records for a given dataset ordered by record_id. |
 | `CatalogRepository.list_all` | List all catalog records ordered by dataset and record identifier. |
 | `CatalogRepository.get_by_dataset_and_record` | Fetch a single catalog record by dataset code and record identifier. |
+| `CatalogRepository.get_by_record_id` | Fetch a single catalog record by record identifier. |
 | `CatalogRepository.upsert_many` | Insert new catalog records or update existing ones in a batch. |
 
 ### `patient_assignment_repository.py`

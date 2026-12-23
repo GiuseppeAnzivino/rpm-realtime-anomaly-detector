@@ -1,16 +1,31 @@
 """INTEGRATION LAYER (PACKAGE)
     Description: Integration of the Ingestion-Service with external resources.
-    Responsibility: Re-exports the WFDB dataset catalog.
-    Independence: Depends on the business models, the application exceptions and the wfdb library.
+    Responsibility: Re-exports the PhysioNet client and integration models.
+    Independence: Depends on integration submodules, business models, and application exceptions.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Integration layer
-from integration.wfdb_dataset_catalog import WfdbDatasetCatalog
+from integration.models import (
+    DEFAULT_SOURCES,
+    DatasetSourceConfig,
+    DiscoveredRecord,
+    HeaderFetchResult,
+    is_excluded_record,
+)
+from integration.physionet_client import PhysioNetClient, DEFAULT_HEADER_WORKERS
 
-#endregion
+# endregion
 
-__all__ = ["WfdbDatasetCatalog"]
+__all__ = [
+    "DEFAULT_HEADER_WORKERS",
+    "DEFAULT_SOURCES",
+    "DatasetSourceConfig",
+    "DiscoveredRecord",
+    "HeaderFetchResult",
+    "PhysioNetClient",
+    "is_excluded_record",
+]

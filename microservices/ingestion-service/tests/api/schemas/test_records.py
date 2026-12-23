@@ -10,7 +10,6 @@ from __future__ import annotations
 
 # Standard library
 from dataclasses import replace
-from types import SimpleNamespace
 
 # Third party
 import pytest
@@ -24,6 +23,7 @@ from api.schemas.records import (
 
 # Business layer
 from business.models import DatasetRecord, SignalInfo
+from business.services.catalog_seed_service import SeedProgress
 
 # endregion
 
@@ -49,15 +49,15 @@ def fixture_record_100():
 
 
 @pytest.fixture(name="seed_progress")
-def fixture_seed_progress():
-    """Provide a sample SeedProgress snapshot."""
-    return SimpleNamespace(
-        status="running",
+def fixture_seed_progress() -> SeedProgress:
+    """Provide a sample active SeedProgress snapshot."""
+    return SeedProgress(
         current_source="mitdb",
         processed=1,
         total=4,
         seeded_count=1,
         skipped_count=0,
+        running=True,
         error=None,
     )
 
@@ -109,8 +109,8 @@ def test_response_duration_is_zero_without_sample_rate(record_100):
 # region Seed Schema Tests
 
 
-def test_seed_progress_response_from_progress(seed_progress):
-    """Ensure SeedProgressResponse maps all progress fields from a snapshot."""
+def test_seed_progress_response_from_progress_running(seed_progress: SeedProgress):
+    """Ensure SeedProgressResponse maps active progress to status='running'."""
     response = SeedProgressResponse.from_progress(seed_progress)
 
     assert response.status == "running"
@@ -120,6 +120,47 @@ def test_seed_progress_response_from_progress(seed_progress):
     assert response.seeded_count == 1
     assert response.skipped_count == 0
     assert response.error is None
+
+
+def test_seed_progress_response_from_progress_completed(seed_progress: SeedProgress):
+    """Ensure SeedProgressResponse maps finished progress without errors to status='completed'."""
+    completed_progress = replace(seed_progress, current_source=None, processed=4, running=False)
+
+    response = SeedProgressResponse.from_progress(completed_progress)
+
+    assert response.status == "completed"
+    assert response.current_source is None
+    assert response.processed == 4
+    assert response.total == 4
+    assert response.error is None
+
+
+def test_seed_progress_response_from_progress_idle():
+    """Ensure SeedProgressResponse maps non-running progress with total=0 to status='idle'."""
+    idle_progress = SeedProgress(
+        current_source=None,
+        processed=0,
+        total=0,
+        seeded_count=0,
+        skipped_count=0,
+        running=False,
+        error=None,
+    )
+
+    response = SeedProgressResponse.from_progress(idle_progress)
+
+    assert response.status == "idle"
+    assert response.error is None
+
+
+def test_seed_progress_response_from_progress_error(seed_progress: SeedProgress):
+    """Ensure SeedProgressResponse maps failed progress to status='error'."""
+    failed_progress = replace(seed_progress, running=False, error="seed failed")
+
+    response = SeedProgressResponse.from_progress(failed_progress)
+
+    assert response.status == "failed"
+    assert response.error == "seed failed"
 
 
 def test_seed_progress_response_defaults():

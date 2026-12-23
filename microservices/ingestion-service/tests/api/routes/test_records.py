@@ -9,7 +9,6 @@ from __future__ import annotations
 # region Import
 
 # Standard library
-from types import SimpleNamespace
 from unittest.mock import Mock
 
 # Third party
@@ -21,6 +20,7 @@ from api.dependencies import get_record_service
 
 # Business layer
 from business.models import DatasetRecord, SignalInfo
+from business.services.catalog_seed_service import SeedProgress
 
 # Main
 from main import create_app
@@ -53,22 +53,22 @@ def fixture_record_service(sample_record):
     """Provide a mocked RecordService."""
     service = Mock()
     service.list_records.return_value = (sample_record,)
-    service.start_seed.return_value = SimpleNamespace(
-        status="running",
+    service.start_seed.return_value = SeedProgress(
         current_source="mitdb",
         processed=0,
         total=2,
         seeded_count=0,
         skipped_count=0,
+        running=True,
         error=None,
     )
-    service.get_seed_status.return_value = SimpleNamespace(
-        status="completed",
+    service.get_seed_status.return_value = SeedProgress(
         current_source=None,
         processed=2,
         total=2,
         seeded_count=2,
         skipped_count=0,
+        running=False,
         error=None,
     )
     return service
@@ -77,7 +77,7 @@ def fixture_record_service(sample_record):
 @pytest.fixture(name="client")
 def fixture_client(record_service):
     """Provide a TestClient with get_record_service overridden."""
-    app = create_app(catalog=Mock())
+    app = create_app()
     app.dependency_overrides[get_record_service] = lambda: record_service
     return TestClient(app)
 
@@ -150,6 +150,5 @@ def test_get_seed_status_returns_current_progress(client, record_service):
         "skipped_count": 0,
         "error": None,
     }
-
 
 # endregion

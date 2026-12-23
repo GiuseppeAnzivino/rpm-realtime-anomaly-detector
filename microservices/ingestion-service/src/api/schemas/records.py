@@ -86,8 +86,17 @@ class SeedProgressResponse(BaseModel):
     @classmethod
     def from_progress(cls, progress: SeedProgress) -> SeedProgressResponse:
         """Build a response schema from a SeedProgress snapshot."""
+        if progress.running:
+            status = "running"
+        elif progress.error:
+            status = "failed"
+        elif progress.total > 0 and progress.processed >= progress.total:
+            status = "completed"
+        else:
+            status = "idle"
+
         return cls(
-            status=progress.status,
+            status=status,
             current_source=progress.current_source,
             processed=progress.processed,
             total=progress.total,

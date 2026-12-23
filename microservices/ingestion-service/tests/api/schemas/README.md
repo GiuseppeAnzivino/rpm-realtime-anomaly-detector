@@ -35,7 +35,10 @@
 | `test_signal_info_response_from_signal` | Ensure SignalInfoResponse copies signal code and unit. |
 | `test_response_from_record` | Ensure DatasetRecordResponse copies record fields, maps signals, and computes duration. |
 | `test_response_duration_is_zero_without_sample_rate` | Ensure duration_seconds is 0.0 when sample_rate_hz is non-positive. |
-| `test_seed_progress_response_from_progress` | Ensure SeedProgressResponse maps all progress fields from a snapshot. |
+| `test_seed_progress_response_from_progress_running` | Ensure SeedProgressResponse maps active progress to status='running'. |
+| `test_seed_progress_response_from_progress_completed` | Ensure SeedProgressResponse maps finished progress without errors to status='completed'. |
+| `test_seed_progress_response_from_progress_idle` | Ensure SeedProgressResponse maps non-running progress with total=0 to status='idle'. |
+| `test_seed_progress_response_from_progress_error` | Ensure SeedProgressResponse maps failed progress to status='error'. |
 | `test_seed_progress_response_defaults` | Ensure SeedProgressResponse initializes with idle defaults. |
 
 <!-- AUTO-GENERATED:END -->

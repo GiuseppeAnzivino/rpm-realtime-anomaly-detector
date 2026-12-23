@@ -68,19 +68,15 @@ class PatientRepository:
             self._session.flush()
         except IntegrityError as exc:
             if _is_constraint_violation(exc, "uq_patients_label_lower"):
-                raise DuplicatePatientError(
-                    f"A patient with label {patient.label!r} already exists"
-                ) from exc
-            raise DataLayerError(
-                f"Failed to persist patient {patient.label!r} due to integrity constraint."
-            ) from exc
+                raise DuplicatePatientError(f"A patient with label {patient.label!r} already exists") from exc
+            raise DataLayerError(f"Failed to persist patient {patient.label!r} due to integrity constraint.") from exc
         except SQLAlchemyError as exc:
             raise DataLayerError("Database error while persisting patient.") from exc
         return patient
 
     #endregion
 
-    #region Patient Queries
+    #region Patient Getting
 
     def get_by_id(self, patient_id: uuid.UUID) -> Patient | None:
         """
