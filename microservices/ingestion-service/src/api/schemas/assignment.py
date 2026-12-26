@@ -1,7 +1,7 @@
 """API LAYER (ASSIGNMENT SCHEMAS)
     Description: Request and response bodies of the clinician-patient assignment endpoints.
     Responsibility: Validates assignment requests and serializes assignment records.
-    Independence: Depends only on Pydantic; the PatientAssignment model is imported only for type checking.
+    Independence: Depends only on Pydantic and the Python standard library; zero coupling to data or business layers.
 """
 
 from __future__ import annotations  # Defer type annotation evaluation
@@ -10,15 +10,10 @@ from __future__ import annotations  # Defer type annotation evaluation
 
 # Standard library
 from datetime import datetime
-from typing import TYPE_CHECKING
 from uuid import UUID
 
 # Third party
 from pydantic import BaseModel, ConfigDict
-
-# Data layer
-if TYPE_CHECKING:
-    from data.models import PatientAssignment
 
 # endregion
 
@@ -41,50 +36,19 @@ class AssignClinicianRequest(BaseModel):
 class PatientAssignmentResponse(BaseModel):
     """A clinician-patient assignment as returned by the API."""
 
+    model_config = ConfigDict(from_attributes=True)
+
     patient_id: UUID
     clinician_id: UUID
     assigned_at: datetime
-
-    @classmethod
-    def from_assignment(cls, assignment: PatientAssignment) -> PatientAssignmentResponse:
-        """Build the response from a persisted assignment.
-
-        Args:
-            assignment: Persisted PatientAssignment model.
-
-        Returns:
-            The serializable assignment response.
-        """
-        return cls(
-            patient_id=assignment.patient_id,
-            clinician_id=assignment.clinician_id,
-            assigned_at=assignment.assigned_at,
-        )
 
 
 class ClinicianAssignmentListResponse(BaseModel):
     """Collection of assignments returned for a clinician or patient view."""
 
+    model_config = ConfigDict(from_attributes=True)
+
     assignments: list[PatientAssignmentResponse]
-
-    @classmethod
-    def from_assignments(
-        cls,
-        assignments: list[PatientAssignment],
-    ) -> ClinicianAssignmentListResponse:
-        """Build the collection response from persisted assignments.
-
-        Args:
-            assignments: Sequence or list of PatientAssignment models.
-
-        Returns:
-            The serializable list response.
-        """
-        return cls(
-            assignments=[
-                PatientAssignmentResponse.from_assignment(item) for item in assignments
-            ]
-        )
 
 
 # endregion

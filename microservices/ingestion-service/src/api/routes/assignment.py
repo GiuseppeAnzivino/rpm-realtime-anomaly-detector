@@ -20,7 +20,6 @@ from api.schemas import (
     AssignClinicianRequest,
     ClinicianAssignmentListResponse,
     PatientAssignmentResponse,
-    PatientResponse,
 )
 
 # Business layer
@@ -30,7 +29,7 @@ from business.services import AssignmentService
 
 router = APIRouter(prefix="/assignments", tags=["assignments"])
 
-# region Routes
+# region Assignment Routes
 
 
 @router.post(
@@ -43,9 +42,18 @@ def assign_clinician_to_patient(
     body: AssignClinicianRequest,
     service: AssignmentService = Depends(get_assignment_service),
 ) -> PatientAssignmentResponse:
-    """Assign a clinician to an existing patient."""
+    """Assign a clinician to an existing patient.
+
+    Args:
+        patient_id: Unique identifier of the patient.
+        body: Request payload containing the clinician identifier to assign.
+        service: Assignment service resolved via dependency injection.
+
+    Returns:
+        The created clinician-patient assignment.
+    """
     assignment = service.assign_clinician(patient_id, body.clinician_id)
-    return PatientAssignmentResponse.from_assignment(assignment)
+    return PatientAssignmentResponse.model_validate(assignment)
 
 
 @router.delete(
@@ -57,10 +65,22 @@ def unassign_clinician_from_patient(
     clinician_id: UUID,
     service: AssignmentService = Depends(get_assignment_service),
 ) -> Response:
-    """Remove an existing clinician-to-patient assignment."""
+    """Remove an existing clinician-to-patient assignment.
+
+    Args:
+        patient_id: Unique identifier of the patient.
+        clinician_id: Unique identifier of the assigned clinician.
+        service: Assignment service resolved via dependency injection.
+
+    Returns:
+        An empty 204 No Content response.
+    """
     service.unassign_clinician(patient_id, clinician_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
+# endregion
+
+# region Listing Routes
 
 @router.get(
     "/clinicians/{clinician_id}",
@@ -70,9 +90,19 @@ def list_assignments_for_clinician(
     clinician_id: UUID,
     service: AssignmentService = Depends(get_assignment_service),
 ) -> ClinicianAssignmentListResponse:
-    """List assignments for a given clinician."""
+    """List assignments for a given clinician.
+
+    Args:
+        clinician_id: Unique identifier of the clinician.
+        service: Assignment service resolved via dependency injection.
+
+    Returns:
+        Collection of assignments associated with the clinician.
+    """
     assignments = list(service.list_assignments_for_clinician(clinician_id))
-    return ClinicianAssignmentListResponse.from_assignments(assignments)
+    items = [PatientAssignmentResponse.model_validate(item) for item in assignments]
+    return ClinicianAssignmentListResponse(assignments=items)
+
 
 
 # endregion

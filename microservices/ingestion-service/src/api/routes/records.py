@@ -22,7 +22,7 @@ from business.services import RecordService
 
 router = APIRouter(prefix="/records", tags=["records"])
 
-# region Routes
+# region Listing Routes
 
 
 @router.get("", response_model=list[DatasetRecordResponse])
@@ -32,13 +32,19 @@ def list_records(
     """List the records supported by the catalog.
 
     Args:
-        service: Record service.
+        service: Record service resolved via dependency injection.
 
     Returns:
         The readable records with the data shown in the dropdown.
     """
-    return [DatasetRecordResponse.from_record(record) for record in service.list_records()]
+    records = list(service.list_records())
+    items = [DatasetRecordResponse.model_validate(record) for record in records]
+    return items
 
+
+# endregion
+
+# region Seeding
 
 @router.post("/seed", response_model=SeedProgressResponse)
 def start_seed(
@@ -47,12 +53,12 @@ def start_seed(
     """Start background catalog seeding.
 
     Args:
-        service: Record service.
+        service: Record service resolved via dependency injection.
 
     Returns:
         Current seed progress snapshot.
     """
-    return SeedProgressResponse.from_progress(service.start_seed())
+    return SeedProgressResponse.model_validate(service.start_seed())
 
 
 @router.get("/seed", response_model=SeedProgressResponse)
@@ -62,12 +68,12 @@ def get_seed_status(
     """Return the current catalog seeding progress.
 
     Args:
-        service: Record service.
+        service: Record service resolved via dependency injection.
 
     Returns:
         Current seed progress snapshot.
     """
-    return SeedProgressResponse.from_progress(service.get_seed_status())
+    return SeedProgressResponse.model_validate(service.get_seed_status())
 
 
 # endregion

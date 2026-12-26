@@ -7,11 +7,13 @@
 
 | Test | Description |
 | --- | --- |
-| `test_assign_clinician_request_accepts_valid_uuid` | Verify AssignClinicianRequest parses a valid UUID clinician_id. |
-| `test_assign_clinician_request_rejects_invalid_uuid` | Verify AssignClinicianRequest rejects non-UUID clinician_id values. |
+| `test_assign_clinician_request_accepts_uuid_string_and_instance` | Verify AssignClinicianRequest parses a valid UUID from both str and UUID. |
+| `test_assign_clinician_request_rejects_invalid_uuid_or_missing` | Verify AssignClinicianRequest rejects missing or non-UUID clinician_id values. |
 | `test_assign_clinician_request_forbids_extra_fields` | Verify AssignClinicianRequest rejects unexpected fields. |
-| `test_patient_assignment_response_from_assignment` | Verify PatientAssignmentResponse serializes fields from an assignment object. |
-| `test_clinician_assignment_list_response_from_assignments` | Verify ClinicianAssignmentListResponse serializes multiple assignments. |
+| `test_patient_assignment_response_from_attributes_and_dict` | Verify PatientAssignmentResponse validates both attribute objects and dicts. |
+| `test_patient_assignment_response_rejects_invalid_fields` | Verify PatientAssignmentResponse rejects missing attributes or invalid types. |
+| `test_clinician_assignment_list_response_from_attributes_and_empty` | Verify ClinicianAssignmentListResponse handles multiple items, dicts, and empty lists. |
+| `test_clinician_assignment_list_response_rejects_malformed_item` | Verify ClinicianAssignmentListResponse rejects assignment entries missing fields. |
 
 ### `test_init.py`
 
@@ -24,21 +26,32 @@
 
 | Test | Description |
 | --- | --- |
-| `test_request_trims_the_text_fields` | Verify that record, signals and label lose their surrounding spaces. |
-| `test_request_rejects_invalid_bodies` | Verify that empty, incomplete, oversized or extra-field bodies are rejected. |
-| `test_response_from_patient` | Verify that the response exposes the signal codes and the state as text. |
+| `test_request_trims_whitespace_and_keeps_valid_fields` | Verify that record, signals, and label lose surrounding whitespace. |
+| `test_request_accepts_boundary_lengths_and_multiple_signals` | Verify boundary string lengths allowed by RecordId, SignalCode, and PatientLabel. |
+| `test_request_rejects_duplicate_signals_after_trimming` | Verify duplicate signal codes are rejected even after whitespace stripping. |
+| `test_request_rejects_invalid_bodies` | Verify missing, empty, duplicate, oversized, or extra-field bodies are rejected. |
+| `test_response_validates_from_dict` | Verify PatientResponse serializes a valid mapping and trims source_record. |
+| `test_response_normalizes_orm_like_signals_and_enum_state` | Verify channel_code items and IngestionState values are normalized before validation. |
+| `test_response_normalizes_plain_list_signals_without_enum` | Verify plain string signals and string ingestion_state remain valid. |
+| `test_response_passes_through_non_iterable_or_missing_signals` | Verify non-iterable signals do not crash the pre-validator and fail cleanly at type check. |
+| `test_response_rejects_invalid_source_record_or_uuid` | Verify invalid identifiers, timestamps, or lengths are rejected during validation. |
+| `test_response_rejects_missing_required_attributes_on_object` | Verify objects missing required attributes raise ValidationError. |
 
 ### `test_records.py`
 
 | Test | Description |
 | --- | --- |
-| `test_signal_info_response_from_signal` | Ensure SignalInfoResponse copies signal code and unit. |
-| `test_response_from_record` | Ensure DatasetRecordResponse copies record fields, maps signals, and computes duration. |
-| `test_response_duration_is_zero_without_sample_rate` | Ensure duration_seconds is 0.0 when sample_rate_hz is non-positive. |
-| `test_seed_progress_response_from_progress_running` | Ensure SeedProgressResponse maps active progress to status='running'. |
-| `test_seed_progress_response_from_progress_completed` | Ensure SeedProgressResponse maps finished progress without errors to status='completed'. |
-| `test_seed_progress_response_from_progress_idle` | Ensure SeedProgressResponse maps non-running progress with total=0 to status='idle'. |
-| `test_seed_progress_response_from_progress_error` | Ensure SeedProgressResponse maps failed progress to status='error'. |
-| `test_seed_progress_response_defaults` | Ensure SeedProgressResponse initializes with idle defaults. |
+| `test_signal_info_response_from_attributes` | Verify SignalInfoResponse validates attributes from a signal-like object. |
+| `test_signal_info_response_rejects_missing_fields` | Verify missing code or unit raises ValidationError. |
+| `test_dataset_record_response_from_attributes_and_duration` | Verify DatasetRecordResponse maps fields, signals, and computed duration. |
+| `test_dataset_record_response_duration_zero_when_non_positive_rate` | Verify duration_seconds returns 0.0 when sample_rate_hz is zero or negative. |
+| `test_dataset_record_response_rejects_missing_required_fields` | Verify incomplete record objects raise ValidationError. |
+| `test_seed_progress_response_defaults` | Verify SeedProgressResponse initializes with idle defaults. |
+| `test_seed_progress_response_from_dict_preserves_status` | Verify dict input keeps explicit status without running/total derivation. |
+| `test_seed_progress_response_from_object_with_explicit_status` | Verify objects already exposing status are preserved by the pre-validator. |
+| `test_seed_progress_response_derives_running_status` | Verify running=True takes precedence over error and completion thresholds. |
+| `test_seed_progress_response_derives_failed_status` | Verify non-running progress with an error maps to status='failed'. |
+| `test_seed_progress_response_derives_completed_status` | Verify finished progress with positive total and no error maps to 'completed'. |
+| `test_seed_progress_response_derives_idle_status` | Verify non-running, error-free progress below completion maps to 'idle'. |
 
 <!-- AUTO-GENERATED:END -->
