@@ -1,9 +1,9 @@
 """TEST SUITE (UNIT TESTS)
     Description: Unit tests for PhysioNetClient.
-    Responsibility: Verifies constructor validation, PhysioNet record discovery (filtering,
-    deduplication, limits, error resilience), WFDB header reading, concurrent header fetching,
-    and signal extraction.
-    Independence: Mocks WFDB I/O calls via monkeypatch; no network or database required.
+    Responsibility: Verifies constructor validation, retry/backoff behavior, PhysioNet record
+    discovery (filtering, deduplication, limits, error resilience), WFDB header reading,
+    concurrent header fetching, and signal extraction.
+    Independence: Mocks WFDB I/O and sleep calls via monkeypatch; no network or database required.
 """
 
 from __future__ import annotations  # Defer type annotation evaluation
@@ -11,6 +11,7 @@ from __future__ import annotations  # Defer type annotation evaluation
 # region Import
 
 # Standard library
+import time
 from types import SimpleNamespace
 
 # Third party
@@ -69,6 +70,19 @@ def test_init_rejects_non_positive_max_workers(invalid_workers: int):
         PhysioNetClient(max_workers=invalid_workers)
 
 
+@pytest.mark.parametrize("invalid_retries", [-1, -3])
+def test_init_rejects_negative_max_retries(invalid_retries: int):
+    """Verify PhysioNetClient rejects max_retries less than 0."""
+    with pytest.raises(ValueError, match="max_retries must be >= 0"):
+        PhysioNetClient(max_retries=invalid_retries)
+
+
+def test_init_rejects_negative_retry_base_delay():
+    """Verify PhysioNetClient rejects negative retry_base_delay_s."""
+    with pytest.raises(ValueError, match="retry_base_delay_s must be >= 0"):
+        PhysioNetClient(retry_base_delay_s=-0.1)
+
+
 def test_discover_records_filters_excludes_deduplicates_and_respects_limit(monkeypatch):
     """Verify discover_records respects max_records, trims names, skips blanks, and deduplicates."""
     source = DatasetSourceConfig(
@@ -79,11 +93,11 @@ def test_discover_records_filters_excludes_deduplicates_and_respects_limit(monke
         max_records=4,
     )
 
-    def test_get_record_list(pn_dir: str):
+    def fake_get_record_list(pn_dir: str):
         assert pn_dir == "mitdb"
         return [" 100 ", "", "100", "101", "102", "103"]
 
-    monkeypatch.setattr(wfdb, "get_record_list", test_get_record_list)
+    monkeypatch.setattr(wfdb, "get_record_list", fake_get_record_list)
 
     client = PhysioNetClient(sources=(source,))
     discovered = client.discover_records()
@@ -110,14 +124,14 @@ def test_discover_records_swallows_wfdb_errors_and_continues(
         default_annotations=None,
     )
 
-    def test_get_record_list(pn_dir: str):
+    def fake_get_record_list(pn_dir: str):
         if pn_dir == "broken-dir":
             raise exc_type("network failure")
         return ["100"]
 
-    monkeypatch.setattr(wfdb, "get_record_list", test_get_record_list)
+    monkeypatch.setattr(wfdb, "get_record_list", fake_get_record_list)
 
-    client = PhysioNetClient(sources=(broken_source, source_config))
+    client = PhysioNetClient(sources=(broken_source, source_config), max_retries=0)
     discovered = client.discover_records()
 
     assert list(discovered.keys()) == [("mitdb", "100")]
@@ -129,6 +143,70 @@ def test_discover_records_handles_empty_list(monkeypatch, source_config: Dataset
 
     client = PhysioNetClient(sources=(source_config,))
     assert client.discover_records() == {}
+
+
+# endregion
+
+# region Retry Tests
+
+
+def test_call_with_retry_retries_transient_errors_and_succeeds(monkeypatch):
+    """Verify _call_with_retry retries retryable errors with backoff before succeeding."""
+    sleeps: list[float] = []
+    monkeypatch.setattr(time, "sleep", lambda delay: sleeps.append(delay))
+
+    attempts = {"count": 0}
+
+    def flaky_call():
+        attempts["count"] += 1
+        if attempts["count"] < 3:
+            raise RuntimeError("HTTP 503 Service Unavailable")
+        return "ok"
+
+    client = PhysioNetClient(max_retries=2, retry_base_delay_s=0.1)
+    result = client._call_with_retry(flaky_call)
+
+    assert result == "ok"
+    assert attempts["count"] == 3
+    assert len(sleeps) == 2
+    assert sleeps[0] >= 0.1
+    assert sleeps[1] >= 0.2
+
+
+def test_call_with_retry_does_not_retry_non_retryable_error(monkeypatch):
+    """Verify _call_with_retry immediately re-raises non-retryable exceptions."""
+    sleeps: list[float] = []
+    monkeypatch.setattr(time, "sleep", lambda delay: sleeps.append(delay))
+
+    attempts = {"count": 0}
+
+    def bad_header():
+        attempts["count"] += 1
+        raise ValueError("malformed header")
+
+    client = PhysioNetClient(max_retries=3, retry_base_delay_s=0.1)
+    with pytest.raises(ValueError, match="malformed header"):
+        client._call_with_retry(bad_header)
+
+    assert attempts["count"] == 1
+    assert sleeps == []
+
+
+def test_call_with_retry_exhausts_retries_on_persistent_os_error(monkeypatch):
+    """Verify _call_with_retry re-raises OSError after max_retries attempts."""
+    monkeypatch.setattr(time, "sleep", lambda _delay: None)
+
+    attempts = {"count": 0}
+
+    def always_fails():
+        attempts["count"] += 1
+        raise OSError("connection reset")
+
+    client = PhysioNetClient(max_retries=2, retry_base_delay_s=0.0)
+    with pytest.raises(OSError, match="connection reset"):
+        client._call_with_retry(always_fails)
+
+    assert attempts["count"] == 3
 
 
 # endregion
@@ -145,14 +223,15 @@ def test_read_header_returns_domain_record(monkeypatch, discovered_entry: Discov
         sig_len=650000,
     )
 
-    def test_rdheader(record: str, pn_dir: str):
+    def fake_rdheader(record: str, pn_dir: str):
         assert record == "100"
         assert pn_dir == "mitdb"
         return header
 
-    monkeypatch.setattr(wfdb, "rdheader", test_rdheader)
+    monkeypatch.setattr(wfdb, "rdheader", fake_rdheader)
 
-    record = PhysioNetClient.read_header(discovered_entry)
+    client = PhysioNetClient(max_retries=0)
+    record = client.read_header(discovered_entry)
 
     assert isinstance(record, DatasetRecord)
     assert record.record == "100"
@@ -173,13 +252,14 @@ def test_read_header_wraps_wfdb_errors_as_dataset_unreadable(
     exc_type: type[Exception],
 ):
     """Verify read_header translates WFDB read errors into DatasetUnreadableError."""
-    def test_rdheader(_record: str, pn_dir: str):
+    def fake_rdheader(_record: str, pn_dir: str):
         raise exc_type("corrupt header")
 
-    monkeypatch.setattr(wfdb, "rdheader", test_rdheader)
+    monkeypatch.setattr(wfdb, "rdheader", fake_rdheader)
 
+    client = PhysioNetClient(max_retries=0)
     with pytest.raises(DatasetUnreadableError, match="Header of record 100 unreadable"):
-        PhysioNetClient.read_header(discovered_entry)
+        client.read_header(discovered_entry)
 
 
 def test_fetch_headers_returns_empty_list_for_empty_input():
@@ -214,14 +294,14 @@ def test_fetch_headers_collects_mixed_success_and_errors(
         annotations=None,
     )
 
-    def test_rdheader(record: str, pn_dir: str):
+    def fake_rdheader(record: str, pn_dir: str):
         if record == "101":
             raise OSError("missing .hea")
         return SimpleNamespace(sig_name=["MLII"], units=["mV"], fs=360.0, sig_len=1000)
 
-    monkeypatch.setattr(wfdb, "rdheader", test_rdheader)
+    monkeypatch.setattr(wfdb, "rdheader", fake_rdheader)
 
-    client = PhysioNetClient(max_workers=2)
+    client = PhysioNetClient(max_workers=2, max_retries=0)
     results = client.fetch_headers([discovered_entry, failing_entry])
 
     by_record = {item.entry.record: item for item in results}

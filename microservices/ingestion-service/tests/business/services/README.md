@@ -27,6 +27,7 @@
 | `test_seed_catalog_respects_commit_false` | Verify seed_catalog does not commit when commit is False. |
 | `test_seed_catalog_rolls_back_and_records_error_on_upsert_failure` | Verify persistence failures roll back, record error in progress, close session, and re-raise. |
 | `test_start_seed_runs_in_background_and_deduplicates_active_run` | Verify start_seed launches a background worker and ignores duplicate calls while running. |
+| `test_start_seed_records_error_when_no_records_discovered` | Verify start_seed records RuntimeError in progress when discovery returns empty. |
 
 ### `test_init.py`
 

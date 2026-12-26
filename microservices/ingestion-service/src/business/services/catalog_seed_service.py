@@ -195,6 +195,8 @@ class CatalogSeedService:
         session: Session | None = None
         try:
             discovered = self._client.discover_records(active_sources)
+            if not discovered and active_sources:
+                raise RuntimeError("No records discovered from configured PhysioNet sources")
             progress.total = len(discovered)
             self._publish_progress(progress)
 

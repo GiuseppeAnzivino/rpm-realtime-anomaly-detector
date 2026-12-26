@@ -15,9 +15,14 @@
 | Test | Description |
 | --- | --- |
 | `test_init_rejects_non_positive_max_workers` | Verify PhysioNetClient rejects max_workers less than 1. |
+| `test_init_rejects_negative_max_retries` | Verify PhysioNetClient rejects max_retries less than 0. |
+| `test_init_rejects_negative_retry_base_delay` | Verify PhysioNetClient rejects negative retry_base_delay_s. |
 | `test_discover_records_filters_excludes_deduplicates_and_respects_limit` | Verify discover_records respects max_records, trims names, skips blanks, and deduplicates. |
 | `test_discover_records_swallows_wfdb_errors_and_continues` | Verify discover_records logs and skips sources that raise known WFDB errors. |
 | `test_discover_records_handles_empty_list` | Verify discover_records returns an empty mapping when no records are returned. |
+| `test_call_with_retry_retries_transient_errors_and_succeeds` | Verify _call_with_retry retries retryable errors with backoff before succeeding. |
+| `test_call_with_retry_does_not_retry_non_retryable_error` | Verify _call_with_retry immediately re-raises non-retryable exceptions. |
+| `test_call_with_retry_exhausts_retries_on_persistent_os_error` | Verify _call_with_retry re-raises OSError after max_retries attempts. |
 | `test_read_header_returns_domain_record` | Verify read_header parses WFDB header fields and signals into DatasetRecord. |
 | `test_read_header_wraps_wfdb_errors_as_dataset_unreadable` | Verify read_header translates WFDB read errors into DatasetUnreadableError. |
 | `test_fetch_headers_returns_empty_list_for_empty_input` | Verify fetch_headers short-circuits on empty iterables. |

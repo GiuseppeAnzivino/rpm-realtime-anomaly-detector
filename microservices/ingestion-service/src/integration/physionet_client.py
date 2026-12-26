@@ -10,6 +10,8 @@ from __future__ import annotations  # Defer type annotation evaluation
 
 # Standard library
 import logging
+import random
+import time
 from collections.abc import Iterable
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 
@@ -37,6 +39,8 @@ logger = logging.getLogger(__name__)
 
 _WFDB_READ_EXCEPTIONS = (OSError, ValueError, RuntimeError)
 DEFAULT_HEADER_WORKERS = 8
+DEFAULT_MAX_RETRIES = 2
+DEFAULT_RETRY_BASE_DELAY_S = 0.5
 
 # region Client
 
@@ -49,20 +53,20 @@ class PhysioNetClient:
         sources: tuple[DatasetSourceConfig, ...] = DEFAULT_SOURCES,
         *,
         max_workers: int = DEFAULT_HEADER_WORKERS,
+        max_retries: int = DEFAULT_MAX_RETRIES,
+        retry_base_delay_s: float = DEFAULT_RETRY_BASE_DELAY_S,
     ) -> None:
-        """Initialize the client with target sources and concurrency limit.
-
-        Args:
-            sources: PhysioNet directory configurations to inspect by default.
-            max_workers: Maximum concurrent worker threads used for header reads.
-
-        Raises:
-            ValueError: If max_workers is less than 1.
-        """
         if max_workers < 1:
             raise ValueError("max_workers must be >= 1")
+        if max_retries < 0:
+            raise ValueError("max_retries must be >= 0")
+        if retry_base_delay_s < 0:
+            raise ValueError("retry_base_delay_s must be >= 0")
+
         self._sources = sources
         self._max_workers = max_workers
+        self._max_retries = max_retries
+        self._retry_base_delay_s = retry_base_delay_s
 
     # region Discovery
 
@@ -84,8 +88,8 @@ class PhysioNetClient:
             self._discover_source(source, found)
         return found
 
-    @staticmethod
     def _discover_source(
+        self,
         source: DatasetSourceConfig,
         found: dict[tuple[str, str], DiscoveredRecord],
     ) -> None:
@@ -96,7 +100,7 @@ class PhysioNetClient:
             found: Target dictionary mutated in place with discovered records.
         """
         try:
-            names = wfdb.get_record_list(source.pn_dir) or []
+            names = self._call_with_retry(wfdb.get_record_list, source.pn_dir) or []
         except _WFDB_READ_EXCEPTIONS as error:
             logger.warning("Failed to list records from '%s': %s", source.pn_dir, error)
             return
@@ -135,27 +139,30 @@ class PhysioNetClient:
 
     # region Header Reading
 
-    @staticmethod
-    def read_header(entry: DiscoveredRecord) -> DatasetRecord:
-        """Read header metadata of a single record from PhysioNet via WFDB.
+    def read_header(self, entry: DiscoveredRecord) -> DatasetRecord:
+        """Read and map WFDB header metadata for a single discovered record.
 
         Args:
-            entry: Discovered record metadata identifying the WFDB header.
+            entry: Discovered record identifying the PhysioNet directory and record ID.
 
         Returns:
-            Domain DatasetRecord populated with header metadata and signals.
+            Domain DatasetRecord populated with signals, sample rate, and sample count.
 
         Raises:
-            DatasetUnreadableError: If the WFDB header cannot be read or parsed.
+            DatasetUnreadableError: If the header cannot be fetched or parsed after retries.
         """
         try:
-            header = wfdb.rdheader(entry.record, pn_dir=entry.pn_dir)
+            header = self._call_with_retry(
+                wfdb.rdheader,
+                entry.record,
+                pn_dir=entry.pn_dir,
+            )
             return DatasetRecord(
                 record=entry.record,
                 dataset_source=entry.dataset_source,
                 title=entry.title,
                 description=entry.description,
-                signals=PhysioNetClient._extract_signals(header),
+                signals=self._extract_signals(header),
                 sample_rate_hz=float(header.fs),
                 sample_count=int(header.sig_len),
                 annotations=entry.annotations,
@@ -221,6 +228,62 @@ class PhysioNetClient:
             return HeaderFetchResult(entry=entry, record=future.result())
         except DatasetUnreadableError as error:
             return HeaderFetchResult(entry=entry, error=error)
+
+    # endregion
+
+    # region Helper Retrying
+
+    @staticmethod
+    def _is_retryable_error(error: Exception) -> bool:
+        """Return True if a WFDB/network error is worth retrying.
+
+        Args:
+            error: Exception raised during a WFDB operation.
+
+        Returns:
+            True if the error is transient and eligible for retry, False otherwise.
+        """
+        if isinstance(error, (OSError, TimeoutError, ConnectionError)):
+            return True
+        if isinstance(error, RuntimeError):
+            msg = str(error).lower()
+            return any(
+                token in msg
+                for token in ("http", "timeout", "timed out", "502", "503", "504", "429", "connection")
+            )
+        return False
+
+    def _call_with_retry(self, fn, *args, **kwargs):
+        """Execute a callable with exponential backoff and jitter on retryable errors.
+
+        Args:
+            fn: Callable to invoke.
+            *args: Positional arguments forwarded to fn.
+            **kwargs: Keyword arguments forwarded to fn.
+
+        Returns:
+            The return value of fn.
+
+        Raises:
+            Exception: Re-raises the caught exception if it is not retryable or retries are exhausted.
+        """
+        attempt = 0
+        while True:
+            try:
+                return fn(*args, **kwargs)
+            except _WFDB_READ_EXCEPTIONS as error:
+                if attempt >= self._max_retries or not self._is_retryable_error(error):
+                    raise
+                delay = self._retry_base_delay_s * (2 ** attempt) + random.uniform(0, 0.25)
+                logger.warning(
+                    "Retry %d/%d after %s: %s",
+                    attempt + 1,
+                    self._max_retries,
+                    getattr(fn, "__name__", repr(fn)),
+                    error,
+                )
+                time.sleep(delay)
+                attempt += 1
 
     # endregion
 

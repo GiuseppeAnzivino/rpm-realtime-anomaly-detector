@@ -354,16 +354,36 @@ def test_start_seed_runs_in_background_and_deduplicates_active_run(
     started = threading.Event()
     release = threading.Event()
 
+    entry = DiscoveredRecord(
+        record="100",
+        pn_dir="mitdb",
+        dataset_source="MIT-BIH Arrhythmia",
+        title="Record 100",
+        description="Desc 100",
+        annotations="atr",
+    )
+    record_100 = DatasetRecord(
+        record="100",
+        dataset_source="MIT-BIH Arrhythmia",
+        title="Record 100",
+        description="Desc 100",
+        signals=(),
+        sample_rate_hz=360.0,
+        sample_count=1000,
+        annotations="atr",
+    )
+
     class BlockingClient:
         def discover_records(self, _sources):
             started.set()
             release.wait(timeout=2.0)
-            return {}
+            return {("mitdb", "100"): entry}
 
         def fetch_headers(self, entries, *, max_workers=None):
-            return []
+            return [HeaderFetchResult(entry=e, record=record_100) for e in entries]
 
     monkeypatch.setattr(CatalogRepository, "list_existing_keys", lambda _self: [])
+    monkeypatch.setattr(CatalogRepository, "upsert_many", lambda _self, rows: len(rows))
 
     service = CatalogSeedService(
         session_factory=lambda: session_state.session,
@@ -386,6 +406,37 @@ def test_start_seed_runs_in_background_and_deduplicates_active_run(
     final_status = service.get_seed_status()
     assert final_status.running is False
     assert final_status.error is None
+
+
+def test_start_seed_records_error_when_no_records_discovered(
+    monkeypatch,
+    session_state,
+    source_config: DatasetSourceConfig,
+):
+    """Verify start_seed records RuntimeError in progress when discovery returns empty."""
+    class EmptyClient:
+        def discover_records(self, _sources):
+            return {}
+
+        def fetch_headers(self, entries, *, max_workers=None):
+            return []
+
+    monkeypatch.setattr(CatalogRepository, "list_existing_keys", lambda _self: [])
+
+    service = CatalogSeedService(
+        session_factory=lambda: session_state.session,
+        client=EmptyClient(),
+        sources=(source_config,),
+    )
+
+    service.start_seed()
+    assert service._seed_thread is not None
+    service._seed_thread.join(timeout=2.0)
+
+    final_status = service.get_seed_status()
+    assert final_status.running is False
+    assert final_status.error is not None
+    assert "No records discovered" in final_status.error
 
 
 # endregion

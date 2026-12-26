@@ -7,12 +7,14 @@
 
 | Function / Method | Description |
 | --- | --- |
-| `PhysioNetClient.__init__` | Initialize the client with target sources and concurrency limit. |
+| `PhysioNetClient.__init__` | ⚠️ *Docstring mancante* |
 | `PhysioNetClient.discover_records` | Discover record identifiers from configured PhysioNet directories. |
 | `PhysioNetClient._discover_source` | Populate `found` with non-excluded records from a single source. |
-| `PhysioNetClient.read_header` | Read header metadata of a single record from PhysioNet via WFDB. |
+| `PhysioNetClient.read_header` | Read and map WFDB header metadata for a single discovered record. |
 | `PhysioNetClient.fetch_headers` | Read headers concurrently for all given entries. |
 | `PhysioNetClient._collect_result` | Convert a completed header future into a HeaderFetchResult. |
+| `PhysioNetClient._is_retryable_error` | Return True if a WFDB/network error is worth retrying. |
+| `PhysioNetClient._call_with_retry` | Execute a callable with exponential backoff and jitter on retryable errors. |
 | `PhysioNetClient._extract_signals` | Convert WFDB header signal names and units into SignalInfo tuples. |
 
 <!-- AUTO-GENERATED:END -->
