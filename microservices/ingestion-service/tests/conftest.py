@@ -1,6 +1,6 @@
 """TEST CONFIGURATION (SHARED FIXTURES)
     Description: Fixtures shared by the Ingestion-Service tests.
-    Responsibility: Provides isolated in-memory databases, factories of test data, a fake dataset catalog and API test clients.
+    Responsibility: Provides isolated in-memory databases, factories of test data, and API test clients.
     Independence: SQLite in memory, no external services.
 """
 
@@ -33,9 +33,6 @@ from data.repositories import (
 # Integration layer
 from integration.models import DEFAULT_SOURCES
 from integration.physionet_client import PhysioNetClient
-
-# Application exceptions
-from exceptions import DatasetRecordNotFoundError, DatasetUnreadableError
 
 # Main
 from main import create_app
@@ -139,51 +136,6 @@ def fixture_sample_patient_id(session, build_patient) -> uuid.UUID:
 
 # endregion
 
-# region Catalog Fakes
-
-
-class FakeDatasetCatalog:
-    """In-memory dataset catalog that satisfies the DatasetCatalog protocol.
-
-    Records listed in unreadable are known but their file cannot be read.
-    """
-
-    def __init__(self, records=(), unreadable=()):
-        """Initialize the catalog.
-
-        Args:
-            records: Records the catalog knows.
-            unreadable: Identifiers of records whose file cannot be read.
-        """
-        self._records = {item.record: item for item in records}
-        self._unreadable = set(unreadable)
-
-    def list_records(self):
-        """Return every known record."""
-        return tuple(self._records.values())
-
-    def get_record(self, record):
-        """Return one record.
-
-        Args:
-            record: Record identifier.
-
-        Returns:
-            The record metadata.
-
-        Raises:
-            DatasetUnreadableError: If the record is marked as unreadable.
-            DatasetRecordNotFoundError: If the record is unknown.
-        """
-        if record in self._unreadable:
-            raise DatasetUnreadableError(f"Record {record} is unreadable")
-        if record not in self._records:
-            raise DatasetRecordNotFoundError(f"Record {record} not found")
-        return self._records[record]
-
-
-# endregion
-
 # region Catalog Fixtures
 
 
@@ -200,12 +152,6 @@ def fixture_record_100():
         sample_count=650000,
         annotations="Beat annotations",
     )
-
-
-@pytest.fixture(name="catalog")
-def fixture_catalog(record_100):
-    """Provide a fake catalog with record 100 and an unreadable record named broken."""
-    return FakeDatasetCatalog(records=(record_100,), unreadable=("broken",))
 
 
 # endregion
@@ -264,17 +210,6 @@ def fixture_client(api_session_factory, seed_service, physionet_client):
         create_app(
             session_factory=api_session_factory,
             seed_service=seed_service,
-            physionet_client=physionet_client,
-        )
-    )
-
-
-@pytest.fixture(name="empty_client")
-def fixture_empty_client(api_session_factory, physionet_client):
-    """Provide a test client with an empty catalog and no background seed service."""
-    return TestClient(
-        create_app(
-            session_factory=api_session_factory,
             physionet_client=physionet_client,
         )
     )

@@ -28,14 +28,6 @@
 | `test_seed_catalog_rolls_back_and_records_error_on_upsert_failure` | Verify persistence failures roll back, record error in progress, close session, and re-raise. |
 | `test_start_seed_runs_in_background_and_deduplicates_active_run` | Verify start_seed launches a background worker and ignores duplicate calls while running. |
 
-### `test_dataset_catalog.py`
-
-| Test | Description |
-| --- | --- |
-| `test_fake_catalog_satisfies_the_protocol` | Verify that an object with list_records and get_record is a DatasetCatalog. |
-| `test_object_without_the_operations_is_not_a_catalog` | Verify that an unrelated object does not satisfy the protocol. |
-| `test_partial_catalog_implementations_do_not_satisfy_the_protocol` | Verify that objects implementing only one catalog method are rejected. |
-
 ### `test_init.py`
 
 | Test | Description |

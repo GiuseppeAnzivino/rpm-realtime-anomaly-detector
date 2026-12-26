@@ -26,13 +26,6 @@
 | `CatalogSeedService._upsert_results` | Map valid fetch results into DTOs and flush them in batches. |
 | `CatalogSeedService._flush_batch` | Persist a batch of DTO rows and update the known-keys cache. |
 
-### `dataset_catalog.py`
-
-| Function / Method | Description |
-| --- | --- |
-| `DatasetCatalog.list_records` | Return every record supported by the catalog. |
-| `DatasetCatalog.get_record` | Return the metadata of one record. |
-
 ### `patient_service.py`
 
 | Function / Method | Description |
