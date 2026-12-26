@@ -7,8 +7,10 @@
 
 | Test | Description |
 | --- | --- |
-| `test_base_is_a_declarative_base` | Verify that the models can inherit from Base. |
-| `test_all_models_are_registered_in_the_metadata` | Verify that creating the schema from Base builds every table. |
+| `test_base_inherits_from_sqlalchemy_declarative_base` | Verify that Base subclasses SQLAlchemy's DeclarativeBase. |
+| `test_base_provides_metadata_collection` | Verify that Base exposes a valid MetaData instance for model registration. |
+| `test_subclasses_register_tables_on_shared_metadata` | Verify that models inheriting from Base register on Base.metadata and stay isolated. |
+| `test_base_metadata_creates_and_drops_schema_idempotently` | Verify that create_all and drop_all can run repeatedly on an in-memory database. |
 
 ### `test_init.py`
 
@@ -36,6 +38,8 @@
 | `test_patient_required_columns_are_enforced` | Verify that a patient without label, dataset source or record is rejected. |
 | `test_patient_label_is_unique_ignoring_case` | Verify that two patients cannot share a label, whatever the capitalization. |
 | `test_patients_can_share_record_and_signals` | Verify that no uniqueness is enforced on the record and the signals. |
+| `test_patient_signals_ordered_by_channel_code` | Verify that signals are loaded sorted by channel_code. |
+| `test_patient_delete_cascades_signals_and_assignments` | Verify that deleting a Patient removes related signals and assignments. |
 | `test_patient_ingestion_parameters_are_persisted` | Verify that state, position, playback parameters and last error are saved and read back. |
 
 ### `test_patient_assignment.py`
@@ -47,6 +51,10 @@
 | `test_create_assignment_sets_assigned_at_default` | Ensure creating a PatientAssignment populates assigned_at automatically. |
 | `test_duplicate_patient_and_clinician_pair_raises_integrity_error` | Ensure the composite primary key prevents duplicate assignments. |
 | `test_multiple_clinicians_can_be_assigned_to_same_patient` | Ensure a patient can be linked to multiple clinicians. |
+| `test_same_clinician_can_be_assigned_to_multiple_patients` | Ensure the same clinician can manage more than one patient. |
+| `test_assignment_assigned_at_cannot_be_null` | Ensure assigned_at is enforced as NOT NULL at database level. |
+| `test_assignment_requires_existing_patient_when_fk_enabled` | Ensure assigning a nonexistent patient fails when foreign keys are active. |
+| `test_deleting_patient_cascades_assignments_on_db` | Ensure ON DELETE CASCADE removes assignments when deleting via Core SQL. |
 
 ### `test_patient_signal.py`
 
@@ -55,8 +63,10 @@
 | `test_signals_are_saved_with_the_patient` | Verify that the signals added to a patient are stored in one commit. |
 | `test_signal_points_back_to_its_patient` | Verify that each signal can reach the patient that reproduces it. |
 | `test_a_patient_can_have_no_signals_at_model_level` | Verify that the model does not force a signal; the rule belongs to the request validation. |
+| `test_signal_channel_code_max_length` | Verify that a channel code fitting String(20) is persisted without truncation. |
 | `test_the_same_signal_can_belong_to_different_patients` | Verify that two patients may reproduce the same channel. |
 | `test_a_patient_cannot_have_the_same_signal_twice` | Verify that the primary key rejects a repeated channel for the same patient. |
+| `test_signal_required_channel_code_is_enforced` | Verify that a signal without channel_code is rejected by the database. |
 | `test_a_signal_needs_an_existing_patient` | Verify that a signal pointing to a nonexistent patient is rejected when foreign keys are enforced. |
 | `test_deleting_a_patient_removes_its_signals` | Verify that the session removes the signals together with the patient. |
 | `test_database_cascade_removes_the_signals_of_a_deleted_patient` | Verify that the ON DELETE CASCADE of the database removes the signals, as in PostgreSQL. |
@@ -68,8 +78,10 @@
 | `test_catalog_entry_keeps_supplied_values` | Ensure constructor arguments are preserved on the model instance. |
 | `test_discovered_at_defaults_near_current_utc_time` | Ensure discovered_at is populated automatically when persisted. |
 | `test_missing_mandatory_field_raises_integrity_error` | Verify null values are rejected for mandatory catalog columns. |
+| `test_signals_column_is_not_nullable_at_schema_and_db_level` | Verify signals metadata constraint and JSON null serialization behavior. |
 | `test_duplicate_record_within_same_dataset_is_rejected` | Verify (dataset_code, record_id) uniqueness prevents duplicate catalog rows. |
 | `test_identical_record_id_can_exist_in_another_dataset` | Verify uniqueness is scoped per dataset rather than globally on record_id. |
+| `test_catalog_record_supports_empty_signals_list` | Ensure an empty channel list persists cleanly without colliding with NULL. |
 | `test_signal_channels_survive_reload_from_session` | Verify channel metadata round-trips cleanly after clearing session cache. |
 
 <!-- AUTO-GENERATED:END -->

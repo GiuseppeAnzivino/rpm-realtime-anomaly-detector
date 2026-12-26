@@ -1,8 +1,8 @@
-"""TEST SUITE (UNIT TESTS)
-    Description: Unit tests for AssignmentService.
-    Responsibility: Verifies clinician assignment, duplicate/missing-patient error handling,
-    unassignment, and listing assignments or assigned patients for a clinician.
-    Independence: Mocks repository dependencies; no database or external services required.
+"""TEST SUITE (UNIT & TRANSACTION TESTS)
+    Description: Tests for AssignmentService.
+    Responsibility: Verifies clinician assignment, missing-patient and duplicate error handling,
+    commit/rollback boundaries, unassignment, and listing assignments for a clinician.
+    Independence: Uses shared SQLite fixtures for persistence flows and monkeypatch for failure boundaries.
 """
 
 from __future__ import annotations  # Defer type annotation evaluation
@@ -10,48 +10,38 @@ from __future__ import annotations  # Defer type annotation evaluation
 # region Import
 
 # Standard library
-from unittest.mock import MagicMock
 import uuid
 
-# Third party
+# Third-party
 import pytest
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 # Business layer
 from business.services.assignment_service import AssignmentService
 
 # Data layer
-from data.models import Patient, PatientAssignment
 from data.repositories import PatientAssignmentRepository, PatientRepository
 
 # Application exceptions
-from exceptions import DuplicateAssignmentError, PatientNotFoundError
+from exceptions import DataLayerError, DuplicateAssignmentError, PatientNotFoundError
 
 # endregion
 
 # region Fixtures
 
 
-@pytest.fixture(name="assignment_repo")
-def fixture_assignment_repo() -> MagicMock:
-    """Create a mocked PatientAssignmentRepository."""
-    return MagicMock(spec=PatientAssignmentRepository)
-
-
-@pytest.fixture(name="patient_repo")
-def fixture_patient_repo() -> MagicMock:
-    """Create a mocked PatientRepository."""
-    return MagicMock(spec=PatientRepository)
-
-
 @pytest.fixture(name="service")
 def fixture_service(
-    assignment_repo: MagicMock,
-    patient_repo: MagicMock,
+    patient_assignment_repository: PatientAssignmentRepository,
+    patient_repository: PatientRepository,
+    session: Session,
 ) -> AssignmentService:
-    """Create an AssignmentService with mocked repositories."""
+    """Provide an AssignmentService wired to shared repository and session fixtures."""
     return AssignmentService(
-        assignment_repository=assignment_repo,
-        patient_repository=patient_repo,
+        assignment_repository=patient_assignment_repository,
+        patient_repository=patient_repository,
+        session=session,
     )
 
 
@@ -60,70 +50,51 @@ def fixture_service(
 # region Assignment Tests
 
 
-def test_assign_clinician_creates_assignment_when_patient_exists_and_not_assigned(
+def test_assign_clinician_creates_assignment_when_patient_exists(
     service: AssignmentService,
-    assignment_repo: MagicMock,
-    patient_repo: MagicMock,
+    sample_patient_id: uuid.UUID,
 ):
     """Verify assign_clinician persists and returns the assignment on valid input."""
-    patient_id = uuid.uuid4()
     clinician_id = uuid.uuid4()
-    expected = PatientAssignment(patient_id=patient_id, clinician_id=clinician_id)
 
-    patient_repo.get_by_id.return_value = MagicMock(spec=Patient, patient_id=patient_id)
-    assignment_repo.assign.return_value = expected
+    assignment = service.assign_clinician(sample_patient_id, clinician_id)
 
-    result = service.assign_clinician(patient_id, clinician_id)
-
-    assert result is expected
-    patient_repo.get_by_id.assert_called_once_with(patient_id)
-    assignment_repo.assign.assert_called_once_with(patient_id, clinician_id)
+    assert assignment.patient_id == sample_patient_id
+    assert assignment.clinician_id == clinician_id
 
 
 def test_assign_clinician_raises_patient_not_found_when_patient_missing(
     service: AssignmentService,
-    assignment_repo: MagicMock,
-    patient_repo: MagicMock,
 ):
     """Verify assign_clinician raises PatientNotFoundError when patient does not exist."""
-    patient_id = uuid.uuid4()
     clinician_id = uuid.uuid4()
-    patient_repo.get_by_id.return_value = None
 
     with pytest.raises(PatientNotFoundError):
-        service.assign_clinician(patient_id, clinician_id)
-
-    assignment_repo.assign.assert_not_called()
+        service.assign_clinician(uuid.uuid4(), clinician_id)
 
 
 def test_assign_clinician_raises_duplicate_assignment_error(
     service: AssignmentService,
-    assignment_repo: MagicMock,
-    patient_repo: MagicMock,
+    sample_patient_id: uuid.UUID,
 ):
-    """Verify assign_clinician propagates DuplicateAssignmentError from repository."""
-    patient_id = uuid.uuid4()
+    """Verify assign_clinician raises DuplicateAssignmentError on duplicate link."""
     clinician_id = uuid.uuid4()
-    patient_repo.get_by_id.return_value = MagicMock(spec=Patient, patient_id=patient_id)
-    assignment_repo.assign.side_effect = DuplicateAssignmentError("already assigned")
+    service.assign_clinician(sample_patient_id, clinician_id)
 
     with pytest.raises(DuplicateAssignmentError):
-        service.assign_clinician(patient_id, clinician_id)
-
-    assignment_repo.assign.assert_called_once_with(patient_id, clinician_id)
+        service.assign_clinician(sample_patient_id, clinician_id)
 
 
-def test_unassign_clinician_delegates_to_repository(
+def test_unassign_clinician_removes_existing_and_returns_false_when_absent(
     service: AssignmentService,
-    assignment_repo: MagicMock,
+    sample_patient_id: uuid.UUID,
 ):
-    """Verify unassign_clinician delegates and returns repository result."""
-    patient_id = uuid.uuid4()
+    """Verify unassign_clinician deletes an existing assignment and reports missing ones."""
     clinician_id = uuid.uuid4()
-    assignment_repo.unassign.return_value = True
+    service.assign_clinician(sample_patient_id, clinician_id)
 
-    assert service.unassign_clinician(patient_id, clinician_id) is True
-    assignment_repo.unassign.assert_called_once_with(patient_id, clinician_id)
+    assert service.unassign_clinician(sample_patient_id, clinician_id) is True
+    assert service.unassign_clinician(sample_patient_id, clinician_id) is False
 
 
 # endregion
@@ -133,59 +104,105 @@ def test_unassign_clinician_delegates_to_repository(
 
 def test_list_assignments_for_clinician_returns_assignments(
     service: AssignmentService,
-    assignment_repo: MagicMock,
+    sample_patient_id: uuid.UUID,
 ):
-    """Verify list_assignments_for_clinician returns assignments for the clinician."""
+    """Verify list_assignments_for_clinician returns persisted assignments."""
     clinician_id = uuid.uuid4()
-    items = [
-        PatientAssignment(patient_id=uuid.uuid4(), clinician_id=clinician_id),
-        PatientAssignment(patient_id=uuid.uuid4(), clinician_id=clinician_id),
-    ]
-    assignment_repo.list_by_clinician.return_value = items
+    service.assign_clinician(sample_patient_id, clinician_id)
 
-    result = service.list_assignments_for_clinician(clinician_id)
+    items = list(service.list_assignments_for_clinician(clinician_id))
 
-    assert list(result) == items
-    assignment_repo.list_by_clinician.assert_called_once_with(clinician_id)
+    assert len(items) == 1
+    assert items[0].patient_id == sample_patient_id
+    assert items[0].clinician_id == clinician_id
 
 
-def test_list_patients_for_clinician_fetches_patients_by_assigned_ids(
+# endregion
+
+# region Transaction Boundary Tests
+
+
+def test_assign_clinician_rolls_back_when_commit_fails(
     service: AssignmentService,
-    assignment_repo: MagicMock,
-    patient_repo: MagicMock,
+    session: Session,
+    sample_patient_id: uuid.UUID,
+    monkeypatch,
 ):
-    """Verify list_patients_for_clinician resolves IDs first and loads matching patients."""
-    clinician_id = uuid.uuid4()
-    id_1 = uuid.uuid4()
-    id_2 = uuid.uuid4()
-    p1 = MagicMock(spec=Patient, patient_id=id_1)
-    p2 = MagicMock(spec=Patient, patient_id=id_2)
+    """Verify assign_clinician rolls back and re-raises when commit fails."""
+    rolled_back = False
+    original_rollback = session.rollback
 
-    assignment_repo.list_patient_ids_by_clinician.return_value = [id_1, id_2]
-    patient_repo.list_by_ids.return_value = [p1, p2]
+    def test_failing_commit():
+        raise SQLAlchemyError("commit failed")
 
-    result = service.list_patients_for_clinician(clinician_id)
+    def test_rollback():
+        nonlocal rolled_back
+        rolled_back = True
+        original_rollback()
 
-    assert result == [p1, p2]
-    assignment_repo.list_patient_ids_by_clinician.assert_called_once_with(clinician_id)
-    patient_repo.list_by_ids.assert_called_once_with([id_1, id_2])
+    monkeypatch.setattr(session, "commit", test_failing_commit)
+    monkeypatch.setattr(session, "rollback", test_rollback)
+
+    with pytest.raises(SQLAlchemyError):
+        service.assign_clinician(sample_patient_id, uuid.uuid4())
+
+    assert rolled_back is True
 
 
-def test_list_patients_for_clinician_returns_empty_when_no_assignments(
+def test_assign_clinician_propagates_data_layer_error(
     service: AssignmentService,
-    assignment_repo: MagicMock,
-    patient_repo: MagicMock,
+    patient_assignment_repository: PatientAssignmentRepository,
+    session: Session,
+    sample_patient_id: uuid.UUID,
+    monkeypatch,
 ):
-    """Verify list_patients_for_clinician returns [] when clinician has no assignments."""
+    """Verify assign_clinician propagates DataLayerError without committing."""
+    committed = False
+
+    def test_failing_assign(_patient_id, _clinician_id):
+        raise DataLayerError("boom")
+
+    def test_commit():
+        nonlocal committed
+        committed = True
+
+    monkeypatch.setattr(patient_assignment_repository, "assign", test_failing_assign)
+    monkeypatch.setattr(session, "commit", test_commit)
+
+    with pytest.raises(DataLayerError):
+        service.assign_clinician(sample_patient_id, uuid.uuid4())
+
+    assert committed is False
+
+
+def test_unassign_clinician_rolls_back_when_commit_fails(
+    service: AssignmentService,
+    session: Session,
+    sample_patient_id: uuid.UUID,
+    monkeypatch,
+):
+    """Verify unassign_clinician rolls back and re-raises when commit fails."""
     clinician_id = uuid.uuid4()
-    assignment_repo.list_patient_ids_by_clinician.return_value = []
-    patient_repo.list_by_ids.return_value = []
+    service.assign_clinician(sample_patient_id, clinician_id)
 
-    result = service.list_patients_for_clinician(clinician_id)
+    rolled_back = False
+    original_rollback = session.rollback
 
-    assert result == []
-    assignment_repo.list_patient_ids_by_clinician.assert_called_once_with(clinician_id)
-    patient_repo.list_by_ids.assert_called_once_with([])
+    def test_failing_commit():
+        raise SQLAlchemyError("commit failed")
+
+    def test_rollback():
+        nonlocal rolled_back
+        rolled_back = True
+        original_rollback()
+
+    monkeypatch.setattr(session, "commit", test_failing_commit)
+    monkeypatch.setattr(session, "rollback", test_rollback)
+
+    with pytest.raises(SQLAlchemyError):
+        service.unassign_clinician(sample_patient_id, clinician_id)
+
+    assert rolled_back is True
 
 
 # endregion

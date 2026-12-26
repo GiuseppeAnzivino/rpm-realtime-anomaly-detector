@@ -8,6 +8,8 @@
 | Test | Description |
 | --- | --- |
 | `test_signal_codes_returns_the_codes` | Verify that signal_codes contains the code of every signal. |
+| `test_signal_codes_deduplicates_and_handles_empty_signals` | Verify that signal_codes deduplicates channels and returns an empty frozenset when empty. |
+| `test_annotations_default_is_none` | Verify that DatasetRecord defaults annotations to None. |
 | `test_annotations_can_be_none` | Verify that a record without annotations has None. |
 | `test_dataset_record_is_immutable` | Verify that a dataset record cannot be modified. |
 | `test_signal_info_is_immutable` | Verify that a signal info cannot be modified. |

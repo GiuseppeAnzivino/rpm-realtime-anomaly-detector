@@ -4,16 +4,19 @@
     Independence: Runs against an ephemeral SQLite session without external network calls.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Imports
+#region Import
 
+# Standard library
 from datetime import datetime, timedelta, timezone
 
+# Third party
 import pytest
-from sqlalchemy import select
+from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 
+# Data layer
 from data.models import DatasetCatalogRecord
 
 #endregion
@@ -73,6 +76,7 @@ def test_discovered_at_defaults_near_current_utc_time(session, fixture_make_cata
     assert entry.discovered_at is not None
 
     timestamp = entry.discovered_at
+    # SQLite returns naive datetimes; normalize before comparing against UTC bounds
     if timestamp.tzinfo is None:
         timestamp = timestamp.replace(tzinfo=timezone.utc)
     assert start <= timestamp <= end
@@ -83,15 +87,51 @@ def test_discovered_at_defaults_near_current_utc_time(session, fixture_make_cata
 
 @pytest.mark.parametrize(
     "field_name",
-    ["dataset_code", "dataset_name", "record_id", "sample_rate_hz", "sample_count"],
+    [
+        "dataset_code",
+        "dataset_name",
+        "record_id",
+        "sample_rate_hz",
+        "sample_count",
+    ],
 )
-def test_missing_mandatory_field_raises_integrity_error(session, fixture_make_catalog_record, field_name):
+def test_missing_mandatory_field_raises_integrity_error(
+    session,
+    fixture_make_catalog_record,
+    field_name,
+):
     """Verify null values are rejected for mandatory catalog columns."""
     invalid_entry = fixture_make_catalog_record(**{field_name: None})
     session.add(invalid_entry)
 
     with pytest.raises(IntegrityError):
         session.commit()
+    session.rollback()
+
+
+def test_signals_column_is_not_nullable_at_schema_and_db_level(session):
+    """Verify signals metadata constraint and JSON null serialization behavior."""
+    table = DatasetCatalogRecord.__table__
+    assert table.c.signals.nullable is False
+
+    # SQLAlchemy JSON defaults to none_as_null=False, so None is encoded as JSON "null"
+    session.execute(
+        insert(DatasetCatalogRecord).values(
+            dataset_code="mitdb",
+            dataset_name="MIT-BIH Arrhythmia Database",
+            record_id="103",
+            sample_rate_hz=360,
+            sample_count=650000,
+            signals=None,
+        )
+    )
+    session.commit()
+
+    stored = session.scalar(
+        select(DatasetCatalogRecord).where(DatasetCatalogRecord.record_id == "103")
+    )
+    assert stored is not None
+    assert stored.signals is None
 
 
 def test_duplicate_record_within_same_dataset_is_rejected(session, fixture_make_catalog_record):
@@ -102,6 +142,7 @@ def test_duplicate_record_within_same_dataset_is_rejected(session, fixture_make_
     session.add(fixture_make_catalog_record(dataset_code="mitdb", record_id="108"))
     with pytest.raises(IntegrityError):
         session.commit()
+    session.rollback()
 
 
 def test_identical_record_id_can_exist_in_another_dataset(session, fixture_make_catalog_record):
@@ -112,6 +153,20 @@ def test_identical_record_id_can_exist_in_another_dataset(session, fixture_make_
 
     rows = session.scalars(select(DatasetCatalogRecord)).all()
     assert len(rows) == 2
+
+
+def test_catalog_record_supports_empty_signals_list(session, fixture_make_catalog_record):
+    """Ensure an empty channel list persists cleanly without colliding with NULL."""
+    entry = fixture_make_catalog_record(record_id="109", signals=[])
+    session.add(entry)
+    session.commit()
+    session.expunge_all()
+
+    reloaded = session.scalar(
+        select(DatasetCatalogRecord).where(DatasetCatalogRecord.record_id == "109")
+    )
+    assert reloaded is not None
+    assert reloaded.signals == []
 
 
 def test_signal_channels_survive_reload_from_session(session, fixture_make_catalog_record):

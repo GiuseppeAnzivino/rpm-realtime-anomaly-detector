@@ -8,10 +8,11 @@
 | Test | Description |
 | --- | --- |
 | `test_get_session_yields_a_session_and_closes_it` | Verify that the dependency yields a session from the factory and then closes it. |
-| `test_get_catalog_returns_the_state_catalog` | Verify that the catalog is the one stored in the application state. |
-| `test_get_record_service_returns_the_state_record_service` | Verify that the record service is the one stored in the application state. |
-| `test_get_patient_service_builds_the_service` | Verify that the service is built with the given session and catalog. |
-| `test_get_assignment_service_builds_the_service` | Verify that the assignment service is built with the given session. |
+| `test_get_session_rolls_back_and_reraises_on_exception` | Verify that an exception inside the request rolls back the session and propagates. |
+| `test_get_seed_service_returns_state_service_or_none` | Verify get_seed_service reads state.seed_service and returns None when absent. |
+| `test_get_record_service_builds_the_service_with_session_and_seed_service` | Verify RecordService is wired to a session-bound CatalogRepository and seed_service. |
+| `test_get_patient_service_builds_the_service_with_session` | Verify PatientService is wired to patient/catalog repositories and the request session. |
+| `test_get_assignment_service_builds_the_service_with_session` | Verify AssignmentService is wired to assignment/patient repositories and the session. |
 
 ### `test_exception_handlers.py`
 
@@ -23,5 +24,6 @@
 | `test_duplicate_label_answers_409` | Verify that a label already used, ignoring case and spaces, answers 409. |
 | `test_assign_to_unknown_patient_answers_404` | Verify that assigning a clinician to a non-existent patient answers 404. |
 | `test_duplicate_assignment_answers_409` | Verify that assigning the same clinician twice to a patient answers 409. |
+| `test_data_layer_error_answers_500_without_leaking_details` | Verify that DataLayerError maps to 500 without exposing internal DB details. |
 
 <!-- AUTO-GENERATED:END -->

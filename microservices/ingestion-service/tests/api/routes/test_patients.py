@@ -5,9 +5,9 @@
     Independence: Overrides get_patient_service; no database or external services required.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Standard library
 from datetime import datetime, timezone
@@ -30,17 +30,10 @@ from business.services import PatientService
 # Data layer
 from data.enums import IngestionState
 
-#endregion
+# endregion
 
-#region Helpers
+# region Fixtures
 
-def fixture_iso_z(value: datetime) -> str:
-    """Format a UTC datetime with trailing 'Z' to match Pydantic JSON output."""
-    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
-
-#endregion
-
-#region Fixtures
 
 @pytest.fixture(name="patient_service")
 def fixture_patient_service() -> MagicMock:
@@ -56,9 +49,11 @@ def fixture_client(patient_service: MagicMock) -> TestClient:
     app.dependency_overrides[get_patient_service] = lambda: patient_service
     return TestClient(app)
 
-#endregion
 
-#region Route Tests
+# endregion
+
+# region Creation Route Tests
+
 
 def test_create_patient_returns_201_and_payload(
     client: TestClient,
@@ -91,13 +86,40 @@ def test_create_patient_returns_201_and_payload(
         "source_record": "100",
         "signals": ["MLII", "V5"],
         "ingestion_state": IngestionState.IDLE.value,
-        "registered_at": fixture_iso_z(registered_at),
+        "registered_at": "2026-12-17T15:30:00Z",
     }
     patient_service.create_patient.assert_called_once_with(
         "100",
         ["MLII", "V5"],
         "Patient 1",
     )
+
+
+def test_create_patient_trims_request_fields_before_delegation(
+    client: TestClient,
+    patient_service: MagicMock,
+):
+    """Verify POST /patients passes trimmed values to PatientService.create_patient."""
+    patient_id = uuid.uuid4()
+    registered_at = datetime(2026, 12, 17, 15, 30, 0, tzinfo=timezone.utc)
+
+    patient_service.create_patient.return_value = SimpleNamespace(
+        patient_id=patient_id,
+        label="Mario",
+        dataset_source="mitdb",
+        source_record="100",
+        signals=[SimpleNamespace(channel_code="MLII")],
+        ingestion_state=IngestionState.IDLE,
+        registered_at=registered_at,
+    )
+
+    response = client.post(
+        "/patients",
+        json={"record": " 100 ", "signals": [" MLII "], "label": " Mario "},
+    )
+
+    assert response.status_code == status.HTTP_201_CREATED
+    patient_service.create_patient.assert_called_once_with("100", ["MLII"], "Mario")
 
 
 def test_create_patient_rejects_extra_fields(
@@ -118,6 +140,46 @@ def test_create_patient_rejects_extra_fields(
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     patient_service.create_patient.assert_not_called()
 
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"record": "100", "signals": [], "label": "Mario"},
+        {"record": "100", "signals": ["MLII", "MLII"], "label": "Mario"},
+        {"record": "   ", "signals": ["MLII"], "label": "Mario"},
+    ],
+)
+def test_create_patient_rejects_invalid_payload(
+    client: TestClient,
+    patient_service: MagicMock,
+    payload: dict[str, object],
+):
+    """Verify invalid request bodies are rejected with 422 before calling service."""
+    response = client.post("/patients", json=payload)
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    patient_service.create_patient.assert_not_called()
+
+
+def test_create_patient_propagates_service_error(
+    patient_service: MagicMock,
+):
+    """Verify exceptions raised by PatientService bubble up from the route."""
+    patient_service.create_patient.side_effect = RuntimeError("service failure")
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_patient_service] = lambda: patient_service
+    strict_client = TestClient(app, raise_server_exceptions=True)
+
+    with pytest.raises(RuntimeError, match="service failure"):
+        strict_client.post(
+            "/patients",
+            json={"record": "100", "signals": ["MLII"], "label": "Mario"},
+        )
+
+# endregion
+
+# region Listing Routes Tests
 
 def test_list_patients_returns_empty_list(
     client: TestClient,
@@ -174,7 +236,7 @@ def test_list_patients_returns_200_and_patients(
             "source_record": "100",
             "signals": ["MLII"],
             "ingestion_state": IngestionState.IDLE.value,
-            "registered_at": fixture_iso_z(t1),
+            "registered_at": "2026-12-17T15:30:00Z",
         },
         {
             "patient_id": str(p2_id),
@@ -183,9 +245,10 @@ def test_list_patients_returns_200_and_patients(
             "source_record": "100",
             "signals": ["V5"],
             "ingestion_state": IngestionState.IDLE.value,
-            "registered_at": fixture_iso_z(t2),
+            "registered_at": "2026-12-17T15:35:00Z",
         },
     ]
     patient_service.list_patients.assert_called_once_with()
 
-#endregion
+
+# endregion

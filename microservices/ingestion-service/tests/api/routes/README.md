@@ -11,7 +11,6 @@
 | `test_assign_clinician_rejects_extra_fields` | Verify extra fields in the request body are rejected with 422. |
 | `test_unassign_clinician_from_patient_returns_204` | Verify DELETE /assignments/patients/{patient_id}/clinicians/{clinician_id} returns 204. |
 | `test_list_assignments_for_clinician_returns_200_and_list` | Verify GET /assignments/clinicians/{clinician_id} returns serialized assignments. |
-| `test_list_patients_for_clinician_returns_200_and_patients` | Verify GET /assignments/clinicians/{clinician_id}/patients returns serialized patients. |
 
 ### `test_init.py`
 
@@ -25,7 +24,10 @@
 | Test | Description |
 | --- | --- |
 | `test_create_patient_returns_201_and_payload` | Verify POST /patients creates a patient and returns 201 with serialized payload. |
+| `test_create_patient_trims_request_fields_before_delegation` | Verify POST /patients passes trimmed values to PatientService.create_patient. |
 | `test_create_patient_rejects_extra_fields` | Verify extra fields in POST /patients are rejected with 422. |
+| `test_create_patient_rejects_invalid_payload` | Verify invalid request bodies are rejected with 422 before calling service. |
+| `test_create_patient_propagates_service_error` | Verify exceptions raised by PatientService bubble up from the route. |
 | `test_list_patients_returns_empty_list` | Verify GET /patients returns 200 and an empty list when no patients exist. |
 | `test_list_patients_returns_200_and_patients` | Verify GET /patients returns 200 and all serialized patients. |
 
@@ -33,9 +35,12 @@
 
 | Test | Description |
 | --- | --- |
-| `test_list_records_returns_catalog_records` | Ensure GET /records returns serialized catalog records. |
-| `test_list_records_returns_empty_list_when_catalog_is_empty` | Ensure GET /records returns an empty list when no records exist. |
-| `test_start_seed_triggers_service_and_returns_progress` | Ensure POST /records/seed starts seeding and returns the progress snapshot. |
-| `test_get_seed_status_returns_current_progress` | Ensure GET /records/seed returns the current seeding progress snapshot. |
+| `test_list_records_returns_catalog_records` | Verify GET /records returns serialized catalog records. |
+| `test_list_records_computes_zero_duration_when_rate_non_positive` | Verify duration_seconds is 0.0 when sample_rate_hz is zero or negative. |
+| `test_list_records_returns_empty_list_when_catalog_is_empty` | Verify GET /records returns an empty list when no records exist. |
+| `test_start_seed_triggers_service_and_returns_progress` | Verify POST /records/seed starts seeding and returns the progress snapshot. |
+| `test_get_seed_status_returns_current_progress` | Verify GET /records/seed returns the current seeding progress snapshot. |
+| `test_get_seed_status_returns_failed_when_error_present` | Verify GET /records/seed maps a non-running snapshot with error to failed. |
+| `test_route_propagates_service_exception_when_strict` | Verify exceptions raised by RecordService bubble up when server exceptions are raised. |
 
 <!-- AUTO-GENERATED:END -->

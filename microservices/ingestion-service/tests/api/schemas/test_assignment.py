@@ -1,7 +1,7 @@
 """TEST SUITE (UNIT TESTS)
     Description: Unit tests for clinician-patient assignment schemas.
     Responsibility: Verifies request validation (including forbidding extra fields and UUID parsing)
-    and response serialization from domain assignment models.
+    and response serialization via Pydantic validation.
     Independence: Pure unit tests with no database or network dependencies.
 """
 
@@ -15,8 +15,8 @@ from types import SimpleNamespace
 import uuid
 
 # Third party
-from pydantic import ValidationError
 import pytest
+from pydantic import ValidationError
 
 # Api layer
 from api.schemas.assignment import (
@@ -30,18 +30,22 @@ from api.schemas.assignment import (
 # region Request Tests
 
 
-def test_assign_clinician_request_accepts_valid_uuid():
-    """Verify AssignClinicianRequest parses a valid UUID clinician_id."""
+def test_assign_clinician_request_accepts_uuid_string_and_instance():
+    """Verify AssignClinicianRequest parses a valid UUID from both str and UUID."""
     clinician_id = uuid.uuid4()
-    payload = AssignClinicianRequest(clinician_id=str(clinician_id))
 
-    assert payload.clinician_id == clinician_id
+    from_str = AssignClinicianRequest(clinician_id=str(clinician_id))
+    from_uuid = AssignClinicianRequest(clinician_id=clinician_id)
+
+    assert from_str.clinician_id == clinician_id
+    assert from_uuid.clinician_id == clinician_id
 
 
-def test_assign_clinician_request_rejects_invalid_uuid():
-    """Verify AssignClinicianRequest rejects non-UUID clinician_id values."""
+@pytest.mark.parametrize("payload", [{}, {"clinician_id": "not-a-uuid"}, {"clinician_id": ""}])
+def test_assign_clinician_request_rejects_invalid_uuid_or_missing(payload):
+    """Verify AssignClinicianRequest rejects missing or non-UUID clinician_id values."""
     with pytest.raises(ValidationError):
-        AssignClinicianRequest(clinician_id="not-a-uuid")  # type: ignore[arg-type]
+        AssignClinicianRequest.model_validate(payload)
 
 
 def test_assign_clinician_request_forbids_extra_fields():
@@ -58,8 +62,8 @@ def test_assign_clinician_request_forbids_extra_fields():
 # region Response Tests
 
 
-def test_patient_assignment_response_from_assignment():
-    """Verify PatientAssignmentResponse serializes fields from an assignment object."""
+def test_patient_assignment_response_from_attributes_and_dict():
+    """Verify PatientAssignmentResponse validates both attribute objects and dicts."""
     patient_id = uuid.uuid4()
     clinician_id = uuid.uuid4()
     assigned_at = datetime(2026, 12, 17, 15, 0, 0, tzinfo=timezone.utc)
@@ -69,15 +73,37 @@ def test_patient_assignment_response_from_assignment():
         assigned_at=assigned_at,
     )
 
-    response = PatientAssignmentResponse.from_assignment(assignment)  # type: ignore[arg-type]
+    from_obj = PatientAssignmentResponse.model_validate(assignment)
+    from_dict = PatientAssignmentResponse.model_validate(
+        {
+            "patient_id": str(patient_id),
+            "clinician_id": clinician_id,
+            "assigned_at": assigned_at.isoformat(),
+        }
+    )
 
-    assert response.patient_id == patient_id
-    assert response.clinician_id == clinician_id
-    assert response.assigned_at == assigned_at
+    assert from_obj.patient_id == patient_id
+    assert from_obj.clinician_id == clinician_id
+    assert from_obj.assigned_at == assigned_at
+    assert from_dict == from_obj
 
 
-def test_clinician_assignment_list_response_from_assignments():
-    """Verify ClinicianAssignmentListResponse serializes multiple assignments."""
+@pytest.mark.parametrize(
+    "source",
+    [
+        SimpleNamespace(patient_id=uuid.uuid4(), clinician_id=uuid.uuid4()),
+        {"patient_id": "bad-uuid", "clinician_id": str(uuid.uuid4()), "assigned_at": "2026-12-17T15:00:00Z"},
+        {"patient_id": str(uuid.uuid4()), "clinician_id": str(uuid.uuid4()), "assigned_at": "not-a-date"},
+    ],
+)
+def test_patient_assignment_response_rejects_invalid_fields(source):
+    """Verify PatientAssignmentResponse rejects missing attributes or invalid types."""
+    with pytest.raises(ValidationError):
+        PatientAssignmentResponse.model_validate(source)
+
+
+def test_clinician_assignment_list_response_from_attributes_and_empty():
+    """Verify ClinicianAssignmentListResponse handles multiple items, dicts, and empty lists."""
     clinician_id = uuid.uuid4()
     p1, p2 = uuid.uuid4(), uuid.uuid4()
     t1 = datetime(2026, 12, 17, 15, 0, 0, tzinfo=timezone.utc)
@@ -87,15 +113,23 @@ def test_clinician_assignment_list_response_from_assignments():
         SimpleNamespace(patient_id=p2, clinician_id=clinician_id, assigned_at=t2),
     ]
 
-    response = ClinicianAssignmentListResponse.from_assignments(assignments)  # type: ignore[arg-type]
+    response = ClinicianAssignmentListResponse.model_validate({"assignments": assignments})
+    empty_response = ClinicianAssignmentListResponse.model_validate(
+        SimpleNamespace(assignments=[])
+    )
 
     assert len(response.assignments) == 2
-    assert response.assignments[0].patient_id == p1
-    assert response.assignments[0].clinician_id == clinician_id
-    assert response.assignments[0].assigned_at == t1
-    assert response.assignments[1].patient_id == p2
-    assert response.assignments[1].clinician_id == clinician_id
-    assert response.assignments[1].assigned_at == t2
+    assert (response.assignments[0].patient_id, response.assignments[0].assigned_at) == (p1, t1)
+    assert (response.assignments[1].patient_id, response.assignments[1].assigned_at) == (p2, t2)
+    assert empty_response.assignments == []
+
+
+def test_clinician_assignment_list_response_rejects_malformed_item():
+    """Verify ClinicianAssignmentListResponse rejects assignment entries missing fields."""
+    with pytest.raises(ValidationError):
+        ClinicianAssignmentListResponse.model_validate(
+            {"assignments": [SimpleNamespace(patient_id=uuid.uuid4())]}
+        )
 
 
 # endregion

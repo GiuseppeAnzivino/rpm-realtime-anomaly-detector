@@ -9,19 +9,19 @@
 | --- | --- |
 | `test_health_returns_ok` | Verify that the health endpoint answers 200 with the status payload. |
 | `test_routes_are_registered` | Verify that the patient and record routes are exposed. |
-| `test_startup_builds_dependencies_without_seeding` | Verify that startup creates session_factory, WfdbDatasetCatalog, and RecordService without seeding. |
-| `test_startup_skips_seed_when_catalog_is_injected` | Verify that startup does not seed when a catalog is already provided. |
-| `test_startup_preserves_injected_record_service` | Verify that an explicit RecordService passed to create_app is kept. |
+| `test_startup_builds_dependencies_without_seeding` | Verify that startup creates session_factory, PhysioNetClient, and CatalogSeedService. |
+| `test_startup_preserves_injected_overrides` | Verify that explicit session_factory, physionet_client, and seed_service are kept. |
 | `test_startup_fails_without_database_url` | Verify that startup fails when DATABASE_URL is not set. |
 
 ### `test_time_utils.py`
 
 | Test | Description |
 | --- | --- |
-| `test_utc_now_is_timezone_aware_utc` | Verify that the current time carries a timezone with a zero offset. |
-| `test_utc_now_returns_the_current_time` | Verify that the value lies between two readings of the system clock. |
-| `test_ensure_utc_interprets_naive_datetime_as_utc` | Verify that a naive datetime becomes UTC keeping the same values. |
-| `test_ensure_utc_leaves_aware_datetime_untouched` | Verify that an aware datetime is returned as the very same object. |
-| `test_ensure_utc_makes_naive_and_aware_values_comparable` | Verify that a normalized naive value can be compared with the current time. |
+| `test_utc_now_returns_timezone_aware_utc_datetime` | Verify that utc_now returns a timezone-aware datetime anchored to UTC. |
+| `test_utc_now_matches_clock_within_tolerance` | Verify that utc_now stays within a small window around the current UTC clock. |
+| `test_ensure_utc_treats_naive_datetime_as_utc` | Verify that naive datetimes (such as SQLite outputs) are interpreted as UTC. |
+| `test_ensure_utc_converts_non_utc_aware_datetime` | Verify that aware datetimes in another offset shift to the equivalent UTC instant. |
+| `test_ensure_utc_preserves_utc_datetime_and_is_idempotent` | Verify that UTC datetimes remain unchanged when passed again to ensure_utc. |
+| `test_ensure_utc_does_not_mutate_input_instance` | Verify that normalization does not mutate the caller's datetime object. |
 
 <!-- AUTO-GENERATED:END -->

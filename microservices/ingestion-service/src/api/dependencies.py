@@ -1,7 +1,7 @@
 """API LAYER (DEPENDENCIES)
     Description: FastAPI dependencies of the Ingestion-Service routes.
-    Responsibility: Provides a database session per request, the dataset catalog, the record service, the patient service, and the assignment service.
-    Independence: Reads the session factory, catalog, and record service from the application state, set by the composition root.
+    Responsibility: Provides a database session per request, the catalog seed coordinator, the record service, the patient service, and the assignment service.
+    Independence: Reads the session factory and catalog seed service from the application state, set by the composition root.
 """
 
 from __future__ import annotations  # Defer type annotation evaluation
@@ -18,13 +18,17 @@ from sqlalchemy.orm import Session
 # Business layer
 from business.services import (
     AssignmentService,
-    DatasetCatalog,
+    CatalogSeedService,
     PatientService,
     RecordService,
 )
 
 # Data layer
-from data.repositories import PatientAssignmentRepository, PatientRepository
+from data.repositories import (
+    CatalogRepository,
+    PatientAssignmentRepository,
+    PatientRepository,
+)
 
 # endregion
 
@@ -32,7 +36,10 @@ from data.repositories import PatientAssignmentRepository, PatientRepository
 
 
 def get_session(request: Request) -> Iterator[Session]:
-    """Provide a database session that is closed at the end of the request.
+    """Provide a database session bound to the request lifecycle.
+
+    Rolls back on failure before closing the session; commits are handled by
+    the write use cases in the service layer.
 
     Args:
         request: Current request.
@@ -41,47 +48,63 @@ def get_session(request: Request) -> Iterator[Session]:
         A session created by the application session factory.
     """
     with request.app.state.session_factory() as session:
-        yield session
+        try:
+            yield session
+        except Exception:
+            session.rollback()
+            raise
 
 
-def get_catalog(request: Request) -> DatasetCatalog:
-    """Provide the dataset catalog of the application.
-
-    Args:
-        request: Current request.
-
-    Returns:
-        The catalog stored in the application state.
-    """
-    return request.app.state.catalog
-
-
-def get_record_service(request: Request) -> RecordService:
-    """Provide the record service of the application.
+def get_seed_service(request: Request) -> CatalogSeedService | None:
+    """Provide the application-scoped catalog seed service if configured.
 
     Args:
         request: Current request.
 
     Returns:
-        The record service stored in the application state.
+        The CatalogSeedService stored in application state, or None if absent.
     """
-    return request.app.state.record_service
+    state = request.app.state
+    if not hasattr(state, "seed_service"):
+        return None
+    return state.seed_service
+
+
+def get_record_service(
+    session: Session = Depends(get_session),
+    seed_service: CatalogSeedService | None = Depends(get_seed_service),
+) -> RecordService:
+    """Provide a record service bound to the request session.
+
+    Args:
+        session: Session of the request.
+        seed_service: Application-scoped catalog seed coordinator.
+
+    Returns:
+        The record service.
+    """
+    return RecordService(
+        repository=CatalogRepository(session),
+        seed_service=seed_service,
+    )
 
 
 def get_patient_service(
     session: Session = Depends(get_session),
-    catalog: DatasetCatalog = Depends(get_catalog),
 ) -> PatientService:
     """Provide a patient service bound to the request session.
 
     Args:
         session: Session of the request.
-        catalog: Dataset catalog.
 
     Returns:
         The patient service.
     """
-    return PatientService(PatientRepository(session), catalog)
+    return PatientService(
+        repository=PatientRepository(session),
+        catalog_repository=CatalogRepository(session),
+        session=session,
+    )
 
 
 def get_assignment_service(
@@ -98,6 +121,7 @@ def get_assignment_service(
     return AssignmentService(
         assignment_repository=PatientAssignmentRepository(session),
         patient_repository=PatientRepository(session),
+        session=session,
     )
 
 

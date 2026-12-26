@@ -7,22 +7,21 @@
 
 | Test | Description |
 | --- | --- |
-| `test_data_layer_error_is_an_exception` | Verify that the base class is a standard exception. |
-| `test_duplicate_patient_error_is_a_data_layer_error` | Verify that all data layer errors can be handled with a single except. |
-| `test_patient_not_found_error_is_a_data_layer_error` | Verify that PatientNotFoundError inherits from DataLayerError. |
-| `test_duplicate_assignment_error_is_a_data_layer_error` | Verify that DuplicateAssignmentError inherits from DataLayerError. |
-| `test_errors_keep_their_message` | Verify that the message given at creation is preserved. |
-| `test_package_reexports_the_same_classes` | Verify that the package exposes the very classes defined in the module. |
+| `test_data_layer_error_inherits_from_exception` | Verify that DataLayerError is a standard Python exception. |
+| `test_concrete_errors_inherit_from_data_layer_error` | Verify that upper layers can catch all persistence errors via DataLayerError. |
+| `test_concrete_errors_are_distinct_types` | Verify that distinct failure modes do not shadow one another in except blocks. |
+| `test_errors_preserve_message_and_cause_chain` | Verify that messages, args and exception chaining survive re-raising. |
+| `test_errors_support_multiple_args_and_pickling` | Verify that errors keep multiple arguments and round-trip through pickle. |
 
 ### `test_dataset_errors.py`
 
 | Test | Description |
 | --- | --- |
-| `test_dataset_error_is_an_exception` | Verify that the base class is a standard exception. |
-| `test_specific_errors_are_dataset_errors` | Verify that all dataset errors can be handled with a single except. |
-| `test_dataset_and_data_layer_errors_are_independent` | Verify that dataset errors and data layer errors do not inherit from each other. |
-| `test_errors_keep_their_message` | Verify that the message given at creation is preserved. |
-| `test_package_reexports_the_same_classes` | Verify that the package exposes the very classes defined in the module. |
+| `test_dataset_error_inherits_from_exception` | Verify that DatasetError is a standard Python exception. |
+| `test_concrete_errors_inherit_from_dataset_error` | Verify that upper layers can catch all dataset errors via DatasetError. |
+| `test_concrete_errors_are_distinct_types` | Verify that storage and request errors do not shadow one another. |
+| `test_errors_preserve_message_and_cause_chain` | Verify that messages, args and exception chaining survive re-raising. |
+| `test_errors_support_multiple_args_and_pickling` | Verify that errors keep multiple arguments and round-trip through pickle. |
 
 ### `test_init.py`
 

@@ -4,35 +4,35 @@
     Independence: Knows only the patient model and the data layer errors; it knows nothing about HTTP or the dataset.
 """
 
-from __future__ import annotations  # Defer type annotation evaluation
+from __future__ import annotations
 
-# region Import
+#region Import
 
 # Standard library
 from collections.abc import Sequence
 import uuid
 
 # Third party
-from sqlalchemy import exists, func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 # Data layer
 from data.models import Patient
 
 # Application exceptions
-from exceptions import DuplicatePatientError
+from exceptions import DataLayerError, DuplicatePatientError
 
-# endregion
+#endregion
 
-# region Patient Repository
-
+#region Patient Repository
 
 class PatientRepository:
     """
         Reads and writes the patients stored in the Ingestion DB.
 
-        The session is injected, so the caller decides which database is used.
+        The session is injected, so the caller controls transactions and
+        database selection.
     """
 
     def __init__(self, session: Session) -> None:
@@ -44,16 +44,14 @@ class PatientRepository:
         """
         self._session = session
 
-    # region Patient Creation
+    #region Patient Creation
 
     def add(self, patient: Patient) -> Patient:
         """
-            Store a patient together with its signals.
+            Store a patient together with its signals in the current transaction.
 
-            The patient and its signals are saved in a single commit, so a
-            failure never leaves signals without a patient. Labels are
-            unique ignoring case; the uniqueness is checked by the database,
-            so two concurrent requests cannot both succeed.
+            Labels are unique ignoring case; uniqueness is enforced by the
+            database index. The caller controls commit/rollback boundaries.
 
             Args:
                 patient: The patient to store, with its signals already attached.
@@ -63,24 +61,22 @@ class PatientRepository:
 
             Raises:
                 DuplicatePatientError: If another patient already has this label.
-                IntegrityError: For any other violated constraint.
+                DataLayerError: For any other database error or constraint violation.
         """
-        label = patient.label
         self._session.add(patient)
         try:
-            self._session.commit()
-        except IntegrityError as error:
-            self._session.rollback()
-            if label is not None and self._label_exists(label):
-                raise DuplicatePatientError(
-                    f"A patient with label {label!r} already exists"
-                ) from error
-            raise
+            self._session.flush()
+        except IntegrityError as exc:
+            if _is_constraint_violation(exc, "uq_patients_label_lower"):
+                raise DuplicatePatientError(f"A patient with label {patient.label!r} already exists") from exc
+            raise DataLayerError(f"Failed to persist patient {patient.label!r} due to integrity constraint.") from exc
+        except SQLAlchemyError as exc:
+            raise DataLayerError("Database error while persisting patient.") from exc
         return patient
 
-    # endregion
+    #endregion
 
-    # region Patient Queries
+    #region Patient Getting
 
     def get_by_id(self, patient_id: uuid.UUID) -> Patient | None:
         """
@@ -124,26 +120,14 @@ class PatientRepository:
         )
         return list(self._session.scalars(statement).all())
 
-    # endregion
+    #endregion
 
-    # region Internal Helpers
+#endregion
 
-    def _label_exists(self, label: str) -> bool:
-        """
-            Tell whether a patient already has the label, ignoring case.
+#region Internal Helpers
 
-            It uses the same lower() as the unique index, so the answer
-            always agrees with the constraint that rejected the insert.
+def _is_constraint_violation(exc: IntegrityError, constraint_name: str) -> bool:
+    orig_text = str(exc.orig or "").lower()
+    return constraint_name.lower() in orig_text
 
-            Args:
-                label: The label to look for.
-
-            Returns:
-                True if a patient with this label exists.
-        """
-        statement = select(exists().where(func.lower(Patient.label) == func.lower(label)))
-        return bool(self._session.scalar(statement))
-
-    # endregion
-
-# endregion
+#endregion

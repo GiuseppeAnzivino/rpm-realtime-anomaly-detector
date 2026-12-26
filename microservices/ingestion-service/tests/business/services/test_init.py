@@ -12,7 +12,7 @@ from __future__ import annotations  # Defer type annotation evaluation
 import business.services as package
 from business.services import (
     assignment_service,
-    dataset_catalog,
+    catalog_seed_service,
     patient_service,
     record_service,
 )
@@ -26,7 +26,7 @@ def test_all_lists_the_exported_names():
     """Verify that __all__ lists the exported names."""
     assert sorted(package.__all__) == [
         "AssignmentService",
-        "DatasetCatalog",
+        "CatalogSeedService",
         "PatientService",
         "RecordService",
         "SeedProgress",
@@ -36,10 +36,10 @@ def test_all_lists_the_exported_names():
 def test_exports_are_the_module_classes():
     """Verify that the re-exported classes are the ones defined in the modules."""
     assert package.AssignmentService is assignment_service.AssignmentService
-    assert package.DatasetCatalog is dataset_catalog.DatasetCatalog
+    assert package.CatalogSeedService is catalog_seed_service.CatalogSeedService
     assert package.PatientService is patient_service.PatientService
     assert package.RecordService is record_service.RecordService
-    assert package.SeedProgress is record_service.SeedProgress
+    assert package.SeedProgress is catalog_seed_service.SeedProgress
 
 
 # endregion

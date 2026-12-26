@@ -15,7 +15,7 @@ import dataclasses
 import pytest
 
 # Business layer
-from business.models.dataset import SignalInfo
+from business.models.dataset import DatasetRecord, SignalInfo
 
 #endregion
 
@@ -24,6 +24,33 @@ from business.models.dataset import SignalInfo
 def test_signal_codes_returns_the_codes(record_100):
     """Verify that signal_codes contains the code of every signal."""
     assert record_100.signal_codes == frozenset({"MLII", "V5"})
+
+
+def test_signal_codes_deduplicates_and_handles_empty_signals(record_100):
+    """Verify that signal_codes deduplicates channels and returns an empty frozenset when empty."""
+    duplicated = dataclasses.replace(
+        record_100,
+        signals=(SignalInfo("MLII", "mV"), SignalInfo("MLII", "mV")),
+    )
+    empty = dataclasses.replace(record_100, signals=())
+
+    assert duplicated.signal_codes == frozenset({"MLII"})
+    assert empty.signal_codes == frozenset()
+
+
+def test_annotations_default_is_none():
+    """Verify that DatasetRecord defaults annotations to None."""
+    record = DatasetRecord(
+        record="101",
+        dataset_source="MIT-BIH Arrhythmia",
+        title="Record 101",
+        description="Test record",
+        signals=(SignalInfo("MLII", "mV"),),
+        sample_rate_hz=360.0,
+        sample_count=1000,
+    )
+
+    assert record.annotations is None
 
 
 def test_annotations_can_be_none(record_100):

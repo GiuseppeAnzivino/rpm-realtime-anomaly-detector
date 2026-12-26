@@ -1,24 +1,24 @@
 """BUSINESS LAYER (SERVICES PACKAGE)
     Description: Business services of the Ingestion-Service microservice.
-    Responsibility: Re-exports the assignment service, patient service, record service, and dataset catalog interface.
-    Independence: Depends only on the business models, the data layer and the application exceptions.
+    Responsibility: Re-exports assignment, catalog seed, patient, and record services plus seed progress.
+    Independence: Depends only on business service modules, business models, data layer, and application exceptions.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Business layer
 from business.services.assignment_service import AssignmentService
-from business.services.dataset_catalog import DatasetCatalog
+from business.services.catalog_seed_service import CatalogSeedService, SeedProgress
 from business.services.patient_service import PatientService
-from business.services.record_service import RecordService, SeedProgress
+from business.services.record_service import RecordService
 
-#endregion
+# endregion
 
 __all__ = [
     "AssignmentService",
-    "DatasetCatalog",
+    "CatalogSeedService",
     "PatientService",
     "RecordService",
     "SeedProgress",

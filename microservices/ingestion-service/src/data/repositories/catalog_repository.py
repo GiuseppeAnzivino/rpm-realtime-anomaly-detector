@@ -6,29 +6,34 @@
 
 from __future__ import annotations
 
-#region Import
-
-# Standard library
-from datetime import datetime, timezone
+# region Import
 
 # Third party
-from sqlalchemy import select, tuple_
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
+
+# Shared utilities
+from time_utils import utc_now
 
 # Data layer
 from data.models import DatasetCatalogRecord
 
-#endregion
+# Exception
+from exceptions import DataLayerError
 
-#region Dataset Catalog Repository
+# endregion
+
+# region Dataset Catalog Repository
+
 
 class CatalogRepository:
     """
         Reads and writes PhysioNet catalog records stored in the Ingestion DB.
 
-        The session is injected, so the caller decides which database is used.
+        The session is injected, so the caller controls transactions and
+        database selection.
     """
 
     def __init__(self, session: Session) -> None:
@@ -40,7 +45,7 @@ class CatalogRepository:
         """
         self._session = session
 
-    #region Queries
+    # region Getter
 
     def list_existing_keys(self) -> list[tuple[str, str]]:
         """
@@ -107,24 +112,46 @@ class CatalogRepository:
         )
         return self._session.scalar(statement)
 
-    #endregion
+    def get_by_record_id(self, record_id: str) -> DatasetCatalogRecord | None:
+        """
+            Fetch a single catalog record by record identifier.
 
-    #region Mutations
+            Args:
+                record_id: Record identifier within the catalog (e.g. '100', 'bidmc01').
+
+            Returns:
+                The matching record if present, otherwise None.
+        """
+        statement = (
+            select(DatasetCatalogRecord)
+            .where(DatasetCatalogRecord.record_id == record_id)
+            .order_by(DatasetCatalogRecord.dataset_code.asc())
+        )
+        return self._session.scalars(statement).first()
+
+    # endregion
+
+    # region Insert
 
     def upsert_many(self, rows: list[dict]) -> int:
         """
             Insert new catalog records or update existing ones in a batch.
+
+            The caller controls commit/rollback boundaries.
 
             Args:
                 rows: Dictionaries matching DatasetCatalogRecord columns.
 
             Returns:
                 Number of rows processed.
+
+            Raises:
+                DataLayerError: If a database error occurs during upsert.
         """
         if not rows:
             return 0
 
-        now = datetime.now(timezone.utc)
+        now = utc_now()
         payload = [
             {
                 "dataset_code": row["dataset_code"],
@@ -139,57 +166,24 @@ class CatalogRepository:
         ]
 
         try:
-            dialect_name = self._session.bind.dialect.name if self._session.bind else ""
-            if dialect_name == "postgresql":
-                stmt = pg_insert(DatasetCatalogRecord).values(payload)
-                stmt = stmt.on_conflict_do_update(
-                    constraint="uq_catalog_dataset_record",
-                    set_={
-                        "dataset_name": stmt.excluded.dataset_name,
-                        "sample_rate_hz": stmt.excluded.sample_rate_hz,
-                        "sample_count": stmt.excluded.sample_count,
-                        "signals": stmt.excluded.signals,
-                        "discovered_at": stmt.excluded.discovered_at,
-                    },
-                )
-                self._session.execute(stmt)
-            else:
-                keys = [(item["dataset_code"], item["record_id"]) for item in payload]
-                existing_rows = self._session.scalars(
-                    select(DatasetCatalogRecord).where(
-                        tuple_(
-                            DatasetCatalogRecord.dataset_code,
-                            DatasetCatalogRecord.record_id,
-                        ).in_(keys)
-                    )
-                ).all()
-                existing_by_key = {
-                    (row.dataset_code, row.record_id): row for row in existing_rows
-                }
-
-                to_add: list[DatasetCatalogRecord] = []
-                for item in payload:
-                    key = (item["dataset_code"], item["record_id"])
-                    existing = existing_by_key.get(key)
-                    if existing is None:
-                        to_add.append(DatasetCatalogRecord(**item))
-                    else:
-                        existing.dataset_name = item["dataset_name"]
-                        existing.sample_rate_hz = item["sample_rate_hz"]
-                        existing.sample_count = item["sample_count"]
-                        existing.signals = item["signals"]
-                        existing.discovered_at = item["discovered_at"]
-
-                if to_add:
-                    self._session.add_all(to_add)
-
+            stmt = pg_insert(DatasetCatalogRecord).values(payload)
+            stmt = stmt.on_conflict_do_update(
+                constraint="uq_catalog_dataset_record",
+                set_={
+                    "dataset_name": stmt.excluded.dataset_name,
+                    "sample_rate_hz": stmt.excluded.sample_rate_hz,
+                    "sample_count": stmt.excluded.sample_count,
+                    "signals": stmt.excluded.signals,
+                    "discovered_at": stmt.excluded.discovered_at,
+                },
+            )
+            self._session.execute(stmt)
             self._session.flush()
-        except IntegrityError:
-            self._session.rollback()
-            raise
+        except (IntegrityError, SQLAlchemyError) as exc:
+            raise DataLayerError("Failed to upsert catalog records.") from exc
 
         return len(payload)
 
-    #endregion
+    # endregion
 
-#endregion
+# endregion

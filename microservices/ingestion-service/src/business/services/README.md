@@ -11,14 +11,20 @@
 | `AssignmentService.assign_clinician` | Assign a clinician to an existing patient. |
 | `AssignmentService.unassign_clinician` | Remove an existing clinician-to-patient assignment. |
 | `AssignmentService.list_assignments_for_clinician` | List all assignments for a given clinician. |
-| `AssignmentService.list_patients_for_clinician` | List all patients assigned to a given clinician. |
 
-### `dataset_catalog.py`
+### `catalog_seed_service.py`
 
 | Function / Method | Description |
 | --- | --- |
-| `DatasetCatalog.list_records` | Return every record supported by the catalog. |
-| `DatasetCatalog.get_record` | Return the metadata of one record. |
+| `CatalogSeedService.__init__` | Initialize the seed coordinator. |
+| `CatalogSeedService.start_seed` | Start catalog seeding in a background thread if not already running. |
+| `CatalogSeedService.get_seed_status` | Return a thread-safe snapshot of the current catalog seeding progress. |
+| `CatalogSeedService.seed_catalog` | Discover, fetch, map, and upsert PhysioNet records into the catalog in batches. |
+| `CatalogSeedService._run_seed_in_background` | Execute seed_catalog inside a worker thread and log any failure. |
+| `CatalogSeedService._publish_progress` | Store a thread-safe copy of the latest progress snapshot. |
+| `CatalogSeedService._filter_pending` | Separate already-persisted records from entries requiring header reads. |
+| `CatalogSeedService._upsert_results` | Map valid fetch results into DTOs and flush them in batches. |
+| `CatalogSeedService._flush_batch` | Persist a batch of DTO rows and update the known-keys cache. |
 
 ### `patient_service.py`
 
@@ -33,13 +39,10 @@
 
 | Function / Method | Description |
 | --- | --- |
-| `SeedProgress.to_dict` | ⚠️ *Docstring mancante* |
-| `RecordService.__init__` | ⚠️ *Docstring mancante* |
-| `RecordService.list_records` | Return available dataset records for UI dropdowns or selection lists. |
-| `RecordService.get_record` | Return metadata for a single record identifier. |
-| `RecordService.get_seed_status` | Return the current or last seed run snapshot (immutable, so safe to share). |
-| `RecordService.start_seed` | Start background catalog seeding if not already running. |
-| `RecordService._update_progress` | ⚠️ *Docstring mancante* |
-| `RecordService._run_seed` | ⚠️ *Docstring mancante* |
+| `RecordService.__init__` | Initialize the record service. |
+| `RecordService.list_records` | Return all catalog records stored in the database. |
+| `RecordService.get_record` | Return metadata for a single record from the database. |
+| `RecordService.start_seed` | Start background catalog seeding if configured and not already running. |
+| `RecordService.get_seed_status` | Return a thread-safe snapshot of the current catalog seeding progress. |
 
 <!-- AUTO-GENERATED:END -->

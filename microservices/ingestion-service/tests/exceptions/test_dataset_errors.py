@@ -1,77 +1,102 @@
 """TEST SUITE (UNIT TESTS)
-    Description: Tests of the dataset errors of the Ingestion-Service.
-    Responsibility: Verifies the hierarchy, the independence from the data layer errors, the messages and the public export.
-    Independence: Plain classes, no fixtures needed.
+    Description: Tests of the dataset exceptions.
+    Responsibility: Verifies the inheritance hierarchy, distinctness, message preservation and pickling of dataset errors.
+    Independence: Pure Python exceptions, no database or external services.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
 #region Import
+
+# Standard library
+import pickle
 
 # Third party
 import pytest
 
-# Application exceptions
-import exceptions
-from exceptions import (
-    DataLayerError,
+# Exceptions
+from exceptions.dataset_errors import (
     DatasetError,
     DatasetRecordNotFoundError,
     DatasetUnreadableError,
     InvalidSignalSelectionError,
-    dataset_errors,
 )
 
 #endregion
-
-SPECIFIC_ERRORS = [
-    DatasetRecordNotFoundError,
-    DatasetUnreadableError,
-    InvalidSignalSelectionError,
-]
 
 #region Hierarchy Tests
 
-def test_dataset_error_is_an_exception():
-    """Verify that the base class is a standard exception."""
+def test_dataset_error_inherits_from_exception():
+    """Verify that DatasetError is a standard Python exception."""
     assert issubclass(DatasetError, Exception)
 
 
-@pytest.mark.parametrize("error_class", SPECIFIC_ERRORS)
-def test_specific_errors_are_dataset_errors(error_class):
-    """Verify that all dataset errors can be handled with a single except."""
-    assert issubclass(error_class, DatasetError)
-
-
-def test_dataset_and_data_layer_errors_are_independent():
-    """Verify that dataset errors and data layer errors do not inherit from each other."""
-    assert not issubclass(DatasetError, DataLayerError)
-    assert not issubclass(DataLayerError, DatasetError)
-
-#endregion
-
-#region Message Tests
-
-@pytest.mark.parametrize("error_class", [DatasetError, *SPECIFIC_ERRORS])
-def test_errors_keep_their_message(error_class):
-    """Verify that the message given at creation is preserved."""
-    assert str(error_class("something went wrong")) == "something went wrong"
-
-#endregion
-
-#region Package Tests
-
 @pytest.mark.parametrize(
-    "name",
+    "error_cls",
     [
-        "DatasetError",
-        "DatasetRecordNotFoundError",
-        "DatasetUnreadableError",
-        "InvalidSignalSelectionError",
+        DatasetRecordNotFoundError,
+        DatasetUnreadableError,
+        InvalidSignalSelectionError,
     ],
 )
-def test_package_reexports_the_same_classes(name):
-    """Verify that the package exposes the very classes defined in the module."""
-    assert getattr(exceptions, name) is getattr(dataset_errors, name)
+def test_concrete_errors_inherit_from_dataset_error(error_cls: type[DatasetError]):
+    """Verify that upper layers can catch all dataset errors via DatasetError."""
+    assert issubclass(error_cls, DatasetError)
+
+
+def test_concrete_errors_are_distinct_types():
+    """Verify that storage and request errors do not shadow one another."""
+    error = DatasetUnreadableError("corrupt header")
+
+    assert not isinstance(error, DatasetRecordNotFoundError)
+    assert not isinstance(error, InvalidSignalSelectionError)
+
+#endregion
+
+#region Behavior & Serialization Tests
+
+@pytest.mark.parametrize(
+    "error_cls",
+    [
+        DatasetError,
+        DatasetRecordNotFoundError,
+        DatasetUnreadableError,
+        InvalidSignalSelectionError,
+    ],
+)
+def test_errors_preserve_message_and_cause_chain(error_cls: type[DatasetError]):
+    """Verify that messages, args and exception chaining survive re-raising."""
+    root_cause = OSError("permission denied")
+
+    with pytest.raises(DatasetError) as exc_info:
+        try:
+            raise root_cause
+        except OSError as exc:
+            raise error_cls("record 100 unreadable") from exc
+
+    # Preserve __cause__ so handlers can distinguish I/O failures from missing records
+    assert isinstance(exc_info.value, error_cls)
+    assert str(exc_info.value) == "record 100 unreadable"
+    assert exc_info.value.args == ("record 100 unreadable",)
+    assert exc_info.value.__cause__ is root_cause
+
+
+@pytest.mark.parametrize(
+    "error_cls",
+    [
+        DatasetError,
+        DatasetRecordNotFoundError,
+        DatasetUnreadableError,
+        InvalidSignalSelectionError,
+    ],
+)
+def test_errors_support_multiple_args_and_pickling(error_cls: type[DatasetError]):
+    """Verify that errors keep multiple arguments and round-trip through pickle."""
+    original = error_cls("100", "MLII")
+    restored = pickle.loads(pickle.dumps(original))
+
+    assert isinstance(restored, error_cls)
+    assert restored.args == ("100", "MLII")
+    assert str(restored) == str(original)
 
 #endregion

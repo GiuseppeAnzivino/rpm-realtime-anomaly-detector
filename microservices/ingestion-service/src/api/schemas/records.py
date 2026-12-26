@@ -1,19 +1,18 @@
-"""API LAYER (SCHEMAS)
-    Description: Request and response schemas for the Ingestion-Service HTTP API.
-    Responsibility: Defines Pydantic models and domain-to-API conversions for records, patients, and seeding.
-    Independence: Depends only on Pydantic and business domain/service types.
+"""API LAYER (RECORD SCHEMAS)
+    Description: Request and response schemas for the dataset record and seeding endpoints.
+    Responsibility: Defines Pydantic models for catalog records, signal metadata, and seed progress.
+    Independence: Depends only on Pydantic and the Python standard library; zero coupling to business, data, or integration layers.
 """
 
 from __future__ import annotations  # Defer type annotation evaluation
 
 # region Import
 
-# Third party
-from pydantic import BaseModel, computed_field
+# Standard library
+from typing import Any
 
-# Business layer
-from business.models import DatasetRecord, SignalInfo
-from business.services import SeedProgress
+# Third party
+from pydantic import BaseModel, ConfigDict, computed_field, model_validator
 
 # endregion
 
@@ -23,17 +22,16 @@ from business.services import SeedProgress
 class SignalInfoResponse(BaseModel):
     """Serialized signal metadata exposed by the catalog."""
 
+    model_config = ConfigDict(from_attributes=True)
+
     code: str
     unit: str
-
-    @classmethod
-    def from_signal(cls, signal: SignalInfo) -> SignalInfoResponse:
-        """Build a response schema from a SignalInfo domain object."""
-        return cls(code=signal.code, unit=signal.unit)
 
 
 class DatasetRecordResponse(BaseModel):
     """Serialized dataset record metadata shown in the UI dropdown."""
+
+    model_config = ConfigDict(from_attributes=True)
 
     record: str
     dataset_source: str
@@ -47,24 +45,14 @@ class DatasetRecordResponse(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def duration_seconds(self) -> float:
-        """Compute recording duration in seconds from sample count and sample rate."""
+        """Compute recording duration in seconds from sample count and sample rate.
+
+        Returns:
+            Recording duration in seconds, or 0.0 when sample rate is non-positive.
+        """
         if self.sample_rate_hz <= 0:
             return 0.0
         return self.sample_count / self.sample_rate_hz
-
-    @classmethod
-    def from_record(cls, record: DatasetRecord) -> DatasetRecordResponse:
-        """Build a response schema from a DatasetRecord domain object."""
-        return cls(
-            record=record.record,
-            dataset_source=record.dataset_source,
-            title=record.title,
-            description=record.description,
-            signals=[SignalInfoResponse.from_signal(sig) for sig in record.signals],
-            sample_rate_hz=record.sample_rate_hz,
-            sample_count=record.sample_count,
-            annotations=record.annotations,
-        )
 
 
 # endregion
@@ -75,6 +63,8 @@ class DatasetRecordResponse(BaseModel):
 class SeedProgressResponse(BaseModel):
     """Serialized snapshot of the background catalog seeding job."""
 
+    model_config = ConfigDict(from_attributes=True)
+
     status: str = "idle"
     current_source: str | None = None
     processed: int = 0
@@ -83,18 +73,36 @@ class SeedProgressResponse(BaseModel):
     skipped_count: int = 0
     error: str | None = None
 
+    @model_validator(mode="before")
     @classmethod
-    def from_progress(cls, progress: SeedProgress) -> SeedProgressResponse:
-        """Build a response schema from a SeedProgress snapshot."""
-        return cls(
-            status=progress.status,
-            current_source=progress.current_source,
-            processed=progress.processed,
-            total=progress.total,
-            seeded_count=progress.seeded_count,
-            skipped_count=progress.skipped_count,
-            error=progress.error,
-        )
+    def _normalize_progress_source(cls, data: Any) -> Any:
+        """Derive status from a SeedProgress-like object when status is absent."""
+        if isinstance(data, dict) or hasattr(data, "status"):
+            return data
+
+        running = bool(getattr(data, "running", False))
+        error = getattr(data, "error", None)
+        processed = getattr(data, "processed", 0)
+        total = getattr(data, "total", 0)
+
+        if running:
+            status = "running"
+        elif error:
+            status = "failed"
+        elif total > 0 and processed >= total:
+            status = "completed"
+        else:
+            status = "idle"
+
+        return {
+            "status": status,
+            "current_source": getattr(data, "current_source", None),
+            "processed": processed,
+            "total": total,
+            "seeded_count": getattr(data, "seeded_count", 0),
+            "skipped_count": getattr(data, "skipped_count", 0),
+            "error": error,
+        }
 
 
 # endregion

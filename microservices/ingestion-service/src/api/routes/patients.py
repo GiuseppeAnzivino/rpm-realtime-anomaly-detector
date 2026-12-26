@@ -4,9 +4,9 @@
     Independence: Delegates the logic to the patient service; errors are translated by the exception handlers.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Third party
 from fastapi import APIRouter, Depends, status
@@ -18,11 +18,12 @@ from api.schemas import CreatePatientRequest, PatientResponse
 # Business layer
 from business.services import PatientService
 
-#endregion
+# endregion
 
 router = APIRouter(prefix="/patients", tags=["patients"])
 
-#region Routes
+# region Creation Routes
+
 
 @router.post("", response_model=PatientResponse, status_code=status.HTTP_201_CREATED)
 def create_patient(
@@ -33,14 +34,17 @@ def create_patient(
 
     Args:
         body: Record, signals and label of the new patient.
-        service: Patient service.
+        service: Patient service resolved via dependency injection.
 
     Returns:
         The created patient, in IDLE state.
     """
     patient = service.create_patient(body.record, body.signals, body.label)
-    return PatientResponse.from_patient(patient)
+    return PatientResponse.model_validate(patient)
 
+# endregion
+
+# region Listing Routes
 
 @router.get("", response_model=list[PatientResponse], status_code=status.HTTP_200_OK)
 def list_patients(
@@ -49,12 +53,15 @@ def list_patients(
     """List all registered patients.
 
     Args:
-        service: Patient service.
+        service: Patient service resolved via dependency injection.
 
     Returns:
         List of registered patients.
     """
-    patients = service.list_patients()
-    return [PatientResponse.from_patient(patient) for patient in patients]
+    patients = list(service.list_patients())
+    items = [PatientResponse.model_validate(patient) for patient in patients]
+    return items
 
-#endregion
+
+
+# endregion

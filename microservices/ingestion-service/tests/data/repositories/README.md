@@ -11,8 +11,10 @@
 | `test_list_by_dataset_returns_only_matching_records_sorted` | Verify filtering by dataset_code and ordering by record_id. |
 | `test_list_all_orders_by_dataset_then_record_id` | Verify full catalog listing orders deterministically across datasets. |
 | `test_get_by_dataset_and_record_handles_hit_and_miss` | Verify exact lookup returns matching row or None when absent. |
-| `test_upsert_many_updates_existing_record_without_duplicating` | Verify re-upserting an existing (dataset_code, record_id) updates metadata in place. |
+| `test_get_by_record_id_handles_hit_miss_and_deterministic_tie_break` | Verify record_id lookup returns None when absent and breaks ties by dataset_code. |
 | `test_upsert_many_with_empty_input_is_a_no_op` | Verify empty batch returns zero and leaves table untouched. |
+| `test_upsert_many_compiles_postgresql_on_conflict_do_update` | Verify upsert_many compiles PostgreSQL ON CONFLICT DO UPDATE and flushes. |
+| `test_upsert_many_wraps_db_errors_as_data_layer_error` | Verify upsert_many raises DataLayerError on SQLAlchemy failures without rolling back. |
 
 ### `test_init.py`
 
@@ -28,11 +30,13 @@
 | Test | Description |
 | --- | --- |
 | `test_assign_persists_assignment_with_timestamp` | Verify that assigning a clinician creates a persisted PatientAssignment. |
-| `test_assign_duplicate_pair_raises_duplicate_assignment_error_and_leaves_session_usable` | Verify that assigning the same clinician twice to a patient raises DuplicateAssignmentError. |
-| `test_assign_unknown_patient_raises_integrity_error` | Verify that assigning a clinician to a non-existent patient fails on FK. |
+| `test_assign_duplicate_pair_raises_duplicate_assignment_error_and_leaves_session_usable` | Verify that assigning the same clinician twice raises DuplicateAssignmentError and keeps session usable. |
+| `test_assign_unknown_patient_raises_data_layer_error_with_fk_enabled` | Verify that assigning a clinician to a non-existent patient wraps FK IntegrityError. |
+| `test_assign_wraps_sqlalchemy_error_as_data_layer_error` | Verify that unexpected SQLAlchemy errors during flush raise DataLayerError. |
 | `test_unassign_removes_existing_assignment_and_returns_true` | Verify that unassign deletes an existing assignment and returns True. |
 | `test_unassign_missing_assignment_returns_false` | Verify that unassign returns False when no assignment exists. |
-| `test_list_by_clinician_and_list_patient_ids_by_clinician` | Verify listing assignments and patient IDs scoped to a single clinician. |
+| `test_unassign_wraps_sqlalchemy_error_as_data_layer_error` | Verify that database errors during unassign raise DataLayerError. |
+| `test_list_by_clinician_returns_assignments_scoped_to_clinician` | Verify listing assignments scoped to a single clinician in deterministic order. |
 | `test_list_by_patient_returns_all_assigned_clinicians` | Verify listing all assignments associated with a given patient. |
 
 ### `test_patient_repository.py`
@@ -46,12 +50,15 @@
 | `test_add_rejects_a_duplicate_label_ignoring_case` | Verify that a label already in use is reported as DuplicatePatientError, whatever the capitalization. |
 | `test_failed_add_leaves_no_signals_behind` | Verify that the signals of a rejected patient are not stored. |
 | `test_duplicate_error_keeps_the_original_cause` | Verify that the database error stays available as the cause of the business error. |
-| `test_repository_stays_usable_after_a_failed_add` | Verify that the session is rolled back, so a later patient can still be stored. |
-| `test_add_reraises_other_integrity_errors` | Verify that a violation not related to the label is not reported as a duplicate. |
-| `test_repository_stays_usable_after_another_integrity_error` | Verify that the session is rolled back also when the violation is not a duplicate label. |
+| `test_repository_stays_usable_after_a_failed_add` | Verify that after caller rollback, a later patient can still be stored. |
+| `test_add_wraps_other_integrity_errors_as_data_layer_error` | Verify that a violation not related to the label is wrapped as DataLayerError. |
+| `test_add_with_none_label_raises_data_layer_error_not_duplicate` | Verify that a missing label does not trigger DuplicatePatientError. |
+| `test_add_wraps_sqlalchemy_error_as_data_layer_error` | Verify that generic SQLAlchemyError during flush is wrapped as DataLayerError. |
+| `test_repository_stays_usable_after_data_layer_error` | Verify that after caller rollback, a valid patient can still be stored. |
 | `test_get_by_id_returns_matching_patient_or_none` | Verify that get_by_id returns the stored patient and None for unknown IDs. |
 | `test_list_all_returns_empty_list_when_no_patients_exist` | Verify that list_all returns an empty list when no patients are stored. |
 | `test_list_all_returns_all_patients_in_deterministic_order` | Verify that list_all returns all persisted patients in deterministic order. |
+| `test_list_all_orders_by_registered_at_before_patient_id` | Verify deterministic ordering uses registered_at ascending first. |
 | `test_list_by_ids_returns_only_matching_patients` | Verify that list_by_ids filters by requested IDs and ignores unknown ones. |
 | `test_list_by_ids_returns_empty_list_for_empty_sequence` | Verify that list_by_ids returns [] when given an empty sequence. |
 

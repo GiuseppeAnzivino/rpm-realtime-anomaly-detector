@@ -7,20 +7,27 @@
 
 | Test | Description |
 | --- | --- |
-| `test_assign_clinician_creates_assignment_when_patient_exists_and_not_assigned` | Verify assign_clinician persists and returns the assignment on valid input. |
+| `test_assign_clinician_creates_assignment_when_patient_exists` | Verify assign_clinician persists and returns the assignment on valid input. |
 | `test_assign_clinician_raises_patient_not_found_when_patient_missing` | Verify assign_clinician raises PatientNotFoundError when patient does not exist. |
-| `test_assign_clinician_raises_duplicate_assignment_error` | Verify assign_clinician propagates DuplicateAssignmentError from repository. |
-| `test_unassign_clinician_delegates_to_repository` | Verify unassign_clinician delegates and returns repository result. |
-| `test_list_assignments_for_clinician_returns_assignments` | Verify list_assignments_for_clinician returns assignments for the clinician. |
-| `test_list_patients_for_clinician_fetches_patients_by_assigned_ids` | Verify list_patients_for_clinician resolves IDs first and loads matching patients. |
-| `test_list_patients_for_clinician_returns_empty_when_no_assignments` | Verify list_patients_for_clinician returns [] when clinician has no assignments. |
+| `test_assign_clinician_raises_duplicate_assignment_error` | Verify assign_clinician raises DuplicateAssignmentError on duplicate link. |
+| `test_unassign_clinician_removes_existing_and_returns_false_when_absent` | Verify unassign_clinician deletes an existing assignment and reports missing ones. |
+| `test_list_assignments_for_clinician_returns_assignments` | Verify list_assignments_for_clinician returns persisted assignments. |
+| `test_assign_clinician_rolls_back_when_commit_fails` | Verify assign_clinician rolls back and re-raises when commit fails. |
+| `test_assign_clinician_propagates_data_layer_error` | Verify assign_clinician propagates DataLayerError without committing. |
+| `test_unassign_clinician_rolls_back_when_commit_fails` | Verify unassign_clinician rolls back and re-raises when commit fails. |
 
-### `test_dataset_catalog.py`
+### `test_catalog_seed_service.py`
 
 | Test | Description |
 | --- | --- |
-| `test_fake_catalog_satisfies_the_protocol` | Verify that an object with list_records and get_record is a DatasetCatalog. |
-| `test_object_without_the_operations_is_not_a_catalog` | Verify that an unrelated object does not satisfy the protocol. |
+| `test_init_rejects_non_positive_batch_size` | Verify CatalogSeedService rejects batch_size less than 1. |
+| `test_seed_catalog_rejects_locked_concurrent_run` | Verify seed_catalog raises RuntimeError when _seed_lock is already held. |
+| `test_get_seed_status_returns_isolated_snapshot` | Verify mutating the snapshot from get_seed_status does not alter internal state. |
+| `test_seed_catalog_filters_existing_skips_errors_and_commits_batches` | Verify seed_catalog skips existing keys and unreadable headers, upserts batches, and commits. |
+| `test_seed_catalog_respects_commit_false` | Verify seed_catalog does not commit when commit is False. |
+| `test_seed_catalog_rolls_back_and_records_error_on_upsert_failure` | Verify persistence failures roll back, record error in progress, close session, and re-raise. |
+| `test_start_seed_runs_in_background_and_deduplicates_active_run` | Verify start_seed launches a background worker and ignores duplicate calls while running. |
+| `test_start_seed_records_error_when_no_records_discovered` | Verify start_seed records RuntimeError in progress when discovery returns empty. |
 
 ### `test_init.py`
 
@@ -39,36 +46,23 @@
 | `test_two_patients_can_share_record_and_signals` | Verify that two patients with different labels can use the same record and signals. |
 | `test_list_patients_returns_empty_list_when_none_exist` | Verify that listing patients with no persisted records returns an empty list. |
 | `test_list_patients_returns_all_registered_patients_in_order` | Verify that listing patients returns all persisted patients deterministically. |
-| `test_create_patient_unknown_record` | Verify that an unknown record raises and nothing is persisted. |
-| `test_create_patient_unreadable_record` | Verify that an unreadable record raises and nothing is persisted. |
+| `test_create_patient_unknown_record` | Verify that an unknown record raises DatasetRecordNotFoundError and nothing is persisted. |
 | `test_create_patient_signal_not_in_record` | Verify that a signal absent from the record is rejected and nothing is persisted. |
 | `test_create_patient_without_signals` | Verify that an empty selection is rejected. |
 | `test_create_patient_duplicate_signals` | Verify that a selection with repeated signals is rejected. |
+| `test_create_patient_blank_label_raises_invalid_signal_selection` | Verify that an empty or whitespace-only label is rejected. |
 | `test_create_patient_duplicate_label` | Verify that a label already used, ignoring case and spaces, raises DuplicatePatientError. |
+| `test_create_patient_rolls_back_on_commit_failure` | Verify that a failed commit rolls back the session and propagates the error. |
+| `test_create_patient_propagates_data_layer_error` | Verify that DataLayerError from the repository propagates without swallowing it. |
 
 ### `test_record_service.py`
 
 | Test | Description |
 | --- | --- |
-| `test_list_records_delegates_to_the_catalog` | Ensure the available records come straight from the catalog. |
-| `test_get_record_delegates_to_the_catalog` | Ensure a single record is requested from the catalog by its identifier. |
-| `test_get_record_propagates_catalog_errors` | Ensure catalog errors reach the caller unchanged. |
-| `test_initial_seed_status_is_idle` | Ensure a new service reports an idle seed with empty counters. |
-| `test_seed_progress_to_dict_exposes_every_field` | Ensure the snapshot serializes all fields for the API response. |
-| `test_seed_progress_snapshot_is_immutable` | Ensure a snapshot cannot be modified after it is handed out. |
-| `test_start_seed_without_seed_function_reports_an_error` | Ensure starting without a configured seed function reports an error status. |
-| `test_start_seed_returns_a_running_snapshot_immediately` | Ensure start returns right away with a running status while the seed is still busy. |
-| `test_start_seed_while_running_does_not_start_a_second_run` | Ensure a second start during a run returns the current status without a new run. |
-| `test_seed_is_called_with_a_progress_callback` | Ensure the seed function receives the progress callback as a keyword argument. |
-| `test_progress_reported_by_the_seed_is_visible_while_running` | Ensure counters reported during the run are exposed by the running status. |
-| `test_partial_progress_keeps_the_previous_values` | Ensure omitted counters keep the value of the previous report. |
-| `test_progress_values_of_the_wrong_type_are_ignored` | Ensure values with an unexpected type do not alter the progress. |
-| `test_a_snapshot_already_handed_out_is_not_changed_by_later_progress` | Ensure a snapshot taken before a progress update keeps its original values. |
-| `test_completed_seed_reports_final_counters` | Ensure a finished run reports the returned count and aligned totals. |
-| `test_completed_seed_keeps_the_reported_count_when_nothing_is_returned` | Ensure the last reported seeded count is used when the seed returns no integer. |
-| `test_seed_can_be_started_again_after_completion` | Ensure a finished run does not prevent a new one. |
-| `test_failed_seed_reports_the_error_and_keeps_the_progress` | Ensure a failure is captured in the status together with the last progress. |
-| `test_seed_can_be_started_again_after_an_error` | Ensure a failed run can be retried and the error is cleared on success. |
-| `test_seed_without_progress_parameter_fails_instead_of_running_twice` | Ensure a seed that cannot take the callback reports an error and is never run silently. |
+| `test_list_records_maps_rows_to_domain_records` | Verify list_records converts persisted rows with dict and object signals. |
+| `test_get_record_returns_domain_record_when_present` | Verify get_record returns a mapped DatasetRecord for an existing identifier. |
+| `test_get_record_raises_not_found_when_missing` | Verify get_record raises DatasetRecordNotFoundError when the record does not exist. |
+| `test_seed_methods_return_unconfigured_progress_when_seed_service_is_none` | Verify start_seed and get_seed_status report unconfigured state without a seed service. |
+| `test_seed_methods_delegate_to_seed_service` | Verify start_seed and get_seed_status forward arguments and return snapshots. |
 
 <!-- AUTO-GENERATED:END -->
