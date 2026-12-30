@@ -1,8 +1,9 @@
 """TEST SUITE (UNIT TESTS)
     Description: Tests of the API dependencies.
     Responsibility: Verifies that the session is taken from the factory, rolled back on failure,
-    and closed; that seed_service comes from state (or None when absent); and that record,
-    patient, and assignment services are built bound to the request session.
+    and closed; that seed_service comes from state (or None when absent); that ingestion_service
+    comes from state or raises RuntimeError; and that record, patient, and assignment services
+    are built bound to the request session.
     Independence: A fake request with an application state, in-memory database.
 """
 
@@ -20,6 +21,7 @@ from sqlalchemy.orm import Session
 # Api layer
 from api.dependencies import (
     get_assignment_service,
+    get_ingestion_service,
     get_patient_service,
     get_record_service,
     get_seed_service,
@@ -40,12 +42,19 @@ def fixture_seed_service():
     return SimpleNamespace(name="seed_service")
 
 
+@pytest.fixture(name="ingestion_service")
+def fixture_ingestion_service():
+    """Provide a fake ingestion service instance."""
+    return SimpleNamespace(name="ingestion_service")
+
+
 @pytest.fixture(name="fake_request")
-def fixture_fake_request(api_session_factory, seed_service):
+def fixture_fake_request(api_session_factory, seed_service, ingestion_service):
     """Provide an object that looks like a request whose application state is configured."""
     state = SimpleNamespace(
         session_factory=api_session_factory,
         seed_service=seed_service,
+        ingestion_service=ingestion_service,
     )
     return SimpleNamespace(app=SimpleNamespace(state=state))
 
@@ -92,6 +101,24 @@ def test_get_seed_service_returns_state_service_or_none(fake_request, seed_servi
 
     empty_request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
     assert get_seed_service(empty_request) is None
+
+
+def test_get_ingestion_service_returns_state_service_or_raises(
+    fake_request,
+    ingestion_service,
+):
+    """Verify get_ingestion_service reads state.ingestion_service or raises RuntimeError."""
+    assert get_ingestion_service(fake_request) is ingestion_service
+
+    missing_request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
+    with pytest.raises(RuntimeError, match="IngestionService is not configured"):
+        get_ingestion_service(missing_request)
+
+    none_request = SimpleNamespace(
+        app=SimpleNamespace(state=SimpleNamespace(ingestion_service=None))
+    )
+    with pytest.raises(RuntimeError, match="IngestionService is not configured"):
+        get_ingestion_service(none_request)
 
 
 def test_get_record_service_builds_the_service_with_session_and_seed_service(

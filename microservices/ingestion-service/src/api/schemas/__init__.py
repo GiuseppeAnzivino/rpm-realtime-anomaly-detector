@@ -1,6 +1,6 @@
 """API LAYER (SCHEMAS PACKAGE)
     Description: Request and response bodies of the Ingestion-Service API.
-    Responsibility: Re-exports the assignment, patient, and dataset record schemas.
+    Responsibility: Re-exports the assignment, ingestion, patient, and dataset record schemas.
     Independence: Depends only on Pydantic.
 """
 
@@ -14,6 +14,12 @@ from api.schemas.assignment import (
     ClinicianAssignmentListResponse,
     PatientAssignmentResponse,
 )
+from api.schemas.ingestion import (
+    BufferStatusResponse,
+    IngestionStartRequest,
+    ReplayStatusResponse,
+    StreamWindowMessage,
+)
 from api.schemas.patients import CreatePatientRequest, PatientResponse
 from api.schemas.records import (
     DatasetRecordResponse,
@@ -25,11 +31,15 @@ from api.schemas.records import (
 
 __all__ = [
     "AssignClinicianRequest",
+    "BufferStatusResponse",
     "ClinicianAssignmentListResponse",
     "CreatePatientRequest",
     "DatasetRecordResponse",
+    "IngestionStartRequest",
     "PatientAssignmentResponse",
     "PatientResponse",
+    "ReplayStatusResponse",
     "SeedProgressResponse",
     "SignalInfoResponse",
+    "StreamWindowMessage",
 ]

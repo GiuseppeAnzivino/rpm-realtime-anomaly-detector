@@ -1,7 +1,7 @@
-"""TEST SUITE (UNIT TESTS)
+"""TEST SUITE (INTEGRATION TESTS)
     Description: Tests of the exception handlers.
     Responsibility: Verifies the HTTP status and message of every application exception raised by the endpoints.
-    Independence: Application with in-memory database and overridden service for unreadable records.
+    Independence: Application with in-memory database and overridden services for domain errors.
 """
 
 from __future__ import annotations  # Defer type annotation evaluation

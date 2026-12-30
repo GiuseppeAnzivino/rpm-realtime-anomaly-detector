@@ -10,7 +10,7 @@ from __future__ import annotations  # Defer type annotation evaluation
 
 # Api layer
 import api.schemas as package
-from api.schemas import assignment, patients, records
+from api.schemas import assignment, ingestion, patients, records
 
 # endregion
 
@@ -21,13 +21,17 @@ def test_all_lists_the_exported_names():
     """Verify that __all__ lists the exported schemas."""
     assert sorted(package.__all__) == [
         "AssignClinicianRequest",
+        "BufferStatusResponse",
         "ClinicianAssignmentListResponse",
         "CreatePatientRequest",
         "DatasetRecordResponse",
+        "IngestionStartRequest",
         "PatientAssignmentResponse",
         "PatientResponse",
+        "ReplayStatusResponse",
         "SeedProgressResponse",
         "SignalInfoResponse",
+        "StreamWindowMessage",
     ]
 
 
@@ -44,6 +48,10 @@ def test_exports_are_the_module_classes():
     assert package.DatasetRecordResponse is records.DatasetRecordResponse
     assert package.SeedProgressResponse is records.SeedProgressResponse
     assert package.SignalInfoResponse is records.SignalInfoResponse
+    assert package.BufferStatusResponse is ingestion.BufferStatusResponse
+    assert package.IngestionStartRequest is ingestion.IngestionStartRequest
+    assert package.ReplayStatusResponse is ingestion.ReplayStatusResponse
+    assert package.StreamWindowMessage is ingestion.StreamWindowMessage
 
 
 # endregion

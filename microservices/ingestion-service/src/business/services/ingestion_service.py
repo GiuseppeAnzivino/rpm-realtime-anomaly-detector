@@ -341,11 +341,27 @@ class IngestionService:
     # region Helpers
 
     def _is_running(self, patient_id: uuid.UUID) -> bool:
+        """Check whether a background replay task is currently active for a patient.
+
+        Args:
+            patient_id: Target simulated patient identifier.
+
+        Returns:
+            True if a task exists and has not finished yet, False otherwise.
+        """
         with self._state_lock:
             task = self._tasks.get(patient_id)
             return task is not None and not task.done()
 
     def _status_locked(self, patient_id: uuid.UUID) -> ReplayStatus:
+        """Build a ReplayStatus snapshot assuming `_state_lock` is already held.
+
+        Args:
+            patient_id: Target simulated patient identifier.
+
+        Returns:
+            ReplayStatus reflecting the current task, emitted counter, and buffer state.
+        """
         task = self._tasks.get(patient_id)
         running = task is not None and not task.done()
         buffer = self._buffers.get(patient_id)
@@ -357,6 +373,17 @@ class IngestionService:
         )
 
     def _require_buffer(self, patient_id: uuid.UUID) -> StreamBuffer:
+        """Retrieve the prepared StreamBuffer for a patient or raise if missing.
+
+        Args:
+            patient_id: Target simulated patient identifier.
+
+        Returns:
+            The active StreamBuffer registered for patient_id.
+
+        Raises:
+            StreamStateError: If no buffer has been prepared for patient_id.
+        """
         with self._state_lock:
             buffer = self._buffers.get(patient_id)
         if buffer is None:
@@ -364,6 +391,14 @@ class IngestionService:
         return buffer
 
     def _topic_for(self, patient_id: uuid.UUID) -> str:
+        """Return the Pub/Sub topic name for a patient, falling back to the default format.
+
+        Args:
+            patient_id: Target simulated patient identifier.
+
+        Returns:
+            Topic string used to publish and subscribe signal windows.
+        """
         with self._state_lock:
             return self._topics.get(patient_id, f"patient:{patient_id}:signals")
 
@@ -373,6 +408,16 @@ class IngestionService:
         patient_id: uuid.UUID,
         clinician_id: uuid.UUID | None,
     ) -> None:
+        """Verify that a clinician is assigned to a patient when clinician_id is provided.
+
+        Args:
+            session: Active SQLAlchemy session used to query assignments.
+            patient_id: Target simulated patient identifier.
+            clinician_id: Optional clinician identifier to validate.
+
+        Raises:
+            StreamMetadataError: If clinician_id is not assigned to patient_id.
+        """
         if clinician_id is None:
             return
         if not PatientAssignmentRepository(session).exists(patient_id, clinician_id):
@@ -382,6 +427,15 @@ class IngestionService:
 
     @staticmethod
     def _normalize_optional_str(value: object, *, lower: bool = False) -> str | None:
+        """Trim and optionally lowercase a value if it is a non-empty string.
+
+        Args:
+            value: Candidate value to normalize.
+            lower: If True, converts the trimmed string to lowercase.
+
+        Returns:
+            Normalized string, or None if missing, non-string, or blank.
+        """
         if not isinstance(value, str):
             return None
         cleaned = value.strip()
@@ -391,6 +445,14 @@ class IngestionService:
 
     @classmethod
     def _map_dataset_to_code(cls, value: object) -> str | None:
+        """Map a dataset source label or code to its canonical PhysioNet directory code.
+
+        Args:
+            value: Raw dataset name or code.
+
+        Returns:
+            Canonical dataset code, or None if the input cannot be normalized.
+        """
         normalized = cls._normalize_optional_str(value, lower=True)
         if not normalized:
             return None
@@ -398,6 +460,14 @@ class IngestionService:
 
     @staticmethod
     def _extract_channels(raw_signals: Iterable[Any] | None) -> tuple[str, ...]:
+        """Extract ordered channel code strings from ORM entities, dicts, or primitives.
+
+        Args:
+            raw_signals: Iterable of signal descriptors, or None.
+
+        Returns:
+            Tuple of non-empty trimmed channel names.
+        """
         if not raw_signals:
             return ()
         channels: list[str] = []
@@ -433,6 +503,22 @@ class IngestionService:
         patient_id: uuid.UUID,
         clinician_id: uuid.UUID | None,
     ) -> tuple[str, str, float, tuple[str, ...]]:
+        """Resolve dataset code, record ID, sample rate, and channels for a patient.
+
+        Checks the patient record first and falls back to the catalog repository when
+        metadata is missing or incomplete.
+
+        Args:
+            patient_id: Target simulated patient identifier.
+            clinician_id: Optional clinician identifier for assignment enforcement.
+
+        Returns:
+            Tuple of (dataset_code, record_id, sample_rate_hz, channels).
+
+        Raises:
+            PatientNotFoundError: If no patient exists with patient_id.
+            StreamMetadataError: If assignment fails or required metadata is missing/invalid.
+        """
         with self._session_factory() as session:
             patient = PatientRepository(session).get_by_id(patient_id)
             if patient is None:
