@@ -10,7 +10,7 @@ from __future__ import annotations  # Defer type annotation evaluation
 
 # Integration models
 import integration.models as package
-from integration.models import header_fetch, physionet_sources
+from integration.models import header_fetch, physionet_sources, stream_payload
 
 # endregion
 
@@ -19,13 +19,16 @@ from integration.models import header_fetch, physionet_sources
 
 def test_all_lists_the_exported_names():
     """Verify that __all__ lists the expected public integration model exports."""
-    assert set(package.__all__) == {
+    expected = [
         "DEFAULT_SOURCES",
         "DatasetSourceConfig",
-        "DiscoveredRecord",
+        "FetchedSignalPayload",
         "HeaderFetchResult",
+        "DiscoveredRecord",
         "is_excluded_record",
-    }
+    ]
+    assert len(package.__all__) == len(expected)
+    assert set(package.__all__) == set(expected)
 
 
 def test_exports_are_the_module_symbols():
@@ -35,6 +38,7 @@ def test_exports_are_the_module_symbols():
     assert package.DatasetSourceConfig is physionet_sources.DatasetSourceConfig
     assert package.DiscoveredRecord is physionet_sources.DiscoveredRecord
     assert package.is_excluded_record is physionet_sources.is_excluded_record
+    assert package.FetchedSignalPayload is stream_payload.FetchedSignalPayload
 
 
 # endregion
