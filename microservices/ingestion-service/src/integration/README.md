@@ -17,4 +17,15 @@
 | `PhysioNetClient._call_with_retry` | Execute a callable with exponential backoff and jitter on retryable errors. |
 | `PhysioNetClient._extract_signals` | Convert WFDB header signal names and units into SignalInfo tuples. |
 
+### `physionet_streamer.py`
+
+| Function / Method | Description |
+| --- | --- |
+| `PhysioNetStreamer.__init__` | Initialize the streamer with retry and backoff parameters. |
+| `PhysioNetStreamer.fetch_signals` | Fetch WFDB signal arrays and sampling metadata for replay. |
+| `PhysioNetStreamer._select_channels` | Filter and reorder signal columns to match the requested channel names. |
+| `PhysioNetStreamer._map_fetch_error` | Map a raw WFDB/network exception to an application ingestion or dataset error. |
+| `PhysioNetStreamer._is_retryable_error` | Determine whether a WFDB or transport error warrants a retry attempt. |
+| `PhysioNetStreamer._call_with_retry` | Execute a callable with exponential backoff and jitter on retryable errors. |
+
 <!-- AUTO-GENERATED:END -->

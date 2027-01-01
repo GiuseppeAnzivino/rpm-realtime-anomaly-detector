@@ -24,4 +24,15 @@
 | `test_is_excluded_record_allows_valid_mitdb_record` | Verify is_excluded_record returns False for valid records in non-BIDMC sources. |
 | `test_models_are_immutable` | Verify DatasetSourceConfig and DiscoveredRecord cannot be mutated. |
 
+### `test_stream_payload.py`
+
+| Test | Description |
+| --- | --- |
+| `test_fetched_signal_payload_creates_valid_instance` | Verify FetchedSignalPayload stores valid metadata, 2D signals, and stays frozen. |
+| `test_fetched_signal_payload_rejects_blank_record_id` | Verify blank or whitespace-only record_id raises ValueError. |
+| `test_fetched_signal_payload_rejects_blank_pn_dir` | Verify blank or whitespace-only pn_dir raises ValueError. |
+| `test_fetched_signal_payload_rejects_non_positive_sample_rate` | Verify non-positive sample_rate_hz raises ValueError. |
+| `test_fetched_signal_payload_rejects_non_2d_signals` | Verify arrays that are not 2D raise ValueError. |
+| `test_fetched_signal_payload_rejects_mismatched_channel_names` | Verify channel_names length mismatch against signals columns raises ValueError. |
+
 <!-- AUTO-GENERATED:END -->

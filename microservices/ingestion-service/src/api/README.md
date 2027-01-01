@@ -9,6 +9,7 @@
 | --- | --- |
 | `get_session` | Provide a database session bound to the request lifecycle. |
 | `get_seed_service` | Provide the application-scoped catalog seed service if configured. |
+| `get_ingestion_service` | Provide the application-scoped ingestion service. |
 | `get_record_service` | Provide a record service bound to the request session. |
 | `get_patient_service` | Provide a patient service bound to the request session. |
 | `get_assignment_service` | Provide an assignment service bound to the request session. |

@@ -12,12 +12,40 @@
 | `test_unassign_clinician_from_patient_returns_204` | Verify DELETE /assignments/patients/{patient_id}/clinicians/{clinician_id} returns 204. |
 | `test_list_assignments_for_clinician_returns_200_and_list` | Verify GET /assignments/clinicians/{clinician_id} returns serialized assignments. |
 
+### `test_ingestion.py`
+
+| Test | Description |
+| --- | --- |
+| `test_map_dataset_to_code_and_extract_channels` | Verify dataset mapping and channel extraction across dicts, strings, and empty inputs. |
+| `test_prepare_buffer_creates_caches_and_reuses_unless_reload` | Verify prepare_buffer caches StreamBuffer and recreates it only when reload=True. |
+| `test_prepare_buffer_raises_patient_not_found` | Verify PatientNotFoundError is raised when the patient does not exist. |
+| `test_prepare_buffer_enforces_assignment_and_raises_metadata_error` | Verify StreamMetadataError when clinician is not assigned to the patient. |
+| `test_prepare_buffer_applies_catalog_fallback_and_normalizes_pn_dir` | Verify missing metadata falls back to CatalogRepository and pn_dir is normalized. |
+| `test_prepare_buffer_rejects_incomplete_or_invalid_metadata` | Verify StreamMetadataError when metadata is incomplete/invalid and catalog has no match. |
+| `test_subscribe_verifies_assignment_and_unsubscribe_detaches` | Verify subscribe checks clinician assignment, binds to topic, and unsubscribe closes handle. |
+| `test_step_replay_publishes_window_and_handles_missing_or_exhausted` | Verify step_replay requires a buffer, fans out windows, and returns (None, 0) at end. |
+| `test_replay_async_emits_windows_and_updates_emitted_count` | Verify replay_async emits up to max_windows and updates emitted_windows. |
+| `test_buffer_status_returns_snapshot_or_raises_stream_state_error` | Verify buffer_status raises StreamStateError if unprepared and returns snapshot once ready. |
+| `test_start_get_status_and_stop_replay_lifecycle` | Verify start_replay launches a task, is idempotent while running, and stop_replay cancels it. |
+| `test_stop_replay_is_safe_when_no_task_running` | Verify stop_replay returns a non-running ReplayStatus when no background task exists. |
+
 ### `test_init.py`
 
 | Test | Description |
 | --- | --- |
 | `test_all_lists_the_exported_names` | Verify that __all__ lists the exported routers. |
 | `test_exports_are_the_module_routers` | Verify that the re-exported routers are the ones defined in the modules. |
+
+### `test_internal.py`
+
+| Test | Description |
+| --- | --- |
+| `test_stream_rejects_missing_or_invalid_internal_key` | Verify 401 when X-Internal-Key is missing, mismatched, or INTERNAL_API_KEY is unset. |
+| `test_stream_rejects_invalid_patient_uuid` | Verify malformed UUID path parameter returns 422. |
+| `test_stream_emits_ndjson_windows_polls_empty_and_unsubscribes` | Verify NDJSON formatting, StreamWindow/model_dump handling, sleep on None, and unsubscribe. |
+| `test_stream_stops_on_client_disconnect` | Verify generator exits immediately and unsubscribes when client disconnects. |
+| `test_stream_unsubscribes_on_unexpected_error` | Verify subscription is unsubscribed when an unexpected error occurs in the stream. |
+| `test_stream_direct_auth_failure` | Verify direct endpoint call raises 401 on invalid key before subscribing. |
 
 ### `test_patients.py`
 
