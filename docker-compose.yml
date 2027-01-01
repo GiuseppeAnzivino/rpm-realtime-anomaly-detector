@@ -86,6 +86,8 @@ services:
       context: ./microservices/ingestion-service
       dockerfile: Dockerfile
     container_name: rpm-ingestion-service
+    env_file:
+      - ./microservices/ingestion-service/.env
     environment:
       # Built from the shared credentials of the root .env and the database of this service
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rpm_user}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}@ingestion-postgres:5432/${INGESTION_POSTGRES_DB:-rpm_ingestion_db}

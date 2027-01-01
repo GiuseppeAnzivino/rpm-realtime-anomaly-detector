@@ -1,9 +1,9 @@
 """TEST SUITE (APPLICATION TESTS)
     Description: Tests of the Ingestion-Service entry point.
     Responsibility: Verifies that the application starts, wires session_factory, PhysioNetClient,
-    CatalogSeedService, and IngestionService without blocking network seeding, preserves injected
-    overrides, cancels active background tasks on shutdown, fails without DATABASE_URL, and answers
-    health/OpenAPI checks.
+    CatalogSeedService, and IngestionService without blocking network seeding, exposes public and
+    internal routes, preserves injected overrides, cancels active background tasks on shutdown,
+    fails without DATABASE_URL, and answers health/OpenAPI checks.
     Independence: Uses the FastAPI test client and monkeypatch, without external network services.
 """
 
@@ -50,7 +50,7 @@ def test_health_returns_ok():
 
 
 def test_routes_are_registered():
-    """Verify that the patient, record, and ingestion routes are exposed."""
+    """Verify that public patient, record, ingestion, and internal stream routes are exposed."""
     paths = TestClient(create_app()).get("/openapi.json").json()["paths"]
 
     assert "/api/ingestion/patients" in paths
@@ -58,6 +58,7 @@ def test_routes_are_registered():
     assert "/api/ingestion/ingestions/{patient_id}/start" in paths
     assert "/api/ingestion/ingestions/{patient_id}/stop" in paths
     assert "/api/ingestion/ingestions/{patient_id}/status" in paths
+    assert "/internal/streams/{patient_id}" in paths
 
 
 def test_startup_builds_dependencies_without_seeding(monkeypatch):
@@ -67,7 +68,7 @@ def test_startup_builds_dependencies_without_seeding(monkeypatch):
     seen_clients = []
     seen_sources = []
 
-    def fake_create_session_factory(database_url: str):
+    def fixture_create_session_factory(database_url: str):
         assert database_url == "sqlite://"
 
         def factory():
@@ -75,19 +76,19 @@ def test_startup_builds_dependencies_without_seeding(monkeypatch):
 
         return factory
 
-    def fake_seed_catalog(self, *args, **kwargs):
+    def fixture_seed_catalog(self, *args, **kwargs):
         nonlocal seed_calls
         seed_calls += 1
         return 0, SimpleNamespace()
 
-    def fake_start_seed(self, *args, **kwargs):
+    def fixture_start_seed(self, *args, **kwargs):
         nonlocal seed_calls
         seed_calls += 1
         return SimpleNamespace()
 
     original_seed_init = CatalogSeedService.__init__
 
-    def spy_seed_init(
+    def fixture_spy_seed_init(
         self,
         session_factory,
         client=None,
@@ -106,10 +107,10 @@ def test_startup_builds_dependencies_without_seeding(monkeypatch):
             batch_size=batch_size,
         )
 
-    monkeypatch.setattr(main_module, "create_session_factory", fake_create_session_factory)
-    monkeypatch.setattr(CatalogSeedService, "__init__", spy_seed_init)
-    monkeypatch.setattr(CatalogSeedService, "seed_catalog", fake_seed_catalog)
-    monkeypatch.setattr(CatalogSeedService, "start_seed", fake_start_seed)
+    monkeypatch.setattr(main_module, "create_session_factory", fixture_create_session_factory)
+    monkeypatch.setattr(CatalogSeedService, "__init__", fixture_spy_seed_init)
+    monkeypatch.setattr(CatalogSeedService, "seed_catalog", fixture_seed_catalog)
+    monkeypatch.setattr(CatalogSeedService, "start_seed", fixture_start_seed)
     monkeypatch.setenv("DATABASE_URL", "sqlite://")
 
     application = create_app()
@@ -129,12 +130,12 @@ def test_startup_preserves_injected_overrides(monkeypatch):
     """Verify that explicit session_factory, physionet_client, seed_service, and ingestion_service are kept."""
     seed_calls = 0
 
-    def fake_seed_catalog(self, *args, **kwargs):
+    def fixture_seed_catalog(self, *args, **kwargs):
         nonlocal seed_calls
         seed_calls += 1
         return 0, SimpleNamespace()
 
-    monkeypatch.setattr(CatalogSeedService, "seed_catalog", fake_seed_catalog)
+    monkeypatch.setattr(CatalogSeedService, "seed_catalog", fixture_seed_catalog)
 
     def custom_factory():
         return SimpleNamespace()
@@ -164,12 +165,7 @@ def test_startup_preserves_injected_overrides(monkeypatch):
 
 def test_shutdown_cancels_active_ingestion_tasks():
     """Verify that lifespan shutdown cancels any in-flight background ingestion tasks."""
-
-    class _TaskHolder:
-        def __init__(self) -> None:
-            self._tasks: dict[uuid.UUID, asyncio.Task] = {}
-
-    holder = _TaskHolder()
+    holder = SimpleNamespace(_tasks={})
     application = create_app(
         session_factory=lambda: SimpleNamespace(),
         seed_service=SimpleNamespace(),
@@ -179,19 +175,19 @@ def test_shutdown_cancels_active_ingestion_tasks():
 
     captured_task: dict[str, asyncio.Task] = {}
 
-    async def _run_lifespan_check():
+    async def fixture_run_lifespan_check():
         async with application.router.lifespan_context(application):
-            async def _worker():
+            async def fixture_worker():
                 await asyncio.sleep(60)
 
-            task = asyncio.create_task(_worker())
+            task = asyncio.create_task(fixture_worker())
             holder._tasks[uuid.uuid4()] = task
             captured_task["task"] = task
 
         assert captured_task["task"].cancelled() is True
         assert captured_task["task"].done() is True
 
-    asyncio.run(_run_lifespan_check())
+    asyncio.run(fixture_run_lifespan_check())
 
 
 def test_startup_fails_without_database_url(monkeypatch):

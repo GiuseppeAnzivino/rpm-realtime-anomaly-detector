@@ -13,7 +13,7 @@ from fastapi import APIRouter
 
 # Api layer
 import api.routes as package
-from api.routes import assignment, ingestion, patients, records
+from api.routes import assignment, ingestion, internal, patients, records
 
 # endregion
 
@@ -25,6 +25,7 @@ def test_all_lists_the_exported_names():
     assert sorted(package.__all__) == [
         "assignments_router",
         "ingestion_router",
+        "internal_router",
         "patients_router",
         "records_router",
         "router",
@@ -37,8 +38,12 @@ def test_exports_are_the_module_routers():
     assert package.router.prefix == "/api/ingestion"
     assert package.assignments_router is assignment.router
     assert package.ingestion_router is ingestion.router
+    assert package.internal_router is internal.router
     assert package.patients_router is patients.router
     assert package.records_router is records.router
+
+    included_prefixes = {getattr(route, "path", "") for route in package.router.routes}
+    assert all("/internal" not in path for path in included_prefixes)
 
 
 # endregion
