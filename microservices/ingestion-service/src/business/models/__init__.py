@@ -1,6 +1,6 @@
 """BUSINESS LAYER (MODELS PACKAGE)
     Description: Business models of the Ingestion-Service microservice.
-    Responsibility: Re-exports the value objects that describe the dataset records.
+    Responsibility: Re-exports the value objects that describe dataset records and streaming snapshots.
     Independence: Plain dataclasses, no dependency on other layers.
 """
 
@@ -10,7 +10,13 @@ from __future__ import annotations # Defer type annotation evaluation
 
 # Business layer
 from business.models.dataset import DatasetRecord, SignalInfo
+from business.models.stream_window import BufferStatus, StreamWindow
 
 #endregion
 
-__all__ = ["DatasetRecord", "SignalInfo"]
+__all__ = [
+    "BufferStatus",
+    "DatasetRecord",
+    "SignalInfo",
+    "StreamWindow",
+]

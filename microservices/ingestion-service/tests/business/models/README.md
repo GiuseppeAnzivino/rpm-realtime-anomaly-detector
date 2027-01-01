@@ -21,4 +21,14 @@
 | `test_all_lists_the_exported_names` | Verify that __all__ lists the exported value objects. |
 | `test_exports_are_the_module_classes` | Verify that the re-exported classes are the ones defined in the modules. |
 
+### `test_stream_window.py`
+
+| Test | Description |
+| --- | --- |
+| `test_stream_window_creates_instance_and_defaults_is_final` | Verify StreamWindow stores fields, preserves dtype/shape, and defaults is_final to False. |
+| `test_stream_window_supports_is_final_and_is_frozen` | Verify StreamWindow honors explicit is_final and rejects attribute mutation. |
+| `test_stream_window_metadata_and_array_reference` | Verify two StreamWindow instances sharing the same array keep matching metadata and values. |
+| `test_buffer_status_creates_instance_and_is_frozen` | Verify BufferStatus stores cursor metrics and rejects attribute mutation. |
+| `test_buffer_status_equality` | Verify BufferStatus uses value-based dataclass equality. |
+
 <!-- AUTO-GENERATED:END -->

@@ -1,7 +1,7 @@
 """API LAYER (DEPENDENCIES)
     Description: FastAPI dependencies of the Ingestion-Service routes.
-    Responsibility: Provides a database session per request, the catalog seed coordinator, the record service, the patient service, and the assignment service.
-    Independence: Reads the session factory and catalog seed service from the application state, set by the composition root.
+    Responsibility: Provides a database session per request, service coordinators, and domain services.
+    Independence: Reads the session factory and application-scoped services from app state.
 """
 
 from __future__ import annotations  # Defer type annotation evaluation
@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from business.services import (
     AssignmentService,
     CatalogSeedService,
+    IngestionService,
     PatientService,
     RecordService,
 )
@@ -68,6 +69,25 @@ def get_seed_service(request: Request) -> CatalogSeedService | None:
     if not hasattr(state, "seed_service"):
         return None
     return state.seed_service
+
+
+def get_ingestion_service(request: Request) -> IngestionService:
+    """Provide the application-scoped ingestion service.
+
+    Args:
+        request: Current request.
+
+    Returns:
+        The IngestionService stored in application state.
+
+    Raises:
+        RuntimeError: If the composition root has not configured ingestion_service.
+    """
+    state = request.app.state
+    service = getattr(state, "ingestion_service", None)
+    if service is None:
+        raise RuntimeError("IngestionService is not configured on application state.")
+    return service
 
 
 def get_record_service(

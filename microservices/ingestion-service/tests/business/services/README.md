@@ -29,6 +29,23 @@
 | `test_start_seed_runs_in_background_and_deduplicates_active_run` | Verify start_seed launches a background worker and ignores duplicate calls while running. |
 | `test_start_seed_records_error_when_no_records_discovered` | Verify start_seed records RuntimeError in progress when discovery returns empty. |
 
+### `test_ingestion_service.py`
+
+| Test | Description |
+| --- | --- |
+| `test_map_dataset_to_code_and_extract_channels` | Verify dataset mapping and channel extraction across dicts, ORM objects, and strings. |
+| `test_prepare_buffer_creates_caches_and_reuses_unless_reload` | Verify prepare_buffer caches StreamBuffer and recreates it only when reload=True. |
+| `test_prepare_buffer_raises_patient_not_found` | Verify PatientNotFoundError is raised when the patient does not exist. |
+| `test_prepare_buffer_enforces_assignment_and_raises_metadata_error` | Verify StreamMetadataError when clinician is not assigned to the patient. |
+| `test_prepare_buffer_applies_catalog_fallback_and_normalizes_pn_dir` | Verify missing metadata falls back to CatalogRepository and pn_dir is normalized. |
+| `test_prepare_buffer_rejects_incomplete_or_invalid_metadata` | Verify StreamMetadataError when metadata is incomplete/invalid and catalog has no fallback. |
+| `test_subscribe_verifies_assignment_and_unsubscribe_detaches` | Verify subscribe checks clinician assignment, binds to topic, and unsubscribe closes handle. |
+| `test_step_replay_publishes_window_and_handles_missing_or_exhausted` | Verify step_replay requires a buffer, fans out windows, and returns (None, 0) at end. |
+| `test_replay_async_emits_windows_and_updates_emitted_count` | Verify replay_async emits up to max_windows and updates emitted_windows. |
+| `test_buffer_status_returns_snapshot_or_raises_stream_state_error` | Verify buffer_status raises StreamStateError if unprepared and returns snapshot once ready. |
+| `test_start_get_status_and_stop_replay_lifecycle` | Verify start_replay launches a task, is idempotent while running, and stop_replay cancels it. |
+| `test_stop_replay_is_safe_when_no_task_running` | Verify stop_replay returns a non-running ReplayStatus when no background task exists. |
+
 ### `test_init.py`
 
 | Test | Description |

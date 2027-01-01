@@ -16,6 +16,14 @@ from exceptions.dataset_errors import (
     DatasetUnreadableError,
     InvalidSignalSelectionError,
 )
+from exceptions.ingestion_errors import (
+    IngestionError,
+    PubSubDeliveryError,
+    StreamMetadataError,
+    StreamStateError,
+    UpstreamFetchError,
+    UpstreamRateLimitError,
+)
 
 __all__ = [
     "DataLayerError",
@@ -26,4 +34,10 @@ __all__ = [
     "DatasetRecordNotFoundError",
     "DatasetUnreadableError",
     "InvalidSignalSelectionError",
+    "IngestionError",
+    "PubSubDeliveryError",
+    "StreamMetadataError",
+    "StreamStateError",
+    "UpstreamFetchError",
+    "UpstreamRateLimitError",
 ]

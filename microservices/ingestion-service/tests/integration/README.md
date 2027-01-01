@@ -30,4 +30,19 @@
 | `test_fetch_headers_collects_mixed_success_and_errors` | Verify fetch_headers preserves per-entry success and DatasetUnreadableError results. |
 | `test_extract_signals_handles_missing_and_none_units` | Verify _extract_signals tolerates missing attributes and None units. |
 
+### `test_physionet_streamer.py`
+
+| Test | Description |
+| --- | --- |
+| `test_init_rejects_negative_max_retries` | Verify PhysioNetStreamer rejects negative max_retries. |
+| `test_init_rejects_negative_retry_base_delay` | Verify PhysioNetStreamer rejects negative retry_base_delay_s. |
+| `test_fetch_signals_rejects_invalid_identifiers_and_bounds` | Verify fetch_signals validates record identifiers and sample slice bounds. |
+| `test_call_with_retry_retries_transient_errors_and_succeeds` | Verify _call_with_retry retries retryable errors with backoff before succeeding. |
+| `test_call_with_retry_does_not_retry_non_retryable_error` | Verify _call_with_retry immediately re-raises non-retryable exceptions. |
+| `test_call_with_retry_exhausts_retries_on_persistent_os_error` | Verify _call_with_retry re-raises OSError after max_retries attempts. |
+| `test_fetch_signals_returns_payload_and_normalizes_1d_signals` | Verify fetch_signals converts 1D arrays to (N, 1) float32 and normalizes channel names. |
+| `test_fetch_signals_selects_and_reorders_channels_case_insensitively` | Verify fetch_signals slices and reorders columns to match requested channels. |
+| `test_fetch_signals_raises_invalid_signal_selection` | Verify fetch_signals raises InvalidSignalSelectionError for unknown channel names. |
+| `test_fetch_signals_maps_wfdb_errors_to_domain_exceptions` | Verify fetch_signals maps WFDB errors to application exceptions and preserves __cause__. |
+
 <!-- AUTO-GENERATED:END -->

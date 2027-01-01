@@ -15,6 +15,17 @@
 | `test_clinician_assignment_list_response_from_attributes_and_empty` | Verify ClinicianAssignmentListResponse handles multiple items, dicts, and empty lists. |
 | `test_clinician_assignment_list_response_rejects_malformed_item` | Verify ClinicianAssignmentListResponse rejects assignment entries missing fields. |
 
+### `test_ingestion.py`
+
+| Test | Description |
+| --- | --- |
+| `test_ingestion_start_request_defaults_and_custom_values` | Verify default values and explicit overrides for IngestionStartRequest. |
+| `test_ingestion_start_request_rejects_invalid_constraints` | Verify ValidationError is raised for out-of-range or malformed request fields. |
+| `test_buffer_status_response_from_domain_dataclass` | Verify BufferStatusResponse serializes BufferStatus via from_attributes. |
+| `test_replay_status_response_with_and_without_buffer` | Verify ReplayStatusResponse handles both None and nested BufferStatus snapshots. |
+| `test_stream_window_message_from_domain_with_numpy_array` | Verify StreamWindowMessage.from_domain converts numpy signal arrays to lists. |
+| `test_stream_window_message_from_domain_with_nested_lists_and_final_flag` | Verify StreamWindowMessage.from_domain preserves nested lists and is_final flag. |
+
 ### `test_init.py`
 
 | Test | Description |

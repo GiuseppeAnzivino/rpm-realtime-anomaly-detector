@@ -23,6 +23,16 @@
 | `test_errors_preserve_message_and_cause_chain` | Verify that messages, args and exception chaining survive re-raising. |
 | `test_errors_support_multiple_args_and_pickling` | Verify that errors keep multiple arguments and round-trip through pickle. |
 
+### `test_ingestion_errors.py`
+
+| Test | Description |
+| --- | --- |
+| `test_ingestion_error_inherits_from_exception` | Verify IngestionError is a standard Exception preserving message and args. |
+| `test_exception_hierarchy_and_inheritance` | Verify each ingestion error subclass matches its expected inheritance chain. |
+| `test_exceptions_can_be_caught_as_ingestion_error` | Verify all ingestion errors are catchable via IngestionError. |
+| `test_upstream_rate_limit_error_is_catchable_as_upstream_fetch_error` | Verify UpstreamRateLimitError is a specialized UpstreamFetchError. |
+| `test_exception_chaining_preserves_cause` | Verify explicit exception chaining preserves __cause__. |
+
 ### `test_init.py`
 
 | Test | Description |
@@ -30,5 +40,6 @@
 | `test_package_exports_exactly_the_application_errors` | Verify that the public interface lists every error and nothing else. |
 | `test_data_layer_errors_are_reexported` | Verify that the package exposes the very classes defined in data_layer_errors. |
 | `test_dataset_errors_are_reexported` | Verify that the package exposes the very classes defined in dataset_errors. |
+| `test_ingestion_errors_are_reexported` | Verify that the package exposes the very classes defined in ingestion_errors. |
 
 <!-- AUTO-GENERATED:END -->

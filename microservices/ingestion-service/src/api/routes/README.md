@@ -11,6 +11,22 @@
 | `unassign_clinician_from_patient` | Remove an existing clinician-to-patient assignment. |
 | `list_assignments_for_clinician` | List assignments for a given clinician. |
 
+### `ingestion.py`
+
+| Function / Method | Description |
+| --- | --- |
+| `start_replay` | Prepare the signal buffer if needed and start background replay. |
+| `stop_replay` | Stop an active background replay task for a patient. |
+| `get_replay_status` | Return the current replay task and buffer status for a patient. |
+
+### `internal.py`
+
+| Function / Method | Description |
+| --- | --- |
+| `_verify_internal_key` | Validate the shared service-to-service key using constant-time comparison. |
+| `_serialize_window` | Convert a replay window snapshot into a JSON-serializable structure. |
+| `stream_patient_windows` | Stream replay windows for a patient as newline-delimited JSON (NDJSON). |
+
 ### `patients.py`
 
 | Function / Method | Description |

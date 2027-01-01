@@ -8,9 +8,10 @@
 | Test | Description |
 | --- | --- |
 | `test_health_returns_ok` | Verify that the health endpoint answers 200 with the status payload. |
-| `test_routes_are_registered` | Verify that the patient and record routes are exposed. |
-| `test_startup_builds_dependencies_without_seeding` | Verify that startup creates session_factory, PhysioNetClient, and CatalogSeedService. |
-| `test_startup_preserves_injected_overrides` | Verify that explicit session_factory, physionet_client, and seed_service are kept. |
+| `test_routes_are_registered` | Verify that public patient, record, ingestion, and internal stream routes are exposed. |
+| `test_startup_builds_dependencies_without_seeding` | Verify that startup creates session_factory, PhysioNetClient, CatalogSeedService, and IngestionService. |
+| `test_startup_preserves_injected_overrides` | Verify that explicit session_factory, physionet_client, seed_service, and ingestion_service are kept. |
+| `test_shutdown_cancels_active_ingestion_tasks` | Verify that lifespan shutdown cancels any in-flight background ingestion tasks. |
 | `test_startup_fails_without_database_url` | Verify that startup fails when DATABASE_URL is not set. |
 
 ### `test_time_utils.py`

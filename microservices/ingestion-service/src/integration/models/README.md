@@ -18,4 +18,10 @@
 | `DatasetSourceConfig.is_excluded_bidmc_record` | Return True for BIDMC numeric companion records excluded from the catalog. |
 | `is_excluded_record` | Return True for records excluded by source-specific rules. |
 
+### `stream_payload.py`
+
+| Function / Method | Description |
+| --- | --- |
+| `FetchedSignalPayload.__post_init__` | Validate basic signal array and metadata invariants. |
+
 <!-- AUTO-GENERATED:END -->

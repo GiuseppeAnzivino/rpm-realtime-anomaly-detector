@@ -1,6 +1,6 @@
 """API LAYER (EXCEPTION HANDLERS)
     Description: Translation of the application exceptions into HTTP responses.
-    Responsibility: Maps record not found and patient not found to 404, unreadable record to 503, invalid signal selection to 422, duplicate label or assignment to 409, and data layer errors to 500, without exposing internal details.
+    Responsibility: Maps domain, catalog, data-layer, and ingestion exceptions to HTTP status codes without leaking internal details.
     Independence: Depends only on FastAPI and on the application exceptions.
 """
 
@@ -19,8 +19,14 @@ from exceptions import (
     DatasetUnreadableError,
     DuplicateAssignmentError,
     DuplicatePatientError,
+    IngestionError,
     InvalidSignalSelectionError,
     PatientNotFoundError,
+    PubSubDeliveryError,
+    StreamMetadataError,
+    StreamStateError,
+    UpstreamFetchError,
+    UpstreamRateLimitError,
 )
 
 # endregion
@@ -55,8 +61,14 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(PatientNotFoundError, _build_handler(404, "Patient not found"))
     app.add_exception_handler(DatasetUnreadableError, _build_handler(503, "Dataset record unavailable"))
     app.add_exception_handler(InvalidSignalSelectionError, _build_handler(422))
+    app.add_exception_handler(StreamMetadataError, _build_handler(422))
     app.add_exception_handler(DuplicateAssignmentError, _build_handler(409, "This patient is already assigned to the selected clinician"))
     app.add_exception_handler(DuplicatePatientError, _build_handler(409, "A patient with this label already exists"))
+    app.add_exception_handler(StreamStateError, _build_handler(409))
+    app.add_exception_handler(UpstreamRateLimitError, _build_handler(429, "Upstream signal provider rate limit reached"))
+    app.add_exception_handler(UpstreamFetchError, _build_handler(502, "Failed to fetch upstream signal data"))
+    app.add_exception_handler(PubSubDeliveryError, _build_handler(503, "Signal pub/sub delivery unavailable"))
+    app.add_exception_handler(IngestionError, _build_handler(500, "Ingestion operation failed"))
     app.add_exception_handler(DataLayerError, _build_handler(500, "Database operation failed"))
 
 # endregion

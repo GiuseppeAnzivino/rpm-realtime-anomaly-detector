@@ -26,6 +26,30 @@
 | `CatalogSeedService._upsert_results` | Map valid fetch results into DTOs and flush them in batches. |
 | `CatalogSeedService._flush_batch` | Persist a batch of DTO rows and update the known-keys cache. |
 
+### `ingestion_service.py`
+
+| Function / Method | Description |
+| --- | --- |
+| `IngestionService.__init__` | Initialize the ingestion service. |
+| `IngestionService.prepare_buffer` | Fetch raw signals and create or reuse an in-memory StreamBuffer. |
+| `IngestionService.subscribe` | Subscribe a consumer to the patient's Pub/Sub signal topic. |
+| `IngestionService.unsubscribe` | Detach and close a subscriber handle. |
+| `IngestionService.step_replay` | Advance one sliding window and publish it to Pub/Sub subscribers. |
+| `IngestionService.replay_async` | Drive replay on a worker thread without blocking the asyncio event loop. |
+| `IngestionService.start_replay` | Prepare the buffer if needed and start a non-duplicate background replay task. |
+| `IngestionService.stop_replay` | Cancel an active background replay task for a patient, if running. |
+| `IngestionService.get_replay_status` | Return current task running state, emitted count, and buffer metrics. |
+| `IngestionService.buffer_status` | Return current buffer cursor and exhaustion metrics. |
+| `IngestionService._is_running` | Check whether a background replay task is currently active for a patient. |
+| `IngestionService._status_locked` | Build a ReplayStatus snapshot assuming `_state_lock` is already held. |
+| `IngestionService._require_buffer` | Retrieve the prepared StreamBuffer for a patient or raise if missing. |
+| `IngestionService._topic_for` | Return the Pub/Sub topic name for a patient, falling back to the default format. |
+| `IngestionService._verify_assignment` | Verify that a clinician is assigned to a patient when clinician_id is provided. |
+| `IngestionService._normalize_optional_str` | Trim and optionally lowercase a value if it is a non-empty string. |
+| `IngestionService._map_dataset_to_code` | Map a dataset source label or code to its canonical PhysioNet directory code. |
+| `IngestionService._extract_channels` | Extract ordered channel code strings from ORM entities, dicts, or primitives. |
+| `IngestionService._resolve_metadata` | Resolve dataset code, record ID, sample rate, and channels for a patient. |
+
 ### `patient_service.py`
 
 | Function / Method | Description |

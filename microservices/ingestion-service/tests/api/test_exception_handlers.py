@@ -1,7 +1,7 @@
 """TEST SUITE (UNIT TESTS)
     Description: Tests of the exception handlers.
     Responsibility: Verifies the HTTP status and message of every application exception raised by the endpoints.
-    Independence: Application with in-memory database and overridden service for unreadable records.
+    Independence: Application with in-memory database and overridden services for domain/ingestion errors.
 """
 
 from __future__ import annotations  # Defer type annotation evaluation
@@ -10,17 +10,27 @@ from __future__ import annotations  # Defer type annotation evaluation
 
 # Standard library
 import uuid
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 # Third party
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
 # API layer
-from api.dependencies import get_patient_service
+from api.dependencies import get_ingestion_service, get_patient_service
 
 # Application exceptions
-from exceptions import DataLayerError, DatasetUnreadableError
+from exceptions import (
+    DataLayerError,
+    DatasetUnreadableError,
+    IngestionError,
+    PubSubDeliveryError,
+    StreamMetadataError,
+    StreamStateError,
+    UpstreamFetchError,
+    UpstreamRateLimitError,
+)
 
 # Main
 from main import create_app
@@ -150,6 +160,70 @@ def test_data_layer_error_answers_500_without_leaking_details(api_session_factor
     assert response.status_code == 500
     assert response.json() == {"detail": "Database operation failed"}
     assert "secret" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected_status", "expected_detail", "leaked_secret"),
+    [
+        (
+            StreamMetadataError("missing sample_rate_hz for record 100"),
+            422,
+            "missing sample_rate_hz for record 100",
+            None,
+        ),
+        (
+            StreamStateError("replay task already finished"),
+            409,
+            "replay task already finished",
+            None,
+        ),
+        (
+            UpstreamRateLimitError("429 from physionet.org token=abc"),
+            429,
+            "Upstream signal provider rate limit reached",
+            "physionet.org",
+        ),
+        (
+            UpstreamFetchError("connection reset by peer on /files/mitdb"),
+            502,
+            "Failed to fetch upstream signal data",
+            "connection reset",
+        ),
+        (
+            PubSubDeliveryError("broker queue overflow for topic patient:1"),
+            503,
+            "Signal pub/sub delivery unavailable",
+            "overflow",
+        ),
+        (
+            IngestionError("unexpected worker crash in thread 9"),
+            500,
+            "Ingestion operation failed",
+            "thread 9",
+        ),
+    ],
+)
+def test_ingestion_exceptions_map_to_expected_status_and_sanitize_details(
+    api_session_factory,
+    exc: Exception,
+    expected_status: int,
+    expected_detail: str,
+    leaked_secret: str | None,
+):
+    """Verify ingestion/streaming exceptions map to their HTTP codes and redact internals."""
+    app = create_app(session_factory=api_session_factory)
+    service = Mock()
+    service.start_replay = AsyncMock(side_effect=exc)
+    app.dependency_overrides[get_ingestion_service] = lambda: service
+
+    patient_id = uuid.uuid4()
+    with TestClient(app) as ingestion_client:
+        response = ingestion_client.post(f"/api/ingestion/ingestions/{patient_id}/start")
+
+    assert response.status_code == expected_status
+    assert response.json() == {"detail": expected_detail}
+    if leaked_secret is not None:
+        assert leaked_secret not in response.text
 
 
 # endregion
