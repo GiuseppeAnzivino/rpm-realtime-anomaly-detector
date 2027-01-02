@@ -14,6 +14,8 @@
 | `test_patient_assignment_response_rejects_invalid_fields` | Verify PatientAssignmentResponse rejects missing attributes or invalid types. |
 | `test_clinician_assignment_list_response_from_attributes_and_empty` | Verify ClinicianAssignmentListResponse handles multiple items, dicts, and empty lists. |
 | `test_clinician_assignment_list_response_rejects_malformed_item` | Verify ClinicianAssignmentListResponse rejects assignment entries missing fields. |
+| `test_patient_assignment_list_response_from_attributes_and_empty` | Verify PatientAssignmentListResponse handles multiple items, dicts, and empty lists. |
+| `test_patient_assignment_list_response_rejects_malformed_item` | Verify PatientAssignmentListResponse rejects assignment entries missing fields. |
 
 ### `test_ingestion.py`
 

@@ -123,6 +123,21 @@ class AssignmentService:
         """
         return self._assignment_repository.list_by_clinician(clinician_id)
 
+
+    def list_assignments_for_patient(
+        self,
+        patient_id: uuid.UUID,
+    ) -> Sequence[PatientAssignment]:
+        """List all assignments for a given patient.
+
+        Args:
+            patient_id: Logical identifier of the patient.
+
+        Returns:
+            Sequence of PatientAssignment records for the patient.
+        """
+        return self._assignment_repository.list_by_patient(patient_id)
+
     # endregion
 
 # endregion

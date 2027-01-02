@@ -11,6 +11,7 @@
 | `AssignmentService.assign_clinician` | Assign a clinician to an existing patient. |
 | `AssignmentService.unassign_clinician` | Remove an existing clinician-to-patient assignment. |
 | `AssignmentService.list_assignments_for_clinician` | List all assignments for a given clinician. |
+| `AssignmentService.list_assignments_for_patient` | List all assignments for a given patient. |
 
 ### `catalog_seed_service.py`
 

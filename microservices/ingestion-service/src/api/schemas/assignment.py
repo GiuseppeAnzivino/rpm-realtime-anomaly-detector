@@ -50,5 +50,12 @@ class ClinicianAssignmentListResponse(BaseModel):
 
     assignments: list[PatientAssignmentResponse]
 
+class PatientAssignmentListResponse(BaseModel):
+    """Collection of assignments returned for a patient view."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    assignments: list[PatientAssignmentResponse]
+
 
 # endregion

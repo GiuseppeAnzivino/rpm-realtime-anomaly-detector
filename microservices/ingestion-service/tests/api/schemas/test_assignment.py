@@ -19,9 +19,11 @@ import pytest
 from pydantic import ValidationError
 
 # Api layer
+# Api layer
 from api.schemas.assignment import (
     AssignClinicianRequest,
     ClinicianAssignmentListResponse,
+    PatientAssignmentListResponse,
     PatientAssignmentResponse,
 )
 
@@ -129,6 +131,35 @@ def test_clinician_assignment_list_response_rejects_malformed_item():
     with pytest.raises(ValidationError):
         ClinicianAssignmentListResponse.model_validate(
             {"assignments": [SimpleNamespace(patient_id=uuid.uuid4())]}
+        )
+
+def test_patient_assignment_list_response_from_attributes_and_empty():
+    """Verify PatientAssignmentListResponse handles multiple items, dicts, and empty lists."""
+    patient_id = uuid.uuid4()
+    c1, c2 = uuid.uuid4(), uuid.uuid4()
+    t1 = datetime(2026, 12, 17, 15, 0, 0, tzinfo=timezone.utc)
+    t2 = datetime(2026, 12, 17, 15, 5, 0, tzinfo=timezone.utc)
+    assignments = [
+        SimpleNamespace(patient_id=patient_id, clinician_id=c1, assigned_at=t1),
+        SimpleNamespace(patient_id=patient_id, clinician_id=c2, assigned_at=t2),
+    ]
+
+    response = PatientAssignmentListResponse.model_validate({"assignments": assignments})
+    empty_response = PatientAssignmentListResponse.model_validate(
+        SimpleNamespace(assignments=[])
+    )
+
+    assert len(response.assignments) == 2
+    assert (response.assignments[0].clinician_id, response.assignments[0].assigned_at) == (c1, t1)
+    assert (response.assignments[1].clinician_id, response.assignments[1].assigned_at) == (c2, t2)
+    assert empty_response.assignments == []
+
+
+def test_patient_assignment_list_response_rejects_malformed_item():
+    """Verify PatientAssignmentListResponse rejects assignment entries missing fields."""
+    with pytest.raises(ValidationError):
+        PatientAssignmentListResponse.model_validate(
+            {"assignments": [SimpleNamespace(clinician_id=uuid.uuid4())]}
         )
 
 

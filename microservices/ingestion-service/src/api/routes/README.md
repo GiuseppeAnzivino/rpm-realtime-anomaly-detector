@@ -10,6 +10,7 @@
 | `assign_clinician_to_patient` | Assign a clinician to an existing patient. |
 | `unassign_clinician_from_patient` | Remove an existing clinician-to-patient assignment. |
 | `list_assignments_for_clinician` | List assignments for a given clinician. |
+| `list_assignments_for_patient` | ⚠️ *Docstring mancante* |
 
 ### `ingestion.py`
 

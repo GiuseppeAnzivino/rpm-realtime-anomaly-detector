@@ -16,7 +16,6 @@ from api.schemas import assignment, ingestion, patients, records
 
 # region Package Tests
 
-
 def test_all_lists_the_exported_names():
     """Verify that __all__ lists the exported schemas."""
     assert sorted(package.__all__) == [
@@ -26,6 +25,7 @@ def test_all_lists_the_exported_names():
         "CreatePatientRequest",
         "DatasetRecordResponse",
         "IngestionStartRequest",
+        "PatientAssignmentListResponse",
         "PatientAssignmentResponse",
         "PatientResponse",
         "ReplayStatusResponse",
@@ -41,6 +41,10 @@ def test_exports_are_the_module_classes():
     assert (
         package.ClinicianAssignmentListResponse
         is assignment.ClinicianAssignmentListResponse
+    )
+    assert (
+        package.PatientAssignmentListResponse
+        is assignment.PatientAssignmentListResponse
     )
     assert package.PatientAssignmentResponse is assignment.PatientAssignmentResponse
     assert package.CreatePatientRequest is patients.CreatePatientRequest

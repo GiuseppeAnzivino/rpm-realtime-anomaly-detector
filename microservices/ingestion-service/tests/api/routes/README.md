@@ -11,6 +11,8 @@
 | `test_assign_clinician_rejects_extra_fields` | Verify extra fields in the request body are rejected with 422. |
 | `test_unassign_clinician_from_patient_returns_204` | Verify DELETE /assignments/patients/{patient_id}/clinicians/{clinician_id} returns 204. |
 | `test_list_assignments_for_clinician_returns_200_and_list` | Verify GET /assignments/clinicians/{clinician_id} returns serialized assignments. |
+| `test_list_assignments_for_patient_returns_200_and_list` | Verify GET /assignments/patients/{patient_id} returns serialized assignments. |
+| `test_list_assignments_for_patient_returns_empty_list` | Verify GET /assignments/patients/{patient_id} returns an empty assignments list. |
 
 ### `test_ingestion.py`
 
