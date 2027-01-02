@@ -12,6 +12,8 @@
 | `test_assign_clinician_raises_duplicate_assignment_error` | Verify assign_clinician raises DuplicateAssignmentError on duplicate link. |
 | `test_unassign_clinician_removes_existing_and_returns_false_when_absent` | Verify unassign_clinician deletes an existing assignment and reports missing ones. |
 | `test_list_assignments_for_clinician_returns_assignments` | Verify list_assignments_for_clinician returns persisted assignments. |
+| `test_list_assignments_for_patient_returns_assignments` | Verify list_assignments_for_patient returns all persisted assignments for the patient. |
+| `test_list_assignments_for_patient_returns_empty_sequence_when_none` | Verify list_assignments_for_patient returns an empty sequence for unknown/unassigned patients. |
 | `test_assign_clinician_rolls_back_when_commit_fails` | Verify assign_clinician rolls back and re-raises when commit fails. |
 | `test_assign_clinician_propagates_data_layer_error` | Verify assign_clinician propagates DataLayerError without committing. |
 | `test_unassign_clinician_rolls_back_when_commit_fails` | Verify unassign_clinician rolls back and re-raises when commit fails. |

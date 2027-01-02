@@ -12,6 +12,7 @@ from __future__ import annotations  # Defer type annotation evaluation
 from api.schemas.assignment import (
     AssignClinicianRequest,
     ClinicianAssignmentListResponse,
+    PatientAssignmentListResponse,
     PatientAssignmentResponse,
 )
 from api.schemas.ingestion import (
@@ -36,6 +37,7 @@ __all__ = [
     "CreatePatientRequest",
     "DatasetRecordResponse",
     "IngestionStartRequest",
+    "PatientAssignmentListResponse",
     "PatientAssignmentResponse",
     "PatientResponse",
     "ReplayStatusResponse",

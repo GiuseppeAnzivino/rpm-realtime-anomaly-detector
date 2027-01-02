@@ -169,4 +169,58 @@ def test_list_assignments_for_clinician_returns_200_and_list(
     )
 
 
+def test_list_assignments_for_patient_returns_200_and_list(
+    client: TestClient,
+    assignment_service: MagicMock,
+):
+    """Verify GET /assignments/patients/{patient_id} returns serialized assignments."""
+    patient_id = uuid.uuid4()
+    c1, c2 = uuid.uuid4(), uuid.uuid4()
+    t1 = datetime(2026, 12, 17, 16, 0, 0, tzinfo=timezone.utc)
+    t2 = datetime(2026, 12, 17, 16, 10, 0, tzinfo=timezone.utc)
+
+    assignment_service.list_assignments_for_patient.return_value = (
+        SimpleNamespace(patient_id=patient_id, clinician_id=c1, assigned_at=t1),
+        SimpleNamespace(patient_id=patient_id, clinician_id=c2, assigned_at=t2),
+    )
+
+    response = client.get(f"/assignments/patients/{patient_id}")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == {
+        "assignments": [
+            {
+                "patient_id": str(patient_id),
+                "clinician_id": str(c1),
+                "assigned_at": fixture_iso_z(t1),
+            },
+            {
+                "patient_id": str(patient_id),
+                "clinician_id": str(c2),
+                "assigned_at": fixture_iso_z(t2),
+            },
+        ]
+    }
+    assignment_service.list_assignments_for_patient.assert_called_once_with(
+        patient_id
+    )
+
+
+def test_list_assignments_for_patient_returns_empty_list(
+    client: TestClient,
+    assignment_service: MagicMock,
+):
+    """Verify GET /assignments/patients/{patient_id} returns an empty assignments list."""
+    patient_id = uuid.uuid4()
+    assignment_service.list_assignments_for_patient.return_value = []
+
+    response = client.get(f"/assignments/patients/{patient_id}")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == {"assignments": []}
+    assignment_service.list_assignments_for_patient.assert_called_once_with(
+        patient_id
+    )
+
+
 # endregion

@@ -1,7 +1,7 @@
 """TEST SUITE (UNIT & TRANSACTION TESTS)
     Description: Tests for AssignmentService.
     Responsibility: Verifies clinician assignment, missing-patient and duplicate error handling,
-    commit/rollback boundaries, unassignment, and listing assignments for a clinician.
+    commit/rollback boundaries, unassignment, and listing assignments for a clinician or patient.
     Independence: Uses shared SQLite fixtures for persistence flows and monkeypatch for failure boundaries.
 """
 
@@ -115,6 +115,32 @@ def test_list_assignments_for_clinician_returns_assignments(
     assert len(items) == 1
     assert items[0].patient_id == sample_patient_id
     assert items[0].clinician_id == clinician_id
+
+
+def test_list_assignments_for_patient_returns_assignments(
+    service: AssignmentService,
+    sample_patient_id: uuid.UUID,
+):
+    """Verify list_assignments_for_patient returns all persisted assignments for the patient."""
+    clinician_a = uuid.uuid4()
+    clinician_b = uuid.uuid4()
+    service.assign_clinician(sample_patient_id, clinician_a)
+    service.assign_clinician(sample_patient_id, clinician_b)
+
+    items = list(service.list_assignments_for_patient(sample_patient_id))
+
+    assert len(items) == 2
+    assert {item.patient_id for item in items} == {sample_patient_id}
+    assert {item.clinician_id for item in items} == {clinician_a, clinician_b}
+
+
+def test_list_assignments_for_patient_returns_empty_sequence_when_none(
+    service: AssignmentService,
+):
+    """Verify list_assignments_for_patient returns an empty sequence for unknown/unassigned patients."""
+    items = list(service.list_assignments_for_patient(uuid.uuid4()))
+
+    assert items == []
 
 
 # endregion

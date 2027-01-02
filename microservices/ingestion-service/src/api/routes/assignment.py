@@ -20,6 +20,7 @@ from api.schemas import (
     AssignClinicianRequest,
     ClinicianAssignmentListResponse,
     PatientAssignmentResponse,
+    PatientAssignmentListResponse
 )
 
 # Business layer
@@ -103,6 +104,16 @@ def list_assignments_for_clinician(
     items = [PatientAssignmentResponse.model_validate(item) for item in assignments]
     return ClinicianAssignmentListResponse(assignments=items)
 
-
+@router.get(
+    "/patients/{patient_id}",
+    response_model=PatientAssignmentListResponse,
+)
+def list_assignments_for_patient(
+    patient_id: UUID,
+    service: AssignmentService = Depends(get_assignment_service),
+) -> PatientAssignmentListResponse:
+    assignments = list(service.list_assignments_for_patient(patient_id))
+    items = [PatientAssignmentResponse.model_validate(item) for item in assignments]
+    return PatientAssignmentListResponse(assignments=items)
 
 # endregion
