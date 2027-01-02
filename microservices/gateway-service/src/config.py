@@ -35,10 +35,12 @@ class Settings:
     routes: dict[str, str] = field(default_factory=dict)
     timeout: float = 10.0
     jwt_algorithm: str = JWT_ALGORITHM
-        # Shared with the auth-service: authenticates the internal revocation endpoint.
+    # Shared with the auth-service: authenticates the internal revocation endpoint.
     # load_settings refuses an empty value; the endpoint still rejects every
     # request when the settings are built directly with an empty key.
     internal_api_key: str = ""
+    # Shared with the ingestion-service: authenticates internal stream consumption.
+    ingestion_internal_api_key: str = ""
     # How long a revocation is remembered, in seconds. It must not be shorter than
     # the access token lifetime of the auth-service (access_token_minutes * 60).
     access_token_ttl: float = 15 * 60
@@ -72,6 +74,7 @@ def parse_routes(raw: str) -> dict[str, str]:
         # Strip trailing slashes so downstream URL joins never produce duplicate slashes
         routes[prefix.strip().rstrip("/")] = url.strip().rstrip("/")
     return routes
+
 
 def _read_positive_float(env, name: str, default: str) -> float:
     """Read an environment variable as a positive, finite number.
@@ -108,7 +111,8 @@ def load_settings(env=None) -> Settings:
         Validated immutable `Settings` instance.
 
     Raises:
-        RuntimeError: Raised when `JWT_SECRET` is missing or shorter than `MIN_SECRET_LENGTH`.
+        RuntimeError: Raised when `JWT_SECRET` is missing or shorter than `MIN_SECRET_LENGTH`,
+            or when `INTERNAL_API_KEY` is missing.
         ValueError: Raised when `UPSTREAM_ROUTES`, `UPSTREAM_TIMEOUT`, or `ACCESS_TOKEN_TTL` cannot be parsed.
     """
     env = os.environ if env is None else env
@@ -122,6 +126,7 @@ def load_settings(env=None) -> Settings:
     internal_key = env.get("INTERNAL_API_KEY", "")
     if not internal_key.strip():
         raise RuntimeError("INTERNAL_API_KEY is not set")
+    ingestion_internal_key = env.get("INGESTION_INTERNAL_API_KEY", "").strip()
     origins = [
         o.strip()
         for o in env.get("CORS_ORIGINS", "http://localhost:5173").split(",")
@@ -133,6 +138,7 @@ def load_settings(env=None) -> Settings:
         routes=parse_routes(env.get("UPSTREAM_ROUTES", "")),
         timeout=_read_positive_float(env, "UPSTREAM_TIMEOUT", "10"),
         internal_api_key=internal_key,
+        ingestion_internal_api_key=ingestion_internal_key,
         access_token_ttl=_read_positive_float(env, "ACCESS_TOKEN_TTL", str(15 * 60)),
     )
 

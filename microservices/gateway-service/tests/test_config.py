@@ -4,9 +4,9 @@
     Independence: Exercises `config` functions and `Settings` directly with pytest without modifying production code.
 """
 
-from __future__ import annotations # Defer type annotation evaluation
+from __future__ import annotations  # Defer type annotation evaluation
 
-#region Import
+# region Import
 
 # Third party
 import pytest
@@ -14,25 +14,29 @@ import pytest
 # Configuration layer
 from config import Settings, load_settings, parse_routes
 
-#endregion
+# endregion
 
-#region Test Constants
+# region Test Constants
 
 SECRET = "x" * 32
 INTERNAL_KEY = "k" * 64
+INGESTION_INTERNAL_KEY = "i" * 64
 
-#endregion
+# endregion
 
-#region Fixtures
+# region Fixtures
+
 
 @pytest.fixture(name="valid_env")
 def fixture_valid_env():
     """Provide the smallest environment that `load_settings` accepts."""
     return {"JWT_SECRET": SECRET, "INTERNAL_API_KEY": INTERNAL_KEY}
 
-#endregion
 
-#region Route Parsing Tests
+# endregion
+
+# region Route Parsing Tests
+
 
 def test_parse_routes_empty_string_gives_empty_table():
     """Ensure an empty route string produces an empty mapping."""
@@ -77,9 +81,11 @@ def test_parse_routes_rejects_invalid_entries(raw):
     with pytest.raises(ValueError):
         parse_routes(raw)
 
-#endregion
 
-#region Settings Loading Tests
+# endregion
+
+# region Settings Loading Tests
+
 
 def test_load_settings_defaults(valid_env):
     """Ensure `load_settings` populates default values when optional variables are omitted."""
@@ -90,6 +96,7 @@ def test_load_settings_defaults(valid_env):
         routes={},
         timeout=10.0,
         internal_api_key=INTERNAL_KEY,
+        ingestion_internal_api_key="",
         access_token_ttl=15 * 60,
     )
     assert settings.jwt_algorithm == "HS256"
@@ -137,6 +144,15 @@ def test_load_settings_requires_the_internal_api_key(valid_env, key):
         load_settings(env)
 
 
+def test_load_settings_reads_and_strips_ingestion_internal_api_key(valid_env):
+    """Ensure `INGESTION_INTERNAL_API_KEY` is trimmed and stored on `Settings`."""
+    settings = load_settings(
+        {**valid_env, "INGESTION_INTERNAL_API_KEY": f"  {INGESTION_INTERNAL_KEY}  "}
+    )
+
+    assert settings.ingestion_internal_api_key == INGESTION_INTERNAL_KEY
+
+
 def test_load_settings_reads_the_access_token_ttl(valid_env):
     """Ensure `ACCESS_TOKEN_TTL` from the environment is stored on `Settings`."""
     settings = load_settings({**valid_env, "ACCESS_TOKEN_TTL": "1800"})
@@ -155,4 +171,5 @@ def test_load_settings_rejects_invalid_numbers(valid_env, name, value):
     with pytest.raises(ValueError, match=name):
         load_settings({**valid_env, name: value})
 
-#endregion
+
+# endregion

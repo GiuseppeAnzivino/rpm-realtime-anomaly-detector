@@ -1,17 +1,21 @@
 """TESTS (WEBSOCKET AND CONNECTION MANAGER)
-    Description: Test suite for the WebSocket channel, first-message authentication, token expiry, revocation checks, and ConnectionManager.
-    Responsibility: Verifies WebSocket handshake authentication, timeouts, ping/pong messages, connection tracking, and close status codes.
-    Independence: Exercises the WebSocket endpoint and ConnectionManager using TestClient, monkeypatch, and FakeSocket without modifying production code.
+    Description: Test suite for the WebSocket channel, first-message authentication, token expiry, revocation checks, stream subscriptions, and ConnectionManager.
+    Responsibility: Verifies WebSocket handshake authentication, timeouts, ping/pong messages, subscribe/unsubscribe NDJSON forwarding, connection tracking, and close status codes.
+    Independence: Exercises the WebSocket endpoint, stream helpers, and ConnectionManager using TestClient, monkeypatch, asyncio.run, and FakeSocket without modifying production code.
 """
 
 from __future__ import annotations
 
-#region Import
+# region Import
 
 # Standard library
 import asyncio
+import contextlib
 import json
 import time
+import uuid
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 # Third party
 import pytest
@@ -27,20 +31,21 @@ from config import Settings
 # Main layer
 from main import create_app
 
-#endregion
+# endregion
 
-#region Test Constants
+# region Test Constants
 
 SECRET = "x" * 32
 
-#endregion
+# endregion
 
-#region Test Doubles
+# region Test Doubles
+
 
 class FakeSocket:
     """Minimal WebSocket test double recording close codes or simulating close errors."""
 
-    #region Lifecycle and Close Simulation
+    # region Lifecycle and Close Simulation
 
     def __init__(self, fail=False):
         """Initialize the fake socket with optional close failure simulation."""
@@ -53,11 +58,78 @@ class FakeSocket:
             raise RuntimeError("already closing")
         self.closed_with = code
 
-    #endregion
+    # endregion
 
-#endregion
 
-#region WebSocket Endpoint Tests
+def fixture_hub_stub(events_by_patient: dict[uuid.UUID, list[dict[str, object]]] | None = None):
+    """Build a lightweight IngestionStreamHub stub with async context manager subscribe."""
+    events_map = events_by_patient or {}
+    subscriptions_opened: list[uuid.UUID] = []
+    subscriptions_closed: list[uuid.UUID] = []
+    hold_events: dict[uuid.UUID, asyncio.Event] = {}
+
+    class _HubProxy:
+        def __init__(self):
+            self.closed = False
+
+        @contextlib.asynccontextmanager
+        async def subscribe(self, patient_id: uuid.UUID):
+            subscriptions_opened.append(patient_id)
+            queue: asyncio.Queue[dict[str, object]] = asyncio.Queue()
+            for payload in events_map.get(patient_id, []):
+                queue.put_nowait(payload)
+            gate = hold_events.setdefault(patient_id, asyncio.Event())
+            try:
+                yield queue
+                await gate.wait()
+            finally:
+                subscriptions_closed.append(patient_id)
+
+        async def close(self):
+            self.closed = True
+            for gate in hold_events.values():
+                gate.set()
+
+    hub = _HubProxy()
+    return SimpleNamespace(
+        hub=hub,
+        opened=subscriptions_opened,
+        closed=subscriptions_closed,
+        gates=hold_events,
+    )
+
+
+def fixture_ws_stub(messages: list[str] | None = None):
+    """Build a minimal WebSocket stub for direct async helper tests."""
+    sent_text: list[str] = []
+    sent_json: list[dict[str, object]] = []
+    incoming = list(messages or [])
+
+    async def fixture_send_text(value: str):
+        sent_text.append(value)
+
+    async def fixture_send_json(payload: dict[str, object]):
+        sent_json.append(payload)
+
+    async def fixture_receive_text() -> str:
+        if incoming:
+            return incoming.pop(0)
+        await asyncio.sleep(60)
+        return ""
+
+    return SimpleNamespace(
+        send_text=AsyncMock(side_effect=fixture_send_text),
+        send_json=AsyncMock(side_effect=fixture_send_json),
+        receive_text=AsyncMock(side_effect=fixture_receive_text),
+        sent_text=sent_text,
+        sent_json=sent_json,
+    )
+
+
+# endregion
+
+# region WebSocket Endpoint Tests
+
 
 def test_valid_token_then_ping_gets_pong(auth_header):
     """Ensure a valid bearer token authenticates the WebSocket and ping replies with pong."""
@@ -115,9 +187,120 @@ def test_connection_is_tracked_only_after_auth_and_cleaned_up(auth_header):
     assert app.state.ws_manager.count == 0
     assert "42" not in app.state.ws_manager._by_user
 
-#endregion
 
-#region ConnectionManager Tests
+# endregion
+
+# region Stream Subscription Tests
+
+
+def test_subscribe_without_hub_returns_error_message(auth_header):
+    """Ensure subscribing when ingestion_stream_hub is None returns an error frame."""
+    token = auth_header()["Authorization"].split()[1]
+    patient_id = str(uuid.uuid4())
+    app = create_app(Settings(cors_origins=[], jwt_secret=SECRET))
+    client = TestClient(app)
+
+    with client.websocket_connect("/ws") as websocket:
+        websocket.send_text(json.dumps({"type": "auth", "token": token}))
+        assert websocket.receive_text() == "authenticated"
+        websocket.send_text(json.dumps({"action": "subscribe", "patient_id": patient_id}))
+        assert websocket.receive_json() == {
+            "type": "error",
+            "detail": "Ingestion stream unavailable",
+        }
+
+
+def test_subscribe_invalid_patient_id_returns_error_message(auth_header):
+    """Ensure a malformed patient_id returns an error frame without creating tasks."""
+    token = auth_header()["Authorization"].split()[1]
+    app = create_app(Settings(cors_origins=[], jwt_secret=SECRET))
+    client = TestClient(app)
+
+    with client.websocket_connect("/ws") as websocket:
+        websocket.send_text(json.dumps({"type": "auth", "token": token}))
+        assert websocket.receive_text() == "authenticated"
+        websocket.send_text(json.dumps({"action": "subscribe", "patient_id": "not-a-uuid"}))
+        assert websocket.receive_json() == {
+            "type": "error",
+            "detail": "Invalid patient_id",
+        }
+
+
+def test_subscribe_forwards_payloads_and_unsubscribe_all_cleans_up(auth_header):
+    """Ensure subscribe forwards hub payloads and unsubscribe_all cancels active streams."""
+    token = auth_header()["Authorization"].split()[1]
+    patient_id = uuid.uuid4()
+    payload = {"type": "window", "patient_id": str(patient_id), "window": {"seq": 1}}
+    stub = fixture_hub_stub({patient_id: [payload]})
+
+    app = create_app(Settings(cors_origins=[], jwt_secret=SECRET))
+    app.state.ingestion_stream_hub = stub.hub
+    client = TestClient(app)
+
+    with client.websocket_connect("/ws") as websocket:
+        websocket.send_text(json.dumps({"type": "auth", "token": token}))
+        assert websocket.receive_text() == "authenticated"
+
+        websocket.send_text(json.dumps({"action": "subscribe", "patient_id": str(patient_id)}))
+        received = [websocket.receive_json() for _ in range(2)]
+        assert {"type": "subscribed", "patient_id": str(patient_id)} in received
+        assert payload in received
+
+        websocket.send_text(json.dumps({"action": "unsubscribe_all"}))
+        assert websocket.receive_json() == {"type": "unsubscribed_all"}
+
+    assert patient_id in stub.opened
+
+
+def test_handle_client_message_unsubscribe_cancels_single_subscription():
+    """Ensure unsubscribe cancels only the requested patient task and acknowledges."""
+    patient_a = uuid.uuid4()
+    patient_b = uuid.uuid4()
+    stub = fixture_hub_stub()
+    socket = fixture_ws_stub()
+
+    async def fixture_run():
+        send_lock = asyncio.Lock()
+        subscriptions: dict[uuid.UUID, asyncio.Task[None]] = {}
+
+        await ws._handle_client_message(
+            socket,
+            json.dumps({"action": "subscribe", "patient_id": str(patient_a)}),
+            stub.hub,
+            subscriptions,
+            send_lock,
+        )
+        await ws._handle_client_message(
+            socket,
+            json.dumps({"action": "subscribe", "patient_id": str(patient_b)}),
+            stub.hub,
+            subscriptions,
+            send_lock,
+        )
+        await asyncio.sleep(0)
+
+        await ws._handle_client_message(
+            socket,
+            json.dumps({"action": "unsubscribe", "patient_id": str(patient_a)}),
+            stub.hub,
+            subscriptions,
+            send_lock,
+        )
+
+        assert patient_a not in subscriptions
+        assert patient_b in subscriptions
+        assert {"type": "unsubscribed", "patient_id": str(patient_a)} in socket.sent_json
+
+        await ws._cancel_subscriptions(subscriptions)
+        await stub.hub.close()
+
+    asyncio.run(fixture_run())
+
+
+# endregion
+
+# region ConnectionManager Tests
+
 
 def test_manager_tracks_several_sockets_of_the_same_user():
     """Ensure ConnectionManager counts multiple sockets belonging to one user."""
@@ -181,9 +364,11 @@ def test_close_user_ignores_a_socket_that_is_already_closing():
 
     assert asyncio.run(manager.close_user("u1")) == 1
 
-#endregion
 
-#region Token Expiration and Revocation Tests
+# endregion
+
+# region Token Expiration and Revocation Tests
+
 
 def test_close_at_expiry_closes_with_the_token_expired_code():
     """Ensure `_close_at_expiry` closes an expired socket with `TOKEN_EXPIRED`."""
@@ -236,4 +421,5 @@ def test_other_users_can_still_connect_when_someone_is_revoked(auth_header):
         websocket.send_text(json.dumps({"type": "auth", "token": token}))
         assert websocket.receive_text() == "authenticated"
 
-#endregion
+
+# endregion
