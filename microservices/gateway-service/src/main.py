@@ -23,7 +23,10 @@ from api import proxy, ws, internal
 from config import Settings, load_settings
 
 # Business layer
-from business.services import RevokedUsers
+from business.services import IngestionStreamHub, RevokedUsers
+
+# Integration layer
+from integration import IngestionStreamClient
 
 #endregion
 
@@ -46,18 +49,32 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
         ValueError: Propagated from `load_settings` if configuration values cannot be parsed.
     """
     settings = settings or load_settings()
+    ingestion_base_url = settings.routes.get("/api/ingestion", "")
+
+    stream_hub: IngestionStreamHub | None = None
+    if ingestion_base_url:
+        stream_client = IngestionStreamClient(
+            base_url=ingestion_base_url,
+            internal_api_key=settings.ingestion_internal_api_key,
+        )
+        stream_hub = IngestionStreamHub(client=stream_client)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         # Share a single AsyncClient across the application lifetime so connection pooling is reused
         async with httpx.AsyncClient(timeout=settings.timeout, transport=transport) as client:
             app.state.http_client = client
-            yield
+            try:
+                yield
+            finally:
+                if app.state.ingestion_stream_hub is not None:
+                    await app.state.ingestion_stream_hub.close()
 
     app = FastAPI(title="RPM Gateway", lifespan=lifespan)
     app.state.settings = settings
     app.state.ws_manager = ws.ConnectionManager()
     app.state.revoked_users = RevokedUsers(ttl_seconds=settings.access_token_ttl)
+    app.state.ingestion_stream_hub = stream_hub
 
     app.add_middleware(
         CORSMiddleware,
