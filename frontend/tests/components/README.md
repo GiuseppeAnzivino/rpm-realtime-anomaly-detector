@@ -127,6 +127,7 @@
 | `PatientSimulation > renders the patients table, catalog seed bar, and ingestion operation cards` | Checks that the patients heading, catalog seed bar, and operation cards render. |
 | `PatientSimulation > shows a loading message and then renders patient rows` | Checks that a loading indicator appears while fetching patients and resolves to rows. |
 | `PatientSimulation > selects a patient row when clicked` | Checks that clicking a patient row marks it as selected. |
+| `PatientSimulation > expands prefetched clinician assignments for a patient row` | Checks that expanding clinician assignments displays prefetched clinicians without selecting the row. |
 | `PatientSimulation > assigns a clinician from dropdown to the selected patient and displays feedback` | Checks that selecting a patient enables assignment and submits selected clinician from dropdown to assignClinicianToPatient. |
 | `PatientSimulation > shows an error alert when listing patients fails with status %i` | Checks error alert messages across failure statuses when loading patients. |
 | `PatientSimulation > retries loading patients when Retry is clicked` | Checks that clicking Retry after a patient load failure re-fetches and renders rows. |
@@ -140,9 +141,11 @@
 | --- | --- |
 | `PatientTable > shows a loading message when loading is true` | Checks that a loading message is shown while patients are being fetched. |
 | `PatientTable > shows a message when there are no patients` | Checks that an empty state message renders when there are no patients. |
-| `PatientTable > renders patient rows with signals and state badges` | Checks that patient rows, truncated IDs, formatted signals, and ingestion badges render. |
+| `PatientTable > renders patient rows with signals, channel counts, and state badges` | Checks that patient rows, truncated IDs, channel counts, formatted signals, and ingestion badges render. |
 | `PatientTable > shows an error alert and triggers onRetry when Retry is clicked` | Checks that an error alert and Retry button render when loadError is provided. |
 | `PatientTable > calls onSelect and marks the selected row` | Checks that clicking a row invokes onSelect with that patient and highlights the selected row. |
+| `PatientTable > expands clinician assignments without triggering row selection` | Checks assignment toggle label, drawer expansion, cached clinicians, and click propagation isolation. |
+| `PatientTable > renders loading and error states inside the assignment drawer` | Checks loading and error states rendered inside the expanded assignment drawer. |
 
 ### `patients/RegisterPatientCard.test.jsx`
 

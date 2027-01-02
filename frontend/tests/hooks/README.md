@@ -73,9 +73,10 @@
 
 | Test | Description |
 | --- | --- |
-| `loads patients and exposes accessToken and reload` | Checks that usePatientsList loads patients initially, exposes accessToken, and refreshes state on reload. |
+| `loads patients, prefetches assignments, and exposes accessToken and reload` | Checks that usePatientsList loads patients initially, prefetches assignments, exposes accessToken, and refreshes state on reload. |
 | `sets loadError when loading fails` | Checks that an error from listPatients populates loadError after loading finishes. |
 | `computes selected from selectedId` | Checks that changing selectedId updates selected to the matching patient or undefined when cleared. |
+| `supports cached loadPatientAssignments, refreshPatientAssignments, and error handling` | Checks cache reuse, forced refresh, and error recording for loadPatientAssignments. |
 
 ### `usePatients.test.js`
 
@@ -83,6 +84,6 @@
 | --- | --- |
 | `usePatients > exposes initial state, loads catalog records and clinicians, and delegates patient registration` | Checks initial state, catalog records and clinicians loading, and that submitting register updates state and calls createPatient. |
 | `usePatients > loads patients, supports selection via handleSelect, and reloads on demand` | Checks that patients load, handleSelect updates selection, and reload re-fetches patients. |
-| `usePatients > delegates clinician assignment for the selected patient` | Checks that assign delegates assignment using the selected patient ID and reloads patients. |
+| `usePatients > delegates clinician assignment for the selected patient` | Checks that assign delegates assignment using the selected patient ID, reloads patients, and refreshes assignments. |
 
 <!-- AUTO-GENERATED:END -->

@@ -34,6 +34,10 @@ export default function PatientSimulation() {
     selected = null,
     handleSelect = () => {},
     reload = () => {},
+    assignmentsByPatient = {},
+    assignmentsLoadingId = null,
+    assignmentsErrorByPatient = {},
+    loadPatientAssignments = () => {},
     register,
     assign,
     catalogSeed,
@@ -62,6 +66,10 @@ export default function PatientSimulation() {
         selectedId={selectedId}
         onSelect={handleSelect}
         onRetry={reload}
+        assignmentsByPatient={assignmentsByPatient}
+        assignmentsLoadingId={assignmentsLoadingId}
+        assignmentsErrorByPatient={assignmentsErrorByPatient}
+        onToggleAssignments={loadPatientAssignments}
       />
 
       <div className="ops-grid">

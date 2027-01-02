@@ -1,8 +1,8 @@
 /**
- * HOOK (USE PATIENTS)
- * Description: Composite React hook coordinating patient state, catalog records, clinicians list, and ingestion operation workflows.
- * Responsibility: Composes patient listing, creation, assignment, catalog record listing, clinicians listing, and catalog seeding sub-hooks and exposes state and handlers to components.
- * Independence: Delegates domain requests and error mapping to sub-hooks and services without direct DOM logic.
+- HOOK (USE PATIENTS)
+- Description: Composite React hook coordinating patient state, catalog records, clinicians list, and ingestion operation workflows.
+- Responsibility: Composes patient listing, creation, assignment, catalog record listing, clinicians listing, and catalog seeding sub-hooks and exposes state and handlers to components.
+- Independence: Delegates domain requests and error mapping to sub-hooks and services without direct DOM logic.
  */
 
 //#region Import
@@ -27,21 +27,12 @@ import { listRecords } from "../services/ingestionService.js";
 //#region Hooks
 
 /**
- * Coordinate patient ingestion state, catalog records, available clinicians, and sub-hook controllers.
+- Coordinate patient ingestion state, catalog records, available clinicians, and sub-hook controllers.
  *
- * @returns {object} Patient list/selection state, catalog records, clinicians list, and sub-hook controllers (`register`, `assign`, `catalogSeed`).
+- @returns {object} Patient list/selection state, catalog records, clinicians list, and sub-hook controllers (`register`, `assign`, `catalogSeed`).
  */
 export function usePatients() {
   const { accessToken } = useAuth();
-  const {
-    patients,
-    loading,
-    loadError,
-    selectedId,
-    setSelectedId,
-    selected,
-    reload,
-  } = usePatientsList();
 
   const {
     clinicians,
@@ -50,15 +41,37 @@ export function usePatients() {
     reload: reloadClinicians,
   } = useCliniciansList();
 
+  const {
+    patients,
+    loading,
+    loadError,
+    selectedId,
+    setSelectedId,
+    selected,
+    reload,
+    assignmentsByPatient,
+    assignmentsLoadingId,
+    assignmentsErrorByPatient,
+    loadPatientAssignments,
+    refreshPatientAssignments,
+  } = usePatientsList({ clinicians });
+
   const register = usePatientCreate({
     accessToken,
     reload,
   });
 
+  const handleAssignCompleted = useCallback(() => {
+    reload();
+    if (selectedId) {
+      void refreshPatientAssignments(selectedId);
+    }
+  }, [reload, refreshPatientAssignments, selectedId]);
+
   const assign = usePatientAssign({
     accessToken,
     patientId: selectedId,
-    onCompleted: reload,
+    onCompleted: handleAssignCompleted,
   });
 
   const [records, setRecords] = useState([]);
@@ -120,6 +133,11 @@ export function usePatients() {
     reload,
     reloadClinicians,
     handleSelect,
+    assignmentsByPatient,
+    assignmentsLoadingId,
+    assignmentsErrorByPatient,
+    loadPatientAssignments,
+    refreshPatientAssignments,
     register,
     assign,
     catalogSeed,

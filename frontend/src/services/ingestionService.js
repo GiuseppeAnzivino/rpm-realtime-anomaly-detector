@@ -203,4 +203,18 @@ export function listPatientsForClinician(accessToken, clinicianId) {
   });
 }
 
+/**
+- List clinician assignments for a given patient.
+ *
+- @param {string} accessToken - Bearer access token.
+- @param {string} patientId - Target patient UUID.
+- @returns {Promise<object>} PatientAssignmentListResponse payload.
+- @throws {IngestionError} When fetching assignments fails or the server is unreachable.
+ */
+export function listAssignmentsForPatient(accessToken, patientId) {
+  return request("GET", `/assignments/patients/${patientId}`, {
+    token: accessToken,
+  });
+}
+
 //#endregion

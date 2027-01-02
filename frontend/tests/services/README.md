@@ -59,5 +59,7 @@
 | `assignments > deletes assignment with bearer token and returns null on 204` | Checks that unassignClinicianFromPatient sends DELETE and returns null on 204. |
 | `assignments > fetches clinician assignments with bearer token` | Checks that listAssignmentsForClinician requests assignments for the given clinician. |
 | `assignments > fetches patients assigned to a clinician with bearer token` | Checks that listPatientsForClinician requests patients assigned to the given clinician. |
+| `assignments > fetches patient assignments with bearer token` | Checks that listAssignmentsForPatient requests assignments for the given patient. |
+| `assignments > throws an IngestionError when fetching patient assignments fails` | Checks that non-OK responses when listing patient assignments throw IngestionError. |
 
 <!-- AUTO-GENERATED:END -->

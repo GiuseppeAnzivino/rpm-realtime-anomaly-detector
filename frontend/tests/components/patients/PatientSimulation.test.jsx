@@ -1,7 +1,7 @@
 /**
  * TEST SUITE (PATIENT SIMULATION)
  * Description: Integration tests for `PatientSimulation` rendering, patients table, catalog seeding, patient creation, and clinician assignment flows.
- * Responsibility: Verifies presence of the patients table, catalog seed bar, and operation cards, and confirms patients listing/selection/retry, seeding progress, patient creation, and active clinician dropdown assignment flows.
+ * Responsibility: Verifies presence of the patients table, catalog seed bar, and operation cards, and confirms patients listing/selection/retry, assignment drawer expansion, seeding progress, patient creation, and active clinician dropdown assignment flows.
  * Independence: Uses Vitest, Testing Library, `user-event`, and mocked auth/ingestion modules.
  */
 
@@ -19,6 +19,7 @@ import {
   assignClinicianToPatient,
   createPatient,
   getRecordSeedProgress,
+  listAssignmentsForPatient,
   listPatients,
   listRecords,
   seedRecords,
@@ -69,6 +70,7 @@ vi.mock("../../../src/services/authService.js", () => ({
 vi.mock("../../../src/services/ingestionService.js", () => ({
   assignClinicianToPatient: vi.fn(),
   createPatient: vi.fn(),
+  listAssignmentsForPatient: vi.fn(),
   listPatients: vi.fn(),
   listRecords: vi.fn(),
   seedRecords: vi.fn(),
@@ -79,6 +81,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   listClinicians.mockResolvedValue(CLINICIANS);
   listPatients.mockResolvedValue([]);
+  listAssignmentsForPatient.mockResolvedValue({ assignments: [] });
   listRecords.mockResolvedValue([
     { record: "100", dataset_source: "mitdb" },
   ]);
@@ -167,6 +170,33 @@ describe("PatientSimulation", () => {
     await user.click(row);
 
     expect(row).toHaveClass("selected");
+  });
+
+  // Checks that expanding clinician assignments displays prefetched clinicians without selecting the row.
+  test("expands prefetched clinician assignments for a patient row", async () => {
+    const user = userEvent.setup();
+    listPatients.mockResolvedValue([PATIENT_A]);
+    listAssignmentsForPatient.mockResolvedValueOnce({
+      assignments: [
+        {
+          patient_id: PATIENT_A.patient_id,
+          clinician_id: CLINICIAN_ID,
+          assigned_at: "2026-12-18T09:00:00Z",
+        },
+      ],
+    });
+
+    render(<PatientSimulation />);
+
+    const toggleButton = await screen.findByRole("button", {
+      name: "Clinicians (1)",
+    });
+    await user.click(toggleButton);
+
+    expect(await screen.findByText("Dr. Alice Smith")).toBeInTheDocument();
+    expect(
+      screen.getByText("Patient Alpha").closest("tr")
+    ).not.toHaveClass("selected");
   });
 
   // Checks that selecting a patient enables assignment and submits selected clinician from dropdown to assignClinicianToPatient.

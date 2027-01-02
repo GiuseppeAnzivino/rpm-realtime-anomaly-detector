@@ -17,6 +17,7 @@ import {
   getRecordSeedProgress,
   IngestionError,
   listAssignmentsForClinician,
+  listAssignmentsForPatient,
   listPatients,
   listPatientsForClinician,
   listRecords,
@@ -83,6 +84,10 @@ const CREATED_ASSIGNMENT = {
 
 const CLINICIAN_ASSIGNMENTS = {
   clinician_id: CLINICIAN_ID,
+  assignments: [CREATED_ASSIGNMENT],
+};
+
+const PATIENT_ASSIGNMENTS = {
   assignments: [CREATED_ASSIGNMENT],
 };
 
@@ -403,6 +408,33 @@ describe("assignments", () => {
     expect(options.method).toBe("GET");
     expect(options.headers.Authorization).toBe("Bearer tok");
     expect(result).toEqual(SAMPLE_PATIENTS);
+  });
+
+  // Checks that listAssignmentsForPatient requests assignments for the given patient.
+  it("fetches patient assignments with bearer token", async () => {
+    const fetchMock = mockFetch(jsonResponse(200, PATIENT_ASSIGNMENTS));
+
+    const result = await listAssignmentsForPatient("tok", PATIENT_ID);
+
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(
+      url.endsWith(`/api/ingestion/assignments/patients/${PATIENT_ID}`)
+    ).toBe(true);
+    expect(options.method).toBe("GET");
+    expect(options.headers.Authorization).toBe("Bearer tok");
+    expect(options.body).toBeUndefined();
+    expect(result).toEqual(PATIENT_ASSIGNMENTS);
+  });
+
+  // Checks that non-OK responses when listing patient assignments throw IngestionError.
+  it("throws an IngestionError when fetching patient assignments fails", async () => {
+    mockFetch(jsonResponse(403, { detail: "Forbidden" }));
+
+    const error = await listAssignmentsForPatient("tok", PATIENT_ID).catch((e) => e);
+
+    expect(error).toBeInstanceOf(IngestionError);
+    expect(error.status).toBe(403);
+    expect(error.message).toBe("Forbidden");
   });
 });
 

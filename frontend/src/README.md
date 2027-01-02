@@ -173,13 +173,16 @@
 | Function / Component / Method | Description |
 | --- | --- |
 | `listPatientsErrorMessage` | Format a patient list error into a readable alert message. |
-| `usePatientsList` | Manage registered patient list state, selection, and reload lifecycle. |
+| `listAssignmentsErrorMessage` | Format an assignment list error into a readable alert message. |
+| `resolveClinicianLabel` | Resolve a readable clinician label from known clinician metadata. |
+| `normalizeAssignments` | Normalize assignment payload items for UI rendering. |
+| `usePatientsList` | Manage registered patient list state, selection, reload lifecycle, and assignment cache. |
 
 ### `hooks/usePatients.js`
 
 | Function / Component / Method | Description |
 | --- | --- |
-| `usePatients` | Coordinate patient ingestion state, catalog records, available clinicians, and sub-hook controllers. |
+| `usePatients` | - Coordinate patient ingestion state, catalog records, available clinicians, and sub-hook controllers. |
 
 ### `pages/AdminPage.jsx`
 
@@ -239,6 +242,7 @@
 | `unassignClinicianFromPatient` | Remove a clinician-to-patient assignment. |
 | `listAssignmentsForClinician` | List assignments for a given clinician. |
 | `listPatientsForClinician` | List patients assigned to a given clinician. |
+| `listAssignmentsForPatient` | - List clinician assignments for a given patient. |
 
 ### `utils/clinicians/errorMessage.js`
 

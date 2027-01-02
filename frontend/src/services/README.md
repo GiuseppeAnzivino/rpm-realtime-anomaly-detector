@@ -35,5 +35,6 @@
 | `unassignClinicianFromPatient` | Remove a clinician-to-patient assignment. |
 | `listAssignmentsForClinician` | List assignments for a given clinician. |
 | `listPatientsForClinician` | List patients assigned to a given clinician. |
+| `listAssignmentsForPatient` | - List clinician assignments for a given patient. |
 
 <!-- AUTO-GENERATED:END -->
